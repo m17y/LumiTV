@@ -108,7 +108,7 @@ def main():
         initial = h.dump_nodes(d)
         hero = next(n for n in initial if n["text"] == "播放" and n["cy"] > 140)
         top = [node for node in initial if node["focusable"] and node["text"] in ("首页", "剧集", "我的")]
-        assert len(top) == 3, "Panda is not the foreground home screen"
+        assert len(top) == 3, "LumiTV is not the foreground home screen"
         for _ in range(8):
             h.key("dpad_down", wait=.18)
             trace("down")

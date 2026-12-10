@@ -39,7 +39,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: PandaTv 版本
+      label: LumiTV 版本
       description: 请填写应用设置中显示的版本号。若使用开发构建，可填写提交号。
     validations:
       required: true

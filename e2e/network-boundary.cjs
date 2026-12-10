@@ -11,7 +11,7 @@ const local = new URL(fixtureOrigin)
 const fixtures = new Set([
   'm.douban.com', 'movie.douban.com', 'www.douban.com', 'img1.doubanio.com', 'top.baidu.com',
   'api.github.com', 'gh-proxy.com', 'github.com',
-  'cdn.jsdelivr.net',
+  'cdn.jsdelivr.net', 'raw.githubusercontent.com',
   'pbaccess.video.qq.com', 'dm.video.qq.com',
   'mesh.if.iqiyi.com', 'www.iqiyi.com', 'pcw-api.iq.com', 'pcw-api.iqiyi.com', 'cmts.iqiyi.com',
   'search.youku.com', 'openapi.youku.com', 'acs.youku.com',

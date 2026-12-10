@@ -51,33 +51,33 @@ jobs:
           mount="$RUNNER_TEMP/panda-mount"
           mkdir -p "$mount"
           hdiutil attach "$DMG" -nobrowse -readonly -mountpoint "$mount"
-          test -d "$mount/Panda.app"
-          sudo rm -rf /Applications/Panda.app
-          ditto "$mount/Panda.app" /Applications/Panda.app
-          xattr -w com.apple.quarantine "0081;$(printf '%x' "$(date +%s)");Safari;" /Applications/Panda.app
-          xattr -p com.apple.quarantine /Applications/Panda.app
-          xattr -cr /Applications/Panda.app
-          codesign --verify --deep --strict --verbose=2 /Applications/Panda.app
-          codesign --display --verbose=2 /Applications/Panda.app 2>&1 | grep -q 'Signature=adhoc'
-          test -f /Applications/Panda.app/Contents/_CodeSignature/CodeResources
+          test -d "$mount/LumiTV.app"
+          sudo rm -rf /Applications/LumiTV.app
+          ditto "$mount/LumiTV.app" /Applications/LumiTV.app
+          xattr -w com.apple.quarantine "0081;$(printf '%x' "$(date +%s)");Safari;" /Applications/LumiTV.app
+          xattr -p com.apple.quarantine /Applications/LumiTV.app
+          xattr -cr /Applications/LumiTV.app
+          codesign --verify --deep --strict --verbose=2 /Applications/LumiTV.app
+          codesign --display --verbose=2 /Applications/LumiTV.app 2>&1 | grep -q 'Signature=adhoc'
+          test -f /Applications/LumiTV.app/Contents/_CodeSignature/CodeResources
           hdiutil detach "$mount"
 
       - name: Launch installed app
         run: |
           set -euo pipefail
-          open /Applications/Panda.app
+          open /Applications/LumiTV.app
           sleep 5
           for attempt in $(seq 1 30); do
-            if pgrep -f '/Applications/Panda.app/Contents/MacOS/Panda' >/dev/null; then
+            if pgrep -f '/Applications/LumiTV.app/Contents/MacOS/LumiTV' >/dev/null; then
               break
             fi
             sleep 1
           done
-          pgrep -fl '/Applications/Panda.app/Contents/MacOS/Panda'
+          pgrep -fl '/Applications/LumiTV.app/Contents/MacOS/LumiTV'
           sleep 8
-          pgrep -fl '/Applications/Panda.app/Contents/MacOS/Panda'
-          test -n "$(pgrep -f '/Applications/Panda.app/Contents/Frameworks/.*Helper' || true)"
-          open -a /Applications/Panda.app
+          pgrep -fl '/Applications/LumiTV.app/Contents/MacOS/LumiTV'
+          test -n "$(pgrep -f '/Applications/LumiTV.app/Contents/Frameworks/.*Helper' || true)"
+          open -a /Applications/LumiTV.app
           sleep 3
           screencapture -x "$RUNNER_TEMP/panda-installed-${ARCH}.png"
           test -s "$RUNNER_TEMP/panda-installed-${ARCH}.png"

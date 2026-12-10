@@ -378,9 +378,9 @@ jobs:
       - name: '[macOS] Verify ad-hoc code signatures'
         if: inputs.run-desktop
         run: |
-          apps=(release/mac-arm64/Panda.app)
+          apps=(release/mac-arm64/LumiTV.app)
           if [[ "${{ inputs.mac-arch }}" == "all" || "${{ inputs.test-profile }}" == "release" ]]; then
-            apps+=(release/mac/Panda.app)
+            apps+=(release/mac/LumiTV.app)
           fi
           for app in "${apps[@]}"; do
             test -f "$app/Contents/_CodeSignature/CodeResources"
@@ -390,9 +390,9 @@ jobs:
       - name: '[macOS] Inspect packaged applications'
         if: inputs.run-desktop
         run: |
-          node scripts/asar-check.cjs release/mac-arm64/Panda.app/Contents/Resources/app.asar
+          node scripts/asar-check.cjs release/mac-arm64/LumiTV.app/Contents/Resources/app.asar
           if [[ "${{ inputs.mac-arch }}" == "all" || "${{ inputs.test-profile }}" == "release" ]]; then
-            node scripts/asar-check.cjs release/mac/Panda.app/Contents/Resources/app.asar
+            node scripts/asar-check.cjs release/mac/LumiTV.app/Contents/Resources/app.asar
           fi
       - name: '[macOS] Cache offline playback media'
         if: inputs.run-desktop

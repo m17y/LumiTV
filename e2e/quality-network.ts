@@ -46,7 +46,10 @@ export async function qualityNetwork() {
     const record: NetworkCall = { host, path: url.pathname, q: url.searchParams.get('q') ?? url.searchParams.get('wd') ?? undefined,
       start: url.searchParams.get('start') ?? undefined, range: req.headers.range, status: 200 }
     calls.push(record)
-    if (host === 'raw.githubusercontent.com' && url.pathname === '/m17y/LumiTV/main/resources/play-sources.json') {
+    const rulesPath = '/m17y/LumiTV/main/resources/play-sources.json'
+    const rulesFallbackPath = '/gh/m17y/LumiTV@main/resources/play-sources.json'
+    if ((host === 'raw.githubusercontent.com' && url.pathname === rulesPath) ||
+        (host === 'cdn.jsdelivr.net' && url.pathname === rulesFallbackPath)) {
       json(res, { version: bundledRules.version + 1, verifiedAt: '2026-11-24T00:00:00Z', maxDropRatio: .15, foreignBlockMaxSeconds: 45,
         sources: ['a', 'b', 'c'].map((key, i) => ({
           key, name: `线路${['甲', '乙', '丙'][i]}`, api: `https://${key}.catalog.qa.example.org/api`,
