@@ -75,7 +75,10 @@ class LocalProxyServer(
     }
 
     private val httpClient: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
+        // Short enough that a blackholed address cannot eat the whole per-request budget: catalogue
+        // pages give up at 6.5s, so a 10s connect timeout meant only the first address ever got a
+        // real chance and a dead one sank the source.
+        .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(15, TimeUnit.SECONDS)
         .followRedirects(true)

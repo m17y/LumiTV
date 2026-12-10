@@ -6,8 +6,10 @@ import com.google.gson.annotations.SerializedName
 import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.UnknownHostException
+import java.util.Collections
 import java.util.LinkedHashMap
 import java.util.concurrent.TimeUnit
 
@@ -71,16 +73,41 @@ internal object PublicDns : Dns {
         if (system != null && system.isNotEmpty() &&
             system.none { !PublicNetwork.isPublicAddress(it.hostAddress ?: "", allowFakeIp) }
         ) {
-            return system
+            return ordered(hostname, system)
         }
         if (system != null && system.isNotEmpty()) {
             Log.w(tag, "[dns] $hostname system answer rejected: " + system.joinToString(",") { it.hostAddress ?: "" })
         }
         val recovered = query(hostname)
-        if (recovered.isNotEmpty()) return recovered
+        if (recovered.isNotEmpty()) return ordered(hostname, recovered)
         if (system != null && system.isNotEmpty()) throw UnknownHostException("Non-public upstream address")
         throw UnknownHostException("Unable to resolve $hostname")
     }
+
+    /**
+     * IPv4 ahead of IPv6, order otherwise untouched.
+     *
+     * The resolver hands back addresses in RFC 6724 preference order, which puts IPv6 first. On
+     * cellular that is the wrong guess for these sources: most of them sit behind Cloudflare, whose
+     * IPv6 range is routinely blackholed by carriers — packets vanish instead of being refused, so
+     * every IPv6 attempt burns the full connect timeout and the source is declared unreachable
+     * while the same source plays over WiFi. OkHttp walks the list in order and falls through on
+     * failure, so sorting only changes which family is tried first; nothing is dropped.
+     */
+    private fun ordered(hostname: String, addresses: List<InetAddress>): List<InetAddress> {
+        if (addresses.size < 2) return addresses
+        val v4 = addresses.filter { it is Inet4Address }
+        val v6 = addresses.filterNot { it is Inet4Address }
+        if (v4.isEmpty() || v6.isEmpty()) return addresses
+        if (noted.size < 64 && noted.add(hostname)) {
+            Log.i(tag, "[dns] $hostname prefers IPv4: " + (v4 + v6).joinToString(",") { it.hostAddress ?: "" })
+        }
+        return v4 + v6
+    }
+
+    /** Hosts already logged, so a playlist's many connections report the ordering once. */
+    private val noted: MutableSet<String> = Collections.synchronizedSet(HashSet<String>())
+
 
     /** Public addresses for [hostname] from DNS over HTTPS, or an empty list when none answered. */
     private fun query(hostname: String): List<InetAddress> {
