@@ -784,7 +784,7 @@ test('mobile explicit retry reloads a catalogue after its upstream recovers', as
   })
   await page.goto(origin + '/#/detail/' + work)
   const error = page.locator('.player__error')
-  await expect(error.getByText(extra.sourceUnavailable, { exact: true })).toBeVisible()
+  await expect(error.getByText(extra.sourcesUnreachable, { exact: true })).toBeVisible()
   const before = catalogueReads
   unavailable = false
   await error.getByRole('button', { name: '重试', exact: true }).click()
