@@ -3,12 +3,12 @@ package app.lumi.tv.net
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
-import java.net.HttpURLConnection
-import java.net.InetAddress
 import java.net.URI
-import java.net.URL
 import java.util.Locale
-import javax.net.ssl.HttpsURLConnection
+import java.util.concurrent.TimeUnit
+import okhttp3.Call
+import okhttp3.OkHttpClient
+import okhttp3.Request
 
 class PublicNetworkException(message: String, cause: Throwable? = null) : IOException(message, cause)
 
@@ -20,7 +20,8 @@ data class PublicResponse(
     val contentRange: String?,
     val acceptRanges: String?,
     val stream: InputStream,
-    private val connection: HttpURLConnection,
+    /** Releases the underlying call and body; a fixture that builds a stream by hand leaves it empty. */
+    private val release: () -> Unit = {},
 ) {
     fun close() {
         try {
@@ -28,7 +29,7 @@ data class PublicResponse(
         } catch (_: Exception) {
         }
         try {
-            connection.disconnect()
+            release()
         } catch (_: Exception) {
         }
     }
@@ -153,14 +154,17 @@ object PublicNetwork {
         readTimeoutMs: Int = 12000,
         depth: Int = 0,
         followRedirects: Boolean = true,
-        onConnection: (HttpURLConnection) -> Unit = {},
+        onConnection: (Call) -> Unit = {},
     ): PublicResponse {
         val uri = validatePublicUrl(rawUrl)
         if (depth > 5) throw PublicNetworkException("网络重定向次数过多")
         val host = uri.host.trimStart('[').trimEnd(']')
+        // The address is checked through the same public-DNS fallback the connection uses, so a
+        // box whose system resolver answers with a reserved mapping reaches the source instead of
+        // being told the address is not public.
         if (!isIpLiteral(host)) {
             val resolved = try {
-                InetAddress.getAllByName(host)
+                PublicDns.lookup(host)
             } catch (e: Exception) {
                 throw PublicNetworkException("网络请求失败或超时", e)
             }
@@ -168,55 +172,76 @@ object PublicNetwork {
                 throw PublicNetworkException(NOT_PUBLIC)
             }
         }
-        val conn = (URL(uri.toString()).openConnection() as HttpURLConnection).apply {
-            if (this is HttpsURLConnection) {
-                TlsCompat.currentSocketFactory()?.let { sslSocketFactory = it }
-            }
-            requestMethod = method
-            instanceFollowRedirects = false
-            connectTimeout = connectTimeoutMs
-            readTimeout = readTimeoutMs
-            setRequestProperty("User-Agent", USER_AGENT)
-            setRequestProperty("Accept", "*/*")
-            setRequestProperty("Accept-Encoding", "identity")
-            setRequestProperty("Referer", "${originOf(uri)}/")
-            for ((k, v) in headers) {
-                setRequestProperty(k, v)
-            }
+        val builder = Request.Builder()
+            .url(uri.toString())
+            .header("User-Agent", USER_AGENT)
+            .header("Accept", "*/*")
+            .header("Accept-Encoding", "identity")
+            .header("Referer", "${originOf(uri)}/")
+        for ((k, v) in headers) builder.header(k, v)
+        when (method.uppercase(Locale.US)) {
+            "GET" -> builder.get()
+            "HEAD" -> builder.head()
+            else -> builder.method(method.uppercase(Locale.US), null)
         }
-        try { onConnection(conn) } catch (error: Exception) { conn.disconnect(); throw error }
-        val status = try {
-            conn.responseCode
+        val call = clientFor(connectTimeoutMs, readTimeoutMs).newCall(builder.build())
+        try { onConnection(call) } catch (error: Exception) { call.cancel(); throw error }
+        val response = try {
+            call.execute()
         } catch (e: Exception) {
-            conn.disconnect()
-            val msg = if (e.message?.contains("timed out", ignoreCase = true) == true) "片源响应超时" else "网络请求失败或超时"
+            call.cancel()
+            val msg = if (e is java.net.SocketTimeoutException ||
+                e.message?.contains("timeout", ignoreCase = true) == true ||
+                e.message?.contains("timed out", ignoreCase = true) == true
+            ) "片源响应超时" else "网络请求失败或超时"
             throw PublicNetworkException(msg, e)
         }
+        val status = response.code
         if (followRedirects && status in listOf(301, 302, 303, 307, 308)) {
-            val location = conn.getHeaderField("Location")
-            conn.disconnect()
+            val location = response.header("Location")
+            response.close()
             if (!location.isNullOrBlank()) {
                 val next = resolveUrl(uri.toString(), location)
                 return openPublic(next, method, headersForRedirect(uri.toString(), next, headers), connectTimeoutMs, readTimeoutMs,
                     depth + 1, onConnection = onConnection)
             }
+            throw PublicNetworkException("上游重定向缺少目标地址（$status）")
         }
-        val stream = try {
-            if (status in 200..399) conn.inputStream else (conn.errorStream ?: conn.inputStream)
-        } catch (_: Exception) {
-            conn.errorStream ?: ByteArrayInputStreamEmpty
-        }
-        val len = conn.getHeaderField("Content-Length")?.trim()?.toLongOrNull() ?: -1L
+        val body = response.body
+        val stream = body?.byteStream() ?: ByteArrayInputStreamEmpty
         return PublicResponse(
             statusCode = status,
             finalUrl = uri.toString(),
-            contentType = conn.contentType ?: "",
-            contentLength = len,
-            contentRange = conn.getHeaderField("Content-Range"),
-            acceptRanges = conn.getHeaderField("Accept-Ranges"),
+            contentType = response.header("Content-Type") ?: "",
+            contentLength = body?.contentLength() ?: -1L,
+            contentRange = response.header("Content-Range"),
+            acceptRanges = response.header("Accept-Ranges"),
             stream = stream,
-            connection = conn,
+            release = { response.close() },
         )
+    }
+
+    /**
+     * One client per timeout pair. Every request shares the public-DNS lookup, keeps redirects
+     * manual (the redirect handler must drop credentials across origins), and gets the bundled
+     * Mozilla store on API 22 where the system one alone rejects current certificates.
+     */
+    private val clients = java.util.concurrent.ConcurrentHashMap<Long, OkHttpClient>()
+
+    private fun clientFor(connectTimeoutMs: Int, readTimeoutMs: Int): OkHttpClient {
+        val key = (connectTimeoutMs.toLong() shl 32) or readTimeoutMs.toLong()
+        clients[key]?.let { return it }
+        val builder = OkHttpClient.Builder()
+            .connectTimeout(connectTimeoutMs.toLong(), TimeUnit.MILLISECONDS)
+            .readTimeout(readTimeoutMs.toLong(), TimeUnit.MILLISECONDS)
+            .writeTimeout(readTimeoutMs.toLong(), TimeUnit.MILLISECONDS)
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .dns(PublicDns)
+        TlsCompat.currentTls()?.let { (factory, trust) -> builder.sslSocketFactory(factory, trust) }
+        val built = builder.build()
+        clients[key] = built
+        return built
     }
 
     fun readLimited(stream: InputStream, declaredLength: Long, limitBytes: Int): ByteArray {
@@ -240,7 +265,7 @@ object PublicNetwork {
         connectTimeoutMs: Int = 8000,
         readTimeoutMs: Int = 12000,
         limitBytes: Int = 4 * 1024 * 1024,
-        onConnection: (HttpURLConnection) -> Unit = {},
+        onConnection: (Call) -> Unit = {},
     ): Pair<String, String> {
         val resp = openPublic(rawUrl, "GET", headers, connectTimeoutMs, readTimeoutMs, onConnection = onConnection)
         try {

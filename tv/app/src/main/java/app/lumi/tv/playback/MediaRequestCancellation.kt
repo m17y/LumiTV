@@ -2,7 +2,7 @@ package app.lumi.tv.playback
 
 import app.lumi.tv.net.PublicResponse
 import kotlinx.coroutines.CancellationException
-import java.net.HttpURLConnection
+import okhttp3.Call
 
 /** Owns connections even while Java's blocking header/read calls have not returned. */
 internal class MediaRequestCancellation {
@@ -11,7 +11,7 @@ internal class MediaRequestCancellation {
     @Volatile var cancelled = false
         private set
 
-    fun trackConnection(connection: HttpURLConnection) = track { connection.disconnect() }
+    fun trackConnection(call: Call) = track { call.cancel() }
     fun trackResponse(response: PublicResponse) = track { response.close() }
 
     private fun track(release: () -> Unit) {

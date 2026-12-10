@@ -631,8 +631,7 @@ class TvBoxCoreTest {
                     else -> error("Unexpected media request $url")
                 }
                 val type = if (url == mp4Url) "video/mp4" else "application/octet-stream"
-                return PublicResponse(200, url, type, bytes.size.toLong(), null, null, bytes.inputStream(),
-                    URL(url).openConnection() as HttpURLConnection)
+                return PublicResponse(200, url, type, bytes.size.toLong(), null, null, bytes.inputStream())
             }
         }
         val playback = PlaybackService({ rules }, cache, CatalogueFetcher { _, _ -> error("Unexpected built-in request") },

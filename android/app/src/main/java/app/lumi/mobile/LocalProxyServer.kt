@@ -1,9 +1,9 @@
 package app.lumi.mobile
 
+import app.lumi.tv.net.PublicDns
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
-import okhttp3.Dns
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -28,7 +28,6 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.URLDecoder
-import java.net.UnknownHostException
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -82,26 +81,15 @@ class LocalProxyServer(
         .followRedirects(true)
         .followSslRedirects(true)
         .build()
+    init {
+        PublicDns.tag = TAG
+    }
+
     private val publicClient = httpClient.newBuilder()
-        .dns(object : Dns {
-            override fun lookup(hostname: String): List<InetAddress> {
-                val allowFakeIp = !isIpLiteral(hostname)
-                val addresses = try {
-                    Dns.SYSTEM.lookup(hostname)
-                } catch (error: Exception) {
-                    // The system resolver failed: name it, so a phone whose DNS is broken is
-                    // distinguishable from a source that is simply down.
-                    Log.w(TAG, "[dns] $hostname lookup failed: ${error.javaClass.simpleName}: ${error.message}")
-                    throw error
-                }
-                val rejected = addresses.filter { !isPublicAddress(it, allowFakeIp) }.map { it.hostAddress }
-                if (addresses.isEmpty() || rejected.isNotEmpty()) {
-                    Log.w(TAG, "[dns] $hostname refused: resolved=${addresses.size} nonPublic=$rejected")
-                    throw UnknownHostException("Non-public upstream address")
-                }
-                return addresses
-            }
-        })
+        // PublicDns keeps the system answer when it is usable and asks DNS over HTTPS when it is
+        // not. The desktop build has always done this; without it a phone whose local resolver is
+        // hijacked or timing out reported "未找到可用片源" for a source that played on a Mac.
+        .dns(PublicDns)
         .followRedirects(false)
         .build()
 

@@ -1,10 +1,13 @@
 package app.lumi.tv.playback
 
 import kotlinx.coroutines.CancellationException
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.Request
+import okhttp3.Response
+import okio.Timeout
 import org.junit.Assert.*
 import org.junit.Test
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.concurrent.atomic.AtomicInteger
 
 class MediaRequestCancellationTest {
@@ -22,10 +25,16 @@ class MediaRequestCancellationTest {
     }
     @Test fun `one failed disconnect does not skip the remaining request releases`() {
         val cancellation = MediaRequestCancellation()
-        val bad = object : HttpURLConnection(URL("https://a.example.org/first.ts")) {
-            override fun connect() {}
-            override fun usingProxy() = false
-            override fun disconnect() { throw IllegalStateException("Already disconnected") }
+        // A call whose cancellation throws, standing in for a connection already torn down.
+        val bad = object : Call {
+            override fun request(): Request = Request.Builder().url("https://a.example.org/first.ts").build()
+            override fun execute(): Response = throw UnsupportedOperationException("not executed")
+            override fun enqueue(responseCallback: Callback) = throw UnsupportedOperationException("not executed")
+            override fun cancel() = throw IllegalStateException("Already disconnected")
+            override fun isExecuted(): Boolean = false
+            override fun isCanceled(): Boolean = false
+            override fun timeout(): Timeout = Timeout.NONE
+            override fun clone(): Call = this
         }
         cancellation.trackConnection(bad)
         val (response, stream) = admissionResponse("https://b.example.org/first.ts")

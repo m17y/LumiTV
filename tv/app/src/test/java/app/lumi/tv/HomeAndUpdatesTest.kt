@@ -207,12 +207,7 @@ class HomeAndUpdatesTest {
             calls.add(url)
             if (url.startsWith("https://gh-proxy.com/")) throw IOException("unavailable")
             val body = if (url == origin) "abc" else "bad"
-            val connection = object : HttpURLConnection(URI(url).toURL()) {
-                override fun disconnect() = Unit
-                override fun usingProxy() = false
-                override fun connect() = Unit
-            }
-            PublicResponse(200, url, "application/octet-stream", 3, null, null, body.byteInputStream(), connection)
+            PublicResponse(200, url, "application/octet-stream", 3, null, null, body.byteInputStream())
         }
         assertEquals(listOf("https://gh-proxy.com/$origin", origin), calls)
         assertEquals(listOf(name), directory.list()?.toList())

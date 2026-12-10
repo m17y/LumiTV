@@ -45,12 +45,7 @@ class PlaybackPreferencesTest {
                 val episode = uri.path.substringAfterLast('/').substringBefore('.').toInt()
                 opened(name, episode)
                 delay(delays[name to episode] ?: 0L)
-                val connection = object : HttpURLConnection(URL(url)) {
-                    override fun connect() {}
-                    override fun disconnect() {}
-                    override fun usingProxy() = false
-                }
-                return PublicResponse(206, url, "video/mp4", mp4Opening.size.toLong(), null, "bytes", ByteArrayInputStream(mp4Opening), connection)
+                return PublicResponse(206, url, "video/mp4", mp4Opening.size.toLong(), null, "bytes", ByteArrayInputStream(mp4Opening))
             }
         }
         return PlaybackService({ rules }, WarmMediaCache(), metadata, searchGraceMs = 10L,

@@ -24,12 +24,7 @@ internal class ObservedStream(bytes: ByteArray) : ByteArrayInputStream(bytes) {
 }
 internal fun admissionResponse(url: String, bytes: ByteArray = mp4Opening, type: String = "video/mp4", status: Int = 200, length: Long = bytes.size.toLong(), disconnected: AtomicInteger = AtomicInteger()): Pair<PublicResponse, ObservedStream> {
     val stream = ObservedStream(bytes)
-    val connection = object : HttpURLConnection(URL(url)) {
-        override fun disconnect() { disconnected.incrementAndGet() }
-        override fun connect() { connected = true }
-        override fun usingProxy() = false
-    }
-    return PublicResponse(status, url, type, length, null, null, stream, connection) to stream
+    return PublicResponse(status, url, type, length, null, null, stream, { disconnected.incrementAndGet() }) to stream
 }
 internal fun admissionCatalogue(item: MediaItem = admissionMovie, hlsSource: String? = null) = CatalogueFetcher { url, _ ->
     val key = URL(url).host.substringBefore('.')

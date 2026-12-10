@@ -24,6 +24,13 @@ object TlsCompat {
     var socketFactory: SSLSocketFactory? = null
         private set
 
+    /**
+     * The trust manager behind [socketFactory]. OkHttp needs the pair, not just the factory, or it
+     * rejects the handshake on API 22 where the system store alone is too old.
+     */
+    @Volatile
+    private var trustManagerRef: X509TrustManager? = null
+
     private val initLock = Any()
     private var initLatch: java.util.concurrent.CountDownLatch? = null
 
@@ -58,6 +65,19 @@ object TlsCompat {
 
     fun currentSocketFactory(): SSLSocketFactory? {
         socketFactory?.let { return it }
+        awaitInit()
+        return socketFactory
+    }
+
+    /** Socket factory and trust manager together, or null while the bundled store is still loading. */
+    fun currentTls(): Pair<SSLSocketFactory, X509TrustManager>? {
+        socketFactory?.let { factory -> return trustManagerRef?.let { factory to it } }
+        awaitInit()
+        val factory = socketFactory ?: return null
+        return trustManagerRef?.let { factory to it }
+    }
+
+    private fun awaitInit() {
         val latch = synchronized(initLock) { initLatch }
         if (latch != null && Thread.currentThread().name != "main") {
             try {
@@ -66,13 +86,13 @@ object TlsCompat {
                 Thread.currentThread().interrupt()
             }
         }
-        return socketFactory
     }
 
     fun createSocketFactory(pemStream: InputStream): Pair<SSLSocketFactory, Int> {
         val (trustManager, count) = buildCompositeTrustManager(pemStream)
         val ctx = SSLContext.getInstance("TLS")
         ctx.init(null, arrayOf(trustManager), null)
+        trustManagerRef = trustManager
         return ModernTlsSocketFactory(ctx.socketFactory) to count
     }
 
