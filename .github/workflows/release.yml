@@ -265,7 +265,7 @@ jobs:
           if gh release view "$RELEASE_TAG" --json isDraft > .tmp/release.json 2>/dev/null; then
             node -e "if (!JSON.parse(require('fs').readFileSync('.tmp/release.json')).isDraft) { console.error('Refusing to overwrite an already published release'); process.exit(1); }"
           else
-            gh release create "$RELEASE_TAG" --verify-tag --draft --title "Panda $RELEASE_TAG" --generate-notes
+            gh release create "$RELEASE_TAG" --verify-tag --draft --title "LumiTV $RELEASE_TAG" --generate-notes
           fi
           gh release upload "$RELEASE_TAG" .tmp/ci-dist/* --clobber
           gh release edit "$RELEASE_TAG" --draft=false
