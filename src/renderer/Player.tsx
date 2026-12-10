@@ -37,7 +37,7 @@ const STALL_MS = 20_000
 // cannot change (no source carries the work or the episode) are shown at once.
 const RESOLVE_TRIES = 2
 const RESOLVE_AGAIN_MS = 800
-const FINAL_ANSWERS: string[] = [extra.sourceUnavailable, extra.noEpisode, extra.notFound, extra.invalidInput, extra.unsupportedPlayback, extra.linesExhausted, extra.customRouteNoneEnabled]
+const FINAL_ANSWERS: string[] = [extra.sourceUnavailable, extra.sourcesUnreachable, extra.noEpisode, extra.notFound, extra.invalidInput, extra.unsupportedPlayback, extra.linesExhausted, extra.customRouteNoneEnabled]
 const finalAnswer = (error: unknown) => error instanceof Error && FINAL_ANSWERS.includes(error.message)
 /** The next episode is prepared when this little of the current one is left. */
 const PREPARE_NEXT_SECONDS = 90

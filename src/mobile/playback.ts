@@ -993,7 +993,9 @@ export class MobilePlaybackService {
       if (!tried.size) {
         if (list.length) throw new Error(extra.linesExhausted)
         if (result.defaultRulesError && (!from || !pool.sources.some(source => source.key === from))) throw result.defaultRulesError
-        throw new Error(result.failed || !result.items.length ? extra.sourceUnavailable : extra.noEpisode)
+        // A source that could not be reached says nothing about whether the work exists.
+        if (!result.items.length) throw new Error(result.failed ? extra.sourcesUnreachable : extra.sourceUnavailable)
+        throw new Error(extra.noEpisode)
       }
       if (!from && tried.size && pool.sources.some(needsNativePlugin)) {
         throw new Error('TVBox 插件尚未返回可播放的媒体，请稍后重试')
