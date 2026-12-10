@@ -37,7 +37,14 @@ final class WebShellViewController: UIViewController, WKNavigationDelegate, WKUI
       ?? Bundle.main.bundleURL.appendingPathComponent("WebBundle")
     let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
       ?? FileManager.default.temporaryDirectory
-    let storageRoot = appSupport.appendingPathComponent("panda-storage", isDirectory: true)
+    // 品牌改名会把存储目录从 panda-storage 换成 lumi-storage。覆盖安装或恢复备份时，
+    // 旧目录可能仍在同一容器内，先迁移以保住已有的收藏与播放进度。
+    let storageRoot = appSupport.appendingPathComponent("lumi-storage", isDirectory: true)
+    let legacyStorageRoot = appSupport.appendingPathComponent("panda-storage", isDirectory: true)
+    if !FileManager.default.fileExists(atPath: storageRoot.path),
+       FileManager.default.fileExists(atPath: legacyStorageRoot.path) {
+      try? FileManager.default.moveItem(at: legacyStorageRoot, to: storageRoot)
+    }
     let platform = UIDevice.current.userInterfaceIdiom == .pad ? "ipados" : "ios"
     let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.2.3"
 
@@ -76,7 +83,7 @@ final class WebShellViewController: UIViewController, WKNavigationDelegate, WKUI
        let jsonText = String(data: jsonData, encoding: .utf8)
     {
       let script = WKUserScript(
-        source: "window.__PANDA_NATIVE__ = \(jsonText);",
+        source: "window.__LUMI_NATIVE__ = \(jsonText);",
         injectionTime: .atDocumentStart,
         forMainFrameOnly: true
       )
@@ -144,7 +151,7 @@ final class WebShellViewController: UIViewController, WKNavigationDelegate, WKUI
       if let target {
         let mask: UIInterfaceOrientationMask = target == .landscapeRight ? .landscapeRight : .portrait
         scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { error in
-          NSLog("Panda orientation request failed: %@", error.localizedDescription)
+          NSLog("Lumi orientation request failed: %@", error.localizedDescription)
         }
       }
     } else {
@@ -163,7 +170,7 @@ final class WebShellViewController: UIViewController, WKNavigationDelegate, WKUI
     label.font = .systemFont(ofSize: 15)
     label.numberOfLines = 0
     label.textAlignment = .center
-    label.text = "Panda 启动失败：\(message)"
+    label.text = "Lumi 启动失败：\(message)"
     view.addSubview(label)
     NSLayoutConstraint.activate([
       label.centerXAnchor.constraint(equalTo: view.centerXAnchor),

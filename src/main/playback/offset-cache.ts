@@ -37,7 +37,7 @@ const cacheKey = (input: OffsetLookup): string =>
   [input.workId, input.episode, input.fromSource, input.toSource, input.fingerprint].join('|')
 
 function empty(): OffsetArchive {
-  return { version: 1, writtenAt: Date.now(), atomicMarker: 'panda-align-offsets-v1', entries: [] }
+  return { version: 1, writtenAt: Date.now(), atomicMarker: 'lumi-align-offsets-v1', entries: [] }
 }
 
 export function parseOffsetArchive(text: string): OffsetArchive {
@@ -46,7 +46,7 @@ export function parseOffsetArchive(text: string): OffsetArchive {
   return {
     version: 1,
     writtenAt: typeof root.writtenAt === 'number' ? root.writtenAt : Date.now(),
-    atomicMarker: 'panda-align-offsets-v1',
+    atomicMarker: 'lumi-align-offsets-v1',
     entries: root.entries.flatMap(value => {
       if (!value || typeof value !== 'object') return []
       const row = value as Record<string, unknown>

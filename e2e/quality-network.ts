@@ -7,7 +7,7 @@ import bundledRules from '../resources/play-sources.json'
 type Source = 'a' | 'b' | 'c'
 type Behaviour = 'normal' | 'json' | 'empty' | 'offline'
 export type NetworkCall = { host: string; path: string; q?: string; start?: string; range?: string; status: number }
-const installer = Buffer.from('Panda update download fixture\n')
+const installer = Buffer.from('Lumi update download fixture\n')
 const installerVersion = '9.9.0'
 const installerNames = [
   `LumiTV-${installerVersion}-Setup.exe`,
@@ -129,7 +129,7 @@ export async function qualityNetwork() {
           { time_offset: 500, content: '前方高能，名场面来了！', content_style: JSON.stringify({ color: '#79d4a1' }), up_count: 12 },
           { time_offset: 1200, content: '顶部弹幕 · 桌面端原生 Canvas 渲染', content_style: JSON.stringify({ color: '#f4bd62', position: 2 }), up_count: 25 },
           { time_offset: 1800, content: '画质真清晰，完全不卡顿', content_style: JSON.stringify({ color: '#ffffff' }), up_count: 8 },
-          { time_offset: 2200, content: 'Panda 桌面版弹幕支持 Win / Linux / macOS', content_style: JSON.stringify({ color: '#a5e6bf' }), up_count: 19 },
+          { time_offset: 2200, content: 'Lumi 桌面版弹幕支持 Win / Linux / macOS', content_style: JSON.stringify({ color: '#a5e6bf' }), up_count: 19 },
           { time_offset: 2600, content: '666666 终于有弹幕了！', content_style: JSON.stringify({ color: '#79d4a1' }), up_count: 10 },
           { time_offset: 3200, content: '低内存占用，丝滑流畅', content_style: JSON.stringify({ color: '#ffffff' }), up_count: 5 },
         ],

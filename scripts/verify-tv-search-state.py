@@ -27,7 +27,7 @@ def main():
     out = args.output or ROOT / ".tmp/e2e-evidence/tv-search-state" / args.label
     out.mkdir(parents=True, exist_ok=True)
     report = {"at": datetime.datetime.now(datetime.timezone.utc).isoformat(), "cases": [], "failures": []}
-    report["version"] = h.run_adb("shell", "dumpsys", "package", "app.panda.tv").split("versionName=")[-1].splitlines()[0].strip()
+    report["version"] = h.run_adb("shell", "dumpsys", "package", "app.lumi.tv").split("versionName=")[-1].splitlines()[0].strip()
     report["apkSha256"] = h.installed_apk_sha256()
 
     def state(name, capture=False):
@@ -45,15 +45,15 @@ def main():
             d.screenshot(str(out / f"{name}.png"))
         return result
 
-    h.run_adb("shell", "am", "force-stop", "app.panda.tv")
-    user_state = "/data/user/0/app.panda.tv/files/user-state.json"
+    h.run_adb("shell", "am", "force-stop", "app.lumi.tv")
+    user_state = "/data/user/0/app.lumi.tv/files/user-state.json"
     original = h.run_adb("shell", "cat", user_state)
     scratch = ROOT / ".tmp/tv-navigation"
     scratch.mkdir(parents=True, exist_ok=True)
     backup = scratch / "search-state-original.json"
     backup.write_text(original, encoding="utf-8")
     try:
-        h.run_adb("shell", "am", "start", "-W", "-n", "app.panda.tv/.ui.MainActivity")
+        h.run_adb("shell", "am", "start", "-W", "-n", "app.lumi.tv/.ui.MainActivity")
         h.wait_for(d, lambda ns: "播放" in h.texts(ns), timeout=30)
         h.focus_top_bar(d)
         h.move_focus_to_text(d, "搜索", max_steps=15)
@@ -86,8 +86,8 @@ def main():
         report["failures"].append({"error": str(error)})
         raise
     finally:
-        h.run_adb("shell", "am", "force-stop", "app.panda.tv")
-        remote = "/data/local/tmp/panda-tv-search-state.json"
+        h.run_adb("shell", "am", "force-stop", "app.lumi.tv")
+        remote = "/data/local/tmp/lumi-tv-search-state.json"
         h.run_adb("push", str(backup), remote)
         h.run_adb("shell", "cp", remote, user_state)
         h.run_adb("shell", "rm", remote)

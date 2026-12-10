@@ -24,7 +24,7 @@ export function tvBoxDom(html: string, selector: string, operation: string, attr
 }
 
 export const CHEERIO_MODULE = `
-function rows(html, selector) { return JSON.parse(__pandaDom(html, selector, 'nodes', '')); }
+function rows(html, selector) { return JSON.parse(__lumiDom(html, selector, 'nodes', '')); }
 function wrap(nodes) {
   const result = { length: nodes.length,
     eq(i) { return wrap(nodes.slice(i < 0 ? nodes.length + i : i, (i < 0 ? nodes.length + i : i) + 1)); },
@@ -32,7 +32,7 @@ function wrap(nodes) {
     find(selector) { return wrap(rows(nodes.map(n => n.html).join(''), selector)); },
     text() { return nodes.map(n => n.text).join(''); },
     attr(name) { return nodes[0] && nodes[0].attribs[name]; },
-    html() { return nodes[0] ? __pandaDom(nodes[0].html, '*:eq(0)', 'html', '') : null; },
+    html() { return nodes[0] ? __lumiDom(nodes[0].html, '*:eq(0)', 'html', '') : null; },
     toArray() { return nodes; }, get(i) { return i == null ? nodes : nodes[i < 0 ? nodes.length + i : i]; },
     each(fn) { nodes.forEach((node, i) => fn.call(node, i, node)); return this; },
     map(fn) { const values = nodes.map((node, i) => fn.call(node, i, node)); return { get: () => values, toArray: () => values }; }

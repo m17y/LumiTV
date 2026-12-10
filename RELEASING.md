@@ -10,7 +10,7 @@
 | 端 | 文件 | 作用 |
 |---|---|---|
 | 桌面 + 手机（Electron / WebView） | `src/shared/brand.ts` | 仓库 slug、更新地址、默认片源清单地址 |
-| Android TV + 手机原生壳 | `tv/app/src/main/java/app/panda/tv/Brand.kt` | 同上（Kotlin 版本） |
+| Android TV + 手机原生壳 | `tv/app/src/main/java/app/lumi/tv/Brand.kt` | 同上（Kotlin 版本） |
 
 两个文件内容一一对应，**改一处必须同步改另一处**。
 
@@ -49,7 +49,7 @@ DEFAULT_BRANCH = 'main'    // ← 片源清单所在分支
 |---|---|---|
 | 桌面（Win/macOS/Linux） | `src/main/updates.ts` | 设置 → 关于 → 检查更新 |
 | 手机 / 平板 | `src/mobile/updates.ts` + `android/.../MobileUpdater.kt` | 我的 → 关于 → 检查更新 |
-| Android TV | `tv/app/src/main/java/app/panda/tv/data/TvUpdates.kt` | 首页 → 关于 → 检查更新 |
+| Android TV | `tv/app/src/main/java/app/lumi/tv/data/TvUpdates.kt` | 首页 → 关于 → 检查更新 |
 
 关键行为：
 
@@ -150,7 +150,7 @@ curl https://purge.jsdelivr.net/gh/<owner>/<repo>@main/resources/play-sources.js
 ```bash
 # 1. 改品牌与仓库地址
 vi src/shared/brand.ts
-vi tv/app/src/main/java/app/panda/tv/Brand.kt
+vi tv/app/src/main/java/app/lumi/tv/Brand.kt
 
 # 2. 定版本号
 vi versions.json          # 三端都从 1.0.0 起

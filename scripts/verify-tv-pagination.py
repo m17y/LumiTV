@@ -14,7 +14,7 @@ import uiautomator2 as u2
 import tv_runtime_helpers as tv
 
 
-PACKAGE = "app.panda.tv"
+PACKAGE = "app.lumi.tv"
 STATE = f"/data/user/0/{PACKAGE}/files/user-state.json"
 
 
@@ -193,7 +193,7 @@ def main():
                 "retryBounds": retry["bounds"], "visibleWhileRetryFocused": visible_while_focused,
                 "returnedBounds": returned["bounds"], "focusInNextPage": title(resumed)}
 
-    with tempfile.TemporaryDirectory(prefix="panda-tv-page-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="lumi-tv-page-") as tmp:
         local = Path(tmp) / "state.json"
         remote = f"/data/local/tmp/{Path(tmp).name}.json"
         tv.run_adb("shell", "am", "force-stop", PACKAGE)
@@ -212,7 +212,7 @@ def main():
                     shot, tree = capture(name + "-failure")
                     process = tv.run_adb("shell", "pidof", PACKAGE).strip()
                     if process.isdecimal():
-                        raw = tv.run_adb("logcat", "-d", "--pid", process, "-s", "PandaTV")
+                        raw = tv.run_adb("logcat", "-d", "--pid", process, "-s", "LumiTV")
                         diagnostics = "\n".join(line for line in raw.splitlines() if "[channel]" in line or "[person]" in line)
                         (args.output / f"{name}-failure-network.log").write_text(re.sub(r"https?://\S+", "<redacted-url>", diagnostics), encoding="utf-8")
                     report["failures"].append({"name": name, "error": str(error), "texts": tv.texts(tree)})

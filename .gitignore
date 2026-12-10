@@ -76,7 +76,7 @@ android/.keystore/
 android/app/src/main/assets/web/
 
 # Generated iOS / iPadOS project and local Xcode state
-ios/Panda.xcodeproj/
+ios/Lumi.xcodeproj/
 ios/DerivedData/
 ios/App/WebBundle/
 *.xcuserstate

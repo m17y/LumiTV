@@ -6,7 +6,7 @@ import { checkVersions, readVersions, syncVersions } from '../scripts/versions.m
 
 describe('central version configuration', () => {
   it('reads one config and syncs desktop, Android, TV and iOS mirrors', () => {
-    const directory = mkdtempSync(join(tmpdir(), 'panda-versions-'))
+    const directory = mkdtempSync(join(tmpdir(), 'lumi-versions-'))
     try {
       writeFileSync(join(directory, 'versions.json'), JSON.stringify({
         desktop: { version: '9.8.7' },
@@ -40,7 +40,7 @@ describe('central version configuration', () => {
   })
 
   it('rejects malformed version config and stale mirrors', () => {
-    const directory = mkdtempSync(join(tmpdir(), 'panda-versions-'))
+    const directory = mkdtempSync(join(tmpdir(), 'lumi-versions-'))
     try {
       writeFileSync(join(directory, 'versions.json'), JSON.stringify({
         desktop: { version: 'bad' },

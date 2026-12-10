@@ -11,7 +11,7 @@ export function parseTvBoxService(value: string): { origin: string; token: strin
 }
 
 export function isTvBoxMediaPath(path: string): boolean {
-  return /^\/(?:__panda|api)\/spider\/media\/[a-f\d-]{36}$/.test(path)
+  return /^\/(?:__lumi|api)\/spider\/media\/[a-f\d-]{36}$/.test(path)
 }
 
 export function nativeMediaUrl(raw: string, base: string): URL {

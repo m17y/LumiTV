@@ -33,7 +33,7 @@ jobs:
       - name: Download and verify published DMG
         run: |
           set -euo pipefail
-          root="$RUNNER_TEMP/panda-install"
+          root="$RUNNER_TEMP/lumi-install"
           mkdir -p "$root"
           gh release download "$RELEASE_TAG" -R "$GH_REPO" --pattern "LumiTV-*-mac-${ARCH}.dmg" --dir "$root"
           dmg=$(find "$root" -maxdepth 1 -name '*.dmg' | head -1)
@@ -48,7 +48,7 @@ jobs:
       - name: Install into Applications and verify signature
         run: |
           set -euo pipefail
-          mount="$RUNNER_TEMP/panda-mount"
+          mount="$RUNNER_TEMP/lumi-mount"
           mkdir -p "$mount"
           hdiutil attach "$DMG" -nobrowse -readonly -mountpoint "$mount"
           test -d "$mount/LumiTV.app"
@@ -79,14 +79,14 @@ jobs:
           test -n "$(pgrep -f '/Applications/LumiTV.app/Contents/Frameworks/.*Helper' || true)"
           open -a /Applications/LumiTV.app
           sleep 3
-          screencapture -x "$RUNNER_TEMP/panda-installed-${ARCH}.png"
-          test -s "$RUNNER_TEMP/panda-installed-${ARCH}.png"
+          screencapture -x "$RUNNER_TEMP/lumi-installed-${ARCH}.png"
+          test -s "$RUNNER_TEMP/lumi-installed-${ARCH}.png"
 
       - name: Upload installed-app screenshot
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: macos-installed-${{ matrix.arch }}
-          path: ${{ runner.temp }}/panda-installed-${{ matrix.arch }}.png
+          path: ${{ runner.temp }}/lumi-installed-${{ matrix.arch }}.png
           if-no-files-found: warn
           retention-days: 7

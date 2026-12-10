@@ -11,7 +11,7 @@ import { errorText, useRemote } from './state'
 const licenseFiles = import.meta.glob<string>('../../resources/licenses/*/*', { query: '?raw', import: 'default' })
 
 async function loadNotices() {
-  const platform = window.panda.app.platform
+  const platform = window.lumi.app.platform
   const [general, inventory, lucide, pinyin, agpl, apache] = await Promise.all([
     import('../../THIRD_PARTY_NOTICES.md?raw'),
     import('../../resources/dependency-licenses.json'),

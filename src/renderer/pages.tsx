@@ -133,7 +133,7 @@ function PhoneRankBoards({ boards }: { boards: Array<{ title: string; more?: str
 function ContinueShelf({ history }: { history: HistoryEntry[] }) {
   const entries = continuing(history).slice(0, 14)
   const ids = entries.map(entry => entry.id).join(',')
-  const result = useRemote(() => entries.length ? window.panda.data.byIds(entries.map(entry => entry.id)) : Promise.resolve([] as MediaItem[]), [ids])
+  const result = useRemote(() => entries.length ? window.lumi.data.byIds(entries.map(entry => entry.id)) : Promise.resolve([] as MediaItem[]), [ids])
   if (!history.length) return null
   if (result.error) return <section className="section"><ErrorState error={result.error} retry={result.reload} /></section>
   if (result.loading) return <Shelf title={t.home.continue} wide more="/me/history">{Array.from({ length: 5 }, (_, i) => <SkeletonCard key={i} wide />)}</Shelf>
@@ -144,14 +144,14 @@ function ContinueShelf({ history }: { history: HistoryEntry[] }) {
 }
 
 export function HomePage() {
-  const result = useRemote(() => window.panda.data.home(), [])
-  const formFactor = useDeviceLayout(window.panda?.app.platform ?? 'win32')
+  const result = useRemote(() => window.lumi.data.home(), [])
+  const formFactor = useDeviceLayout(window.lumi?.app.platform ?? 'win32')
   const isPhone = formFactor === 'phone'
   const mobile = formFactor !== 'desktop'
   // `home()` answers with what it has: the feed of the last read, or the top of a first read.
   // The feed read behind it, and the shelves that follow, arrive here.
   const [newer, setNewer] = useState<HomeFeed>()
-  useEffect(() => window.panda.data.onHome(setNewer), [])
+  useEffect(() => window.lumi.data.onHome(setNewer), [])
   const { state } = useUser()
   // The featured titles keep their place (and the slide being shown) while shelves arrive below.
   const feed = newer ?? result.data
@@ -278,7 +278,7 @@ function PagedGrid({ load, cacheKey, empty }: { load: (cursor?: string) => Promi
 
 function ChannelResults({ type, query, cacheKey }: { type: MediaType; query: ChannelQuery; cacheKey: string }) {
   const queryKey = JSON.stringify(query)
-  const load = useCallback((cursor?: string) => window.panda.data.channel(type, query, cursor), [type, queryKey])
+  const load = useCallback((cursor?: string) => window.lumi.data.channel(type, query, cursor), [type, queryKey])
   return <PagedGrid key={cacheKey} cacheKey={cacheKey} load={load} empty={<button className="btn" onClick={() => go(`/channel/${type}`, { replace: true })}>{t.action.clearFilters}</button>} />
 }
 
@@ -297,8 +297,8 @@ function channelQuerySearch(query: ChannelQuery) {
 }
 
 export function ChannelPage({ type, params }: { type: MediaType; params: URLSearchParams }) {
-  const result = useRemote(() => window.panda.data.filters(type), [type])
-  const formFactor = useDeviceLayout(window.panda?.app.platform ?? 'win32')
+  const result = useRemote(() => window.lumi.data.filters(type), [type])
+  const formFactor = useDeviceLayout(window.lumi?.app.platform ?? 'win32')
   const isPhone = formFactor === 'phone'
   const paramsKey = params.toString()
   const [query, setQuery] = useState<ChannelQuery>(() => readChannelQuery(params))
@@ -366,20 +366,20 @@ export function MobileWatchPage({ id, initialEpisode, initialKey, startFullscree
   const [fullscreen, setFullscreen] = useState(startFullscreen)
   const [selected, setSelected] = useState<{ episode: number; key?: string }>(() => ({ episode: initialEpisode, key: initialKey }))
   const [currentEpisode, setCurrentEpisode] = useState<number>(initialEpisode || 1)
-  const result = useRemote(() => window.panda.data.subject(id), [id])
-  const enriched = useRemote(() => window.panda.data.detail(id), [id])
-  const related = useRemote(() => window.panda.data.related(id), [id])
+  const result = useRemote(() => window.lumi.data.subject(id), [id])
+  const enriched = useRemote(() => window.lumi.data.detail(id), [id])
+  const related = useRemote(() => window.lumi.data.related(id), [id])
   const catalogueRevision = useCatalogueRevision(id)
-  const availability = useRemote(() => window.panda.data.availability(id), [id, catalogueRevision], true)
+  const availability = useRemote(() => window.lumi.data.availability(id), [id, catalogueRevision], true)
   const { state } = useUser()
   const history = state.history.find(entry => entry.id === id)
 
   useEffect(() => {
-    const unsubscribe = window.panda.window.subscribe(value => setFullscreen(value.fullscreen))
+    const unsubscribe = window.lumi.window.subscribe(value => setFullscreen(value.fullscreen))
     if (startFullscreen) {
-      void window.panda.window.fullscreen(true).catch(() => {})
+      void window.lumi.window.fullscreen(true).catch(() => {})
     } else {
-      void window.panda.window.getState().then(value => setFullscreen(value.fullscreen), () => {})
+      void window.lumi.window.getState().then(value => setFullscreen(value.fullscreen), () => {})
     }
     return () => {
       unsubscribe()
@@ -387,7 +387,7 @@ export function MobileWatchPage({ id, initialEpisode, initialKey, startFullscree
   }, [startFullscreen])
 
   useEffect(() => () => {
-    void window.panda.window.fullscreen(false).catch(() => {})
+    void window.lumi.window.fullscreen(false).catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -409,7 +409,7 @@ export function MobileWatchPage({ id, initialEpisode, initialKey, startFullscree
   const item: Detail | undefined = result.data ? { ...(enriched.data ?? result.data), ...availability.data } : undefined
   const activeEpisode = currentEpisode || (history?.episode ?? 1)
   const leaveLoading = () => {
-    if (fullscreen) void window.panda.window.fullscreen(false).catch(() => {})
+    if (fullscreen) void window.lumi.window.fullscreen(false).catch(() => {})
     else back('/')
   }
 
@@ -466,11 +466,11 @@ export function MobileWatchPage({ id, initialEpisode, initialKey, startFullscree
 }
 
 export function DetailPage({ id }: { id: string }) {
-  const result = useRemote(() => window.panda.data.subject(id), [id])
-  const enriched = useRemote(() => window.panda.data.detail(id), [id])
-  const related = useRemote(() => window.panda.data.related(id), [id])
+  const result = useRemote(() => window.lumi.data.subject(id), [id])
+  const enriched = useRemote(() => window.lumi.data.detail(id), [id])
+  const related = useRemote(() => window.lumi.data.related(id), [id])
   const catalogueRevision = useCatalogueRevision(id)
-  const availability = useRemote(() => window.panda.data.availability(id), [id, catalogueRevision], true)
+  const availability = useRemote(() => window.lumi.data.availability(id), [id, catalogueRevision], true)
   const { state } = useUser()
   const history = state.history.find(entry => entry.id === id)
   const preferredEpisode = history?.episode ?? 1
@@ -482,7 +482,7 @@ export function DetailPage({ id }: { id: string }) {
   // would get is chosen meanwhile, so the picture comes at once. A failure here is not theirs to see.
   useEffect(() => {
     if (!hasAvailability) return
-    const timer = setTimeout(() => void window.panda.data.playback(id, historyEpisode, playbackPreferences.wantedQuality({ quality: historyQuality }), historyKey).catch(() => {}), DWELL_MS)
+    const timer = setTimeout(() => void window.lumi.data.playback(id, historyEpisode, playbackPreferences.wantedQuality({ quality: historyQuality }), historyKey).catch(() => {}), DWELL_MS)
     return () => clearTimeout(timer)
   }, [id, hasAvailability, historyEpisode, historyKey, historyQuality])
   if (result.error) return <main className="page"><ErrorState error={result.error} retry={result.reload} /></main>
@@ -505,20 +505,20 @@ export function DetailPage({ id }: { id: string }) {
 
 export function RecoveryPage({ error }: { error: unknown }) {
   const user = useUser()
-  const recovery = useRemote(() => window.panda.user.recovery(), [])
+  const recovery = useRemote(() => window.lumi.user.recovery(), [])
   const confirm = useConfirm()
   const notify = useNotify()
   const [busy, setBusy] = useState(false)
   const restore = async (backup: boolean) => {
     if (!await confirm({ title: backup ? extra.restoreConfirm : extra.resetConfirm, confirm: backup ? extra.restoreBackup : extra.resetData, danger: !backup })) return
     setBusy(true)
-    try { await window.panda.user.recover(backup); user.reload() }
+    try { await window.lumi.user.recover(backup); user.reload() }
     catch (problem) { notify(errorText(problem)); recovery.reload() }
     finally { setBusy(false) }
   }
   const exportFile = async () => {
     setBusy(true)
-    try { if ((await window.panda.user.exportRecovery()).status === 'saved') notify(extra.recoveryExported) }
+    try { if ((await window.lumi.user.exportRecovery()).status === 'saved') notify(extra.recoveryExported) }
     catch (problem) { notify(errorText(problem)) }
     finally { setBusy(false) }
   }
@@ -534,8 +534,8 @@ export function RecoveryPage({ error }: { error: unknown }) {
 
 /** Everything one person worked on. Their name and the list are asked for together; the name arrives first. */
 export function PersonPage({ id }: { id: string }) {
-  const person = useRemote(() => window.panda.data.person(id), [id])
-  const load = useCallback((cursor?: string) => window.panda.data.personWorks(id, cursor), [id])
+  const person = useRemote(() => window.lumi.data.person(id), [id])
+  const load = useCallback((cursor?: string) => window.lumi.data.personWorks(id, cursor), [id])
   if (person.error) return <main className="page"><ErrorState error={person.error} retry={person.reload} /></main>
   return <main className="page"><header className="page__head page__head--person">
     <span className="cast__avatar">{person.data && <MediaImage src={person.data.photo} eager fallback={avatarText(person.data.name)} />}</span>
@@ -546,10 +546,10 @@ export function PersonPage({ id }: { id: string }) {
 export function SearchPage({ query }: { query: string }) {
   const result = useRemote<SearchResults>(async () => {
     if (!query) return { items: [] }
-    const { data } = window.panda
+    const { data } = window.lumi
     return data.searchResults ? data.searchResults(query) : { items: await data.search(query) }
   }, [query])
-  const formFactor = useDeviceLayout(window.panda?.app.platform ?? 'win32')
+  const formFactor = useDeviceLayout(window.lumi?.app.platform ?? 'win32')
   const isPhone = formFactor === 'phone'
   const [type, setType] = useState('')
   const { dispatch } = useUser()
@@ -635,13 +635,13 @@ export function SettingsPage() {
   const { state, dispatch } = useUser()
   const confirm = useConfirm()
   const notify = useNotify()
-  const info = useRemote(() => window.panda.app.info(), [])
+  const info = useRemote(() => window.lumi.app.info(), [])
   const [checking, setChecking] = useState(false)
   const [downloading, setDownloading] = useState(false)
   const [installing, setInstalling] = useState(false)
   const [downloadPercent, setDownloadPercent] = useState<number>()
   const [update, setUpdate] = useState<{ version?: string; message: string; showReleases?: boolean; canDownload?: boolean; downloaded?: boolean }>()
-  useEffect(() => window.panda.app.onUpdateProgress(({ transferred, total }) => {
+  useEffect(() => window.lumi.app.onUpdateProgress(({ transferred, total }) => {
     setDownloadPercent(total > 0 ? Math.min(100, Math.floor((transferred / total) * 100)) : undefined)
   }), [])
   const change = (patch: Partial<Settings>) => void dispatch({ type: 'settings', patch }).catch(error => notify(errorText(error)))
@@ -654,7 +654,7 @@ export function SettingsPage() {
     setUpdate(undefined)
     setDownloadPercent(undefined)
     try {
-      const result = await window.panda.app.checkUpdate()
+      const result = await window.lumi.app.checkUpdate()
       if (result.status === 'available') {
         setUpdate({ version: result.version, message: fmt(extra.updateAvailable, { v: result.version }), showReleases: result.canOpenReleases, canDownload: result.canDownload })
       }
@@ -662,13 +662,13 @@ export function SettingsPage() {
     } catch (error) { setUpdate({ message: errorText(error) }) }
     finally { setChecking(false) }
   }
-  const platform = info.data?.platform ?? window.panda?.app.platform ?? 'win32'
+  const platform = info.data?.platform ?? window.lumi?.app.platform ?? 'win32'
   const isWindows = platform === 'win32'
   const isAndroid = platform === 'android'
   const isAppleMobile = platform === 'ios' || platform === 'ipados'
   const installAndroid = async () => {
     setInstalling(true)
-    try { await window.panda.app.installUpdate() }
+    try { await window.lumi.app.installUpdate() }
     catch (error) { notify(errorText(error)) }
     finally { setInstalling(false) }
   }
@@ -677,7 +677,7 @@ export function SettingsPage() {
     const confirmLabel = isWindows ? extra.updateInstallNow : extra.updateOpenPackage
     if (!await confirm({ title, confirm: confirmLabel })) return
     setInstalling(true)
-    try { await window.panda.app.installUpdate() }
+    try { await window.lumi.app.installUpdate() }
     catch (error) { setInstalling(false); notify(errorText(error)) }
     finally { if (!isWindows) setInstalling(false) }
   }
@@ -685,7 +685,7 @@ export function SettingsPage() {
     if (isAppleMobile) {
       setDownloading(true)
       try {
-        await window.panda.app.downloadUpdate()
+        await window.lumi.app.downloadUpdate()
         notify(extra.updateIpaOpened)
       } catch (error) { notify(errorText(error)) }
       finally { setDownloading(false) }
@@ -697,7 +697,7 @@ export function SettingsPage() {
       setDownloadPercent(0)
       let ready = false
       try {
-        ready = await window.panda.app.downloadUpdate()
+        ready = await window.lumi.app.downloadUpdate()
         if (ready) setUpdate(current => current ? { ...current, downloaded: true } : current)
       } catch (error) { notify(errorText(error)) }
       finally { setDownloading(false); setDownloadPercent(undefined) }
@@ -709,7 +709,7 @@ export function SettingsPage() {
     setDownloadPercent(0)
     let ready = false
     try {
-      ready = await window.panda.app.downloadUpdate()
+      ready = await window.lumi.app.downloadUpdate()
       if (ready) setUpdate(current => current ? { ...current, downloaded: true } : current)
     } catch (error) { notify(errorText(error)) }
     finally { setDownloading(false); setDownloadPercent(undefined) }
@@ -738,7 +738,7 @@ export function SettingsPage() {
         </div>
         {(update.canDownload || update.showReleases) && <div className="setrow__side">
           {update.canDownload && <button className="btn btn--primary btn--sm" disabled={downloading || installing} onClick={() => void download()}>{downloadLabel}</button>}
-          {update.showReleases && <button className="btn btn--sm" onClick={() => void window.panda.app.openReleases().catch(error => notify(errorText(error)))}>{extra.openReleases}</button>}
+          {update.showReleases && <button className="btn btn--sm" onClick={() => void window.lumi.app.openReleases().catch(error => notify(errorText(error)))}>{extra.openReleases}</button>}
         </div>}
       </div>}</div>
       {Boolean(info.error) && <ErrorState error={info.error} retry={info.reload} />}

@@ -21,5 +21,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "panda-android"
+rootProject.name = "lumi-android"
 include(":app")

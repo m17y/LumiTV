@@ -22,7 +22,7 @@ const titles = {
 }
 
 export function RouteSettings() {
-  const routes = window.panda.routes
+  const routes = window.lumi.routes
   const [open, setOpen] = useState(false)
   const [view, setView] = useState<RouteView>({ kind: 'list' })
   const [updated, setUpdated] = useState<CustomRoutesSnapshot>()
@@ -185,7 +185,7 @@ export function RouteSettings() {
 }
 
 function BuiltInSources() {
-  const sources = useRemote(() => window.panda.routes.builtInSources(), [])
+  const sources = useRemote(() => window.lumi.routes.builtInSources(), [])
   if (sources.loading) return <Spinner />
   if (sources.error) return <ErrorState error={sources.error} retry={sources.reload} />
   if (!sources.data?.length) return <p className="setrow__value">{extra.customRouteBuiltInEmpty}</p>
@@ -195,7 +195,7 @@ function BuiltInSources() {
 }
 
 function PluginApprovals({ id }: { id: string }) {
-  const result = useRemote(() => window.panda.routes.plugins!(id), [id])
+  const result = useRemote(() => window.lumi.routes.plugins!(id), [id])
   const [pending, setPending] = useState('')
   const [problem, setProblem] = useState('')
   if (result.loading) return <Spinner />
@@ -207,7 +207,7 @@ function PluginApprovals({ id }: { id: string }) {
       <label>{extra.tvBoxFingerprint}<textarea className="route-settings__input" rows={2} value={review.sha256} readOnly spellCheck={false} /></label>
       <button type="button" className="btn btn--primary" disabled={review.approved || Boolean(pending)} onClick={() => {
         setProblem(''); setPending(review.sha256)
-        void window.panda.routes.approvePlugin!(id, review).then(result.reload).catch(error => setProblem(errorText(error))).finally(() => setPending(''))
+        void window.lumi.routes.approvePlugin!(id, review).then(result.reload).catch(error => setProblem(errorText(error))).finally(() => setPending(''))
       }}>{review.approved ? extra.tvBoxApproved : pending === review.sha256 ? extra.customRouteWorking : extra.tvBoxApprove}</button>
     </div>)}
     {problem && <p className="route-settings__feedback route-settings__feedback--error" role="alert">{problem}</p>}

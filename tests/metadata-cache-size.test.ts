@@ -6,7 +6,7 @@ import { normalize } from '../src/main/data/normalize'
 import { MetadataStore } from '../src/main/data/store'
 
 it('keeps recent whole UTF-8 records when the newest record alone exceeds the disk budget', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'panda-metadata-'))
+  const dir = await mkdtemp(join(tmpdir(), 'lumi-metadata-'))
   try {
     const store = new MetadataStore(dir)
     await store.ready

@@ -4,7 +4,7 @@ import subprocess
 import time
 import xml.etree.ElementTree as ET
 
-ADB = os.environ.get("PANDA_ADB", r"D:\Program Files\Netease\MuMu\nx_main\adb.exe")
+ADB = os.environ.get("LUMI_ADB", r"D:\Program Files\Netease\MuMu\nx_main\adb.exe")
 SERIAL = ""
 
 
@@ -24,7 +24,7 @@ def parse_bounds(bounds_str: str) -> tuple[int, int, int, int]:
     return tuple(int(value) for value in match.groups())  # type: ignore[return-value]
 
 
-def installed_apk_sha256(package: str = "app.panda.tv") -> str:
+def installed_apk_sha256(package: str = "app.lumi.tv") -> str:
     paths = run_adb("shell", "pm", "path", package).splitlines()
     path = next((line.removeprefix("package:") for line in paths if line.startswith("package:")), None)
     if path is not None:

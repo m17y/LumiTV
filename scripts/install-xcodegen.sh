@@ -7,7 +7,7 @@ sha256=ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53
 : "${RUNNER_TEMP:?RUNNER_TEMP must be set}"
 : "${GITHUB_PATH:?GITHUB_PATH must be set}"
 
-install_dir="$(mktemp -d "$RUNNER_TEMP/panda-xcodegen-$version.XXXXXX")"
+install_dir="$(mktemp -d "$RUNNER_TEMP/lumi-xcodegen-$version.XXXXXX")"
 archive="$install_dir/xcodegen.zip"
 curl --fail --location --retry 3 --proto '=https' --tlsv1.2 \
   "https://github.com/yonaskolb/XcodeGen/releases/download/$version/xcodegen.zip" \

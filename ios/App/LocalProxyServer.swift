@@ -84,7 +84,7 @@ final class LocalProxyServer {
   var onNativeAction: ((NativeActionEvent) -> Void)?
 
   private var listener: NWListener?
-  private let queue = DispatchQueue(label: "app.panda.ios.proxy", qos: .userInitiated, attributes: .concurrent)
+  private let queue = DispatchQueue(label: "com.liuying.ios.proxy", qos: .userInitiated, attributes: .concurrent)
   private let stateLock = NSLock()
   private let airPlayLock = NSLock()
   private var airPlay: AirPlayRelay?
@@ -311,11 +311,11 @@ final class LocalProxyServer {
       return
     }
 
-    if req.path == "/__panda/config.json" && req.method == "GET" {
+    if req.path == "/__lumi/config.json" && req.method == "GET" {
       handleConfig(on: connection)
       return
     }
-    if req.path == "/__panda/fetch" && req.method == "POST" {
+    if req.path == "/__lumi/fetch" && req.method == "POST" {
       guard isAuthorizedHeader(req) else {
         sendResponse(connection, status: 401, headers: ["Content-Type": "text/plain"], body: Data("Unauthorized".utf8))
         return
@@ -323,8 +323,8 @@ final class LocalProxyServer {
       handleProxyFetch(req, on: connection)
       return
     }
-    if req.path.hasPrefix("/__panda/img/") && req.method == "GET" {
-      let tokenPart = String(req.path.dropFirst("/__panda/img/".count))
+    if req.path.hasPrefix("/__lumi/img/") && req.method == "GET" {
+      let tokenPart = String(req.path.dropFirst("/__lumi/img/".count))
       guard tokenPart == sessionSecret else {
         sendResponse(connection, status: 401, headers: ["Content-Type": "text/plain"], body: Data("Unauthorized".utf8))
         return
@@ -332,7 +332,7 @@ final class LocalProxyServer {
       handleImageProxy(req, on: connection)
       return
     }
-    if req.path == "/__panda/playlist" && req.method == "POST" {
+    if req.path == "/__lumi/playlist" && req.method == "POST" {
       guard isAuthorizedHeader(req) else {
         sendResponse(connection, status: 401, headers: ["Content-Type": "text/plain"], body: Data("Unauthorized".utf8))
         return
@@ -340,12 +340,12 @@ final class LocalProxyServer {
       handleRegisterPlaylist(req, on: connection)
       return
     }
-    if req.path.hasPrefix("/__panda/playlist/") && req.method == "GET" {
+    if req.path.hasPrefix("/__lumi/playlist/") && req.method == "GET" {
       handleGetPlaylist(req, on: connection)
       return
     }
-    if req.path.hasPrefix("/__panda/seg/") && req.method == "GET" {
-      let tokenPart = String(req.path.dropFirst("/__panda/seg/".count))
+    if req.path.hasPrefix("/__lumi/seg/") && req.method == "GET" {
+      let tokenPart = String(req.path.dropFirst("/__lumi/seg/".count))
       guard tokenPart == sessionSecret else {
         sendResponse(connection, status: 401, headers: ["Content-Type": "text/plain"], body: Data("Unauthorized".utf8))
         return
@@ -353,7 +353,7 @@ final class LocalProxyServer {
       handleSegmentProxy(req, on: connection)
       return
     }
-    if req.path.hasPrefix("/__panda/storage/") {
+    if req.path.hasPrefix("/__lumi/storage/") {
       guard isAuthorizedHeader(req) else {
         sendResponse(connection, status: 401, headers: ["Content-Type": "text/plain"], body: Data("Unauthorized".utf8))
         return
@@ -361,7 +361,7 @@ final class LocalProxyServer {
       handleStorage(req, on: connection)
       return
     }
-    if req.path.hasPrefix("/__panda/native/") && req.method == "POST" {
+    if req.path.hasPrefix("/__lumi/native/") && req.method == "POST" {
       guard isAuthorizedHeader(req) else {
         sendResponse(connection, status: 401, headers: ["Content-Type": "text/plain"], body: Data("Unauthorized".utf8))
         return
@@ -369,7 +369,7 @@ final class LocalProxyServer {
       handleNativeAction(req, on: connection)
       return
     }
-    if req.path.hasPrefix("/__panda/cast/") && req.method == "POST" {
+    if req.path.hasPrefix("/__lumi/cast/") && req.method == "POST" {
       guard isAuthorizedHeader(req) else {
         sendResponse(connection, status: 401, headers: [:], body: Data())
         return
@@ -417,7 +417,7 @@ final class LocalProxyServer {
   }
 
   private func isAuthorizedHeader(_ req: ParsedHTTPRequest) -> Bool {
-    req.headers["x-panda-token"] == sessionSecret
+    req.headers["x-lumi-token"] == sessionSecret
   }
 
   // MARK: - Route Handlers
@@ -614,7 +614,7 @@ final class LocalProxyServer {
   }
 
   private func handleGetPlaylist(_ req: ParsedHTTPRequest, on connection: NWConnection) {
-    let tail = String(req.path.dropFirst("/__panda/playlist/".count))
+    let tail = String(req.path.dropFirst("/__lumi/playlist/".count))
     let parts = tail.split(separator: "/", maxSplits: 1)
     guard parts.count == 2, String(parts[0]) == sessionSecret else {
       sendResponse(connection, status: 401, headers: ["Content-Type": "text/plain"], body: Data("Unauthorized".utf8))
@@ -643,12 +643,12 @@ final class LocalProxyServer {
       sendResponse(connection, status: 400, headers: [:], body: Data())
       return
     }
-    if req.path == "/__panda/cast/stop", let id = payload["id"] as? String {
+    if req.path == "/__lumi/cast/stop", let id = payload["id"] as? String {
       stopAirPlay(id: id)
       sendResponse(connection, status: 200, headers: ["Content-Type": "application/json"], body: Data("{}".utf8))
       return
     }
-    guard req.path == "/__panda/cast/prepare", let url = payload["url"] as? String,
+    guard req.path == "/__lumi/cast/prepare", let url = payload["url"] as? String,
           let format = payload["format"] as? String else {
       sendResponse(connection, status: 400, headers: [:], body: Data())
       return
@@ -741,7 +741,7 @@ final class LocalProxyServer {
     stateLock.unlock()
 
     func registeredPlaylist(_ url: URLComponents) -> String? {
-      let localPrefix = "/__panda/playlist/\(sessionSecret)/"
+      let localPrefix = "/__lumi/playlist/\(sessionSecret)/"
       guard url.query == nil, url.path.hasPrefix(localPrefix), url.path.hasSuffix(".m3u8") else { return nil }
       return registered[String(url.path.dropFirst(localPrefix.count).dropLast(5))]
     }
@@ -804,7 +804,7 @@ final class LocalProxyServer {
   }
 
   private func airPlaySegment(_ reference: String) -> [String: String]? {
-    guard let url = ownMediaURL(reference), url.path == "/__panda/seg/\(sessionSecret)" else { return nil }
+    guard let url = ownMediaURL(reference), url.path == "/__lumi/seg/\(sessionSecret)" else { return nil }
     var query: [String: String] = [:]
     for item in url.queryItems ?? [] { query[item.name] = item.value }
     guard let encoded = query["u"], let value = Self.decodeBase64Url(encoded), let upstream = URL(string: value),
@@ -914,7 +914,7 @@ final class LocalProxyServer {
     let name = key.lowercased()
     let limit = name == "cookie" || name == "authorization" ? 16384 : 1024
     return name.range(of: "^[!#$%&'*+.^_`|~a-z0-9-]+$", options: .regularExpression) != nil &&
-      name.range(of: "^(host$|connection$|content-length$|transfer-encoding$|proxy-|x-panda-|x-forwarded-|x-real-ip$|forwarded$|keep-alive$|te$|trailer$|upgrade$)", options: .regularExpression) == nil &&
+      name.range(of: "^(host$|connection$|content-length$|transfer-encoding$|proxy-|x-lumi-|x-forwarded-|x-real-ip$|forwarded$|keep-alive$|te$|trailer$|upgrade$)", options: .regularExpression) == nil &&
       (1...limit).contains(value.utf8.count) && value.utf8.allSatisfy { (32...126).contains($0) }
   }
 
@@ -1001,7 +1001,7 @@ final class LocalProxyServer {
   }
 
   private func handleStorage(_ req: ParsedHTTPRequest, on connection: NWConnection) {
-    let rawKey = String(req.path.dropFirst("/__panda/storage/".count))
+    let rawKey = String(req.path.dropFirst("/__lumi/storage/".count))
     let decodedKey = rawKey.removingPercentEncoding ?? rawKey
     guard Self.isValidStorageKey(decodedKey) else {
       sendResponse(connection, status: 400, headers: ["Content-Type": "text/plain"], body: Data("Invalid key".utf8))
@@ -1038,7 +1038,7 @@ final class LocalProxyServer {
   }
 
   private func handleNativeAction(_ req: ParsedHTTPRequest, on connection: NWConnection) {
-    let actionName = String(req.path.dropFirst("/__panda/native/".count))
+    let actionName = String(req.path.dropFirst("/__lumi/native/".count))
     let payload = ((try? JSONSerialization.jsonObject(with: req.body)) as? [String: Any]) ?? [:]
     let event = NativeActionEvent(name: actionName, payload: payload)
     DispatchQueue.main.async { [weak self] in
@@ -1081,7 +1081,7 @@ final class LocalProxyServer {
     [
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type, X-Panda-Token, Range",
+      "Access-Control-Allow-Headers": "Content-Type, X-Lumi-Token, Range",
     ]
   }
 

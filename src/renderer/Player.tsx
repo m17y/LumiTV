@@ -64,9 +64,9 @@ export default function Player({
   const history = useRef(state.history.find(entry => entry.id === id))
   const preferred = requested || Math.min(history.current?.episode ?? 1, 10000)
   const preferredKey = requested ? requestedKey : history.current?.episodeKey
-  const item = useRemote(() => window.panda.data.subject(id), [id])
+  const item = useRemote(() => window.lumi.data.subject(id), [id])
   const catalogueRevision = useCatalogueRevision(id)
-  const availability = useRemote(() => window.panda.data.availability(id, preferred, preferredKey), [id, catalogueRevision, preferred, preferredKey], true)
+  const availability = useRemote(() => window.lumi.data.availability(id, preferred, preferredKey), [id, catalogueRevision, preferred, preferredKey], true)
   const [initial, setInitial] = useState<{ number: number; key?: string; catalogue?: Availability }>()
   useEffect(() => {
     if (initial || (!availability.data && !availability.error)) return
@@ -86,8 +86,8 @@ export default function Player({
   }, [initial?.number, initial?.key])
   const leaveLoading = () => {
     if (embedded) {
-      void window.panda.window.getState().then(s => {
-        if (s.fullscreen) void window.panda.window.fullscreen(false).catch(error => notify(errorText(error)))
+      void window.lumi.window.getState().then(s => {
+        if (s.fullscreen) void window.lumi.window.fullscreen(false).catch(error => notify(errorText(error)))
         else back('/')
       }, () => back('/'))
       return
@@ -173,7 +173,7 @@ function PlayerMedia({
   const noticeKey = JSON.stringify([item.id, episodeKey ?? requested])
   const lastNotice = useRef<string>(undefined)
   const [sourceNotice, setSourceNotice] = useState<string>()
-  const cast = window.panda.cast
+  const cast = window.lumi.cast
   const dlnaActive = useRef(false)
   const dlnaConnecting = useRef(false)
   const dlnaPosition = useRef<number | undefined>(undefined)
@@ -205,11 +205,11 @@ function PlayerMedia({
     failedCandidates?: string[]
   }>({ revision: 0, retry: false })
   const playback = useRemote(() => {
-    if (installed.current || request.revision > 0) return window.panda.data.prepareSwitch(item.id, requested, {
+    if (installed.current || request.revision > 0) return window.lumi.data.prepareSwitch(item.id, requested, {
       quality, episodeKey, from: request.from, retry: request.retry, userRetry: request.retry && request.userRetry, failure: request.retry ? request.retryFailure : undefined,
       failedCandidates: request.failedCandidates,
     })
-    return window.panda.data.playback(item.id, requested, quality, episodeKey)
+    return window.lumi.data.playback(item.id, requested, quality, episodeKey)
   }, [item.id, requested, episodeKey, quality, request.revision], true, request.revision)
   const [lines, setLines] = useState<PlaySources>()
   const [resolveTries, setResolveTries] = useState(0)
@@ -222,7 +222,7 @@ function PlayerMedia({
   useEffect(() => { sessionPreferences.observeDefaults(state.settings) }, [state.settings])
   useEffect(() => {
     let active = true
-    void window.panda.data.playbackRules().then(value => { if (active) playbackRules.current = value }, () => {})
+    void window.lumi.data.playbackRules().then(value => { if (active) playbackRules.current = value }, () => {})
     return () => { active = false }
   }, [])
   useEffect(() => { setResolveTries(0) }, [item.id, episode])
@@ -276,7 +276,7 @@ function PlayerMedia({
   const danmuColorMode: DanmuColorMode = state.settings.danmuColorMode ?? DEFAULT_DANMU.colorMode
   const danmuBlockWords = state.settings.danmuBlockWords ?? DEFAULT_DANMU.blockWords
   const mini = Boolean(embedded && !fullscreen)
-  const platform = window.panda?.app.platform ?? 'win32'
+  const platform = window.lumi?.app.platform ?? 'win32'
   const mobile = isMobilePlatform(platform)
   const mobileWatch = embedded && mobile
   const mobileFullscreen = mobileWatch && fullscreen
@@ -484,7 +484,7 @@ function PlayerMedia({
   }
   const toggleFullscreen = () => {
     if (mobileFullscreen) return
-    void window.panda.window.fullscreen(!fullscreen).catch(error => notify(errorText(error)))
+    void window.lumi.window.fullscreen(!fullscreen).catch(error => notify(errorText(error)))
   }
   const updateDanmuSetting = (patch: Partial<typeof state.settings>) => {
     void dispatch({ type: 'settings', patch }).catch(error => notify(errorText(error)))
@@ -525,13 +525,13 @@ function PlayerMedia({
   }
   const leave = () => {
     if (embedded && latest.current.fullscreen) {
-      void window.panda.window.fullscreen(false).catch(error => notify(errorText(error)))
+      void window.lumi.window.fullscreen(false).catch(error => notify(errorText(error)))
       return
     }
     pendingSwitch.current?.abort()
-    void window.panda.danmu?.cancel('player').catch(() => {})
+    void window.lumi.danmu?.cancel('player').catch(() => {})
     void save()
-    void window.panda.window.fullscreen(false).catch(error => notify(errorText(error)))
+    void window.lumi.window.fullscreen(false).catch(error => notify(errorText(error)))
     back(embedded ? '/' : '/detail/' + item.id)
   }
   const pip = async () => {
@@ -564,9 +564,9 @@ function PlayerMedia({
   useEffect(() => {
     mounted.current = true
     const playerRoot = root.current
-    const removeFlush = window.panda.app.onBeforeClose(async () => { await controls.current.save(); await controls.current.saveVolume() })
-    const removeWindow = window.panda.window.subscribe(value => setFullscreen(value.fullscreen))
-    void window.panda.window.getState().then(value => setFullscreen(value.fullscreen))
+    const removeFlush = window.lumi.app.onBeforeClose(async () => { await controls.current.save(); await controls.current.saveVolume() })
+    const removeWindow = window.lumi.window.subscribe(value => setFullscreen(value.fullscreen))
+    void window.lumi.window.getState().then(value => setFullscreen(value.fullscreen))
     let lastXY = ''
     const move = (event: globalThis.PointerEvent) => {
       const xy = event.clientX + ':' + event.clientY
@@ -594,9 +594,9 @@ function PlayerMedia({
       else if (key === 'n') actions.next()
       else if (key === 'Escape') {
         if (latest.current.danmuOpen) { setDanmuOpen(false); event.preventDefault(); return }
-        void window.panda.window.getState().then(value => {
+        void window.lumi.window.getState().then(value => {
           if (!value.fullscreen) actions.leave()
-          else if (!mobileWatch) void window.panda.window.fullscreen(false)
+          else if (!mobileWatch) void window.lumi.window.fullscreen(false)
         })
       }
       else return
@@ -612,14 +612,14 @@ function PlayerMedia({
       playerRoot?.removeEventListener('pointermove', move)
       clearTimeout(idleTimer.current); clearTimeout(osdTimer.current); clearTimeout(volumeTimer.current); clearTimeout(handoffTimer.current)
       void controls.current.saveVolume()
-      if (!embedded && !location.hash.startsWith('#/play/')) void window.panda.window.fullscreen(false)
+      if (!embedded && !location.hash.startsWith('#/play/')) void window.lumi.window.fullscreen(false)
     }
   }, [])
 
   useEffect(() => {
     if (!fullscreen || mobileWatch) return
     return registerBackHandler(() => {
-      void window.panda.window.fullscreen(false).catch(error => notify(errorText(error)))
+      void window.lumi.window.fullscreen(false).catch(error => notify(errorText(error)))
       return true
     })
   }, [fullscreen, mobileWatch, notify])
@@ -651,14 +651,14 @@ function PlayerMedia({
   }, [item.id, episode])
 
   useEffect(() => {
-    if (!danmuEnabled || !window.panda?.danmu) {
+    if (!danmuEnabled || !window.lumi?.danmu) {
       setDanmuLoading(false)
-      void window.panda?.danmu?.cancel('player').catch(() => {})
+      void window.lumi?.danmu?.cancel('player').catch(() => {})
       return
     }
     let active = true
     setDanmuLoading(true)
-    void window.panda.danmu.fetch({
+    void window.lumi.danmu.fetch({
       id: item.id,
       episode,
       episodeTitle,
@@ -674,7 +674,7 @@ function PlayerMedia({
     })
     return () => {
       active = false
-      void window.panda?.danmu?.cancel('player').catch(() => {})
+      void window.lumi?.danmu?.cancel('player').catch(() => {})
     }
   }, [danmuEnabled, item.id, episode, episodeTitle, danmuQuery.keyword, danmuQuery.candidateId, danmuQuery.revision])
 
@@ -702,7 +702,7 @@ function PlayerMedia({
       // A dead source can keep its clock but no longer seek: align against the last frame it
       // actually decoded. A source that never showed a picture has no anchor to check.
       if (origin && fromKey && source.sourceKey && fromKey !== source.sourceKey) {
-        const rules = playbackRules.current ?? await window.panda.data.playbackRules()
+        const rules = playbackRules.current ?? await window.lumi.data.playbackRules()
         // A seek during frame verification invalidates the old anchor. The old media
         // stays attached and retains its clock, event handlers and playback intent.
         for (;;) {
@@ -721,7 +721,7 @@ function PlayerMedia({
             capability: 'frames' as const,
             elapsedMs: 0,
           }
-          let verdict = await window.panda.data.align(input)
+          let verdict = await window.lumi.data.align(input)
           checkAbort(signal)
           if (revision !== seekRevision.current) continue
           if (verdict.candidateOffsets?.length) {
@@ -733,7 +733,7 @@ function PlayerMedia({
             const samples = await scorePlaybackOffsets(source, samplePosition, verdict.candidateOffsets.slice(0, rules.alignment.sampleLimit), frame, remaining, signal, nativeHls)
             checkAbort(signal)
             if (revision !== seekRevision.current) continue
-            verdict = await window.panda.data.align({ ...input, position: samplePosition, samples, elapsedMs: performance.now() - startedAt })
+            verdict = await window.lumi.data.align({ ...input, position: samplePosition, samples, elapsedMs: performance.now() - startedAt })
           }
           checkAbort(signal)
           if (revision !== seekRevision.current) continue
@@ -744,7 +744,7 @@ function PlayerMedia({
       }
       const Hls = source.format === 'hls' && !nativeHls ? (await import('hls.js')).default : undefined
       checkAbort(signal)
-      if (source.selectionId !== undefined && !await window.panda.data.acceptSwitch(item.id, requested, source.selectionId, episodeKey)) throw new Error(extra.lineSwitchFailed)
+      if (source.selectionId !== undefined && !await window.lumi.data.acceptSwitch(item.id, requested, source.selectionId, episodeKey)) throw new Error(extra.lineSwitchFailed)
       checkAbort(signal)
       if (request.retainCurrent && sourceHealthy.current && origin?.candidateId && origin.candidateId === source.candidateId) {
         handoffPending.current = false
@@ -908,7 +908,7 @@ function PlayerMedia({
         const following = nextEpisode(current.item, current.episode)
         if (following !== undefined && prepared.current !== following && v.duration > 0 && v.duration - v.currentTime <= PREPARE_NEXT_SECONDS) {
           prepared.current = following
-          void window.panda.data.playback(item.id, following, sessionPreferences.wantedQuality(current.settings), current.item.episodeKeys?.[following - 1]).catch(() => {})
+          void window.lumi.data.playback(item.id, following, sessionPreferences.wantedQuality(current.settings), current.item.episodeKeys?.[following - 1]).catch(() => {})
         }
         if (!v.paused && current.settings.skipIntro && source.intro && v.currentTime >= source.intro.start && v.currentTime < source.intro.end) v.currentTime = Math.min(source.intro.end, v.duration)
         if (started.current && Date.now() - savingAt.current >= HISTORY_SAVE_SECONDS * 1000) { captureFrame(v); void save() }
@@ -991,7 +991,7 @@ function PlayerMedia({
           nextHealthFlush = now + 5000
           const play = healthPlaySeconds, stall = healthStallSeconds
           healthPlaySeconds = 0; healthStallSeconds = 0
-          void window.panda.sources.observe(source.sourceKey, play, stall).catch(() => {})
+          void window.lumi.sources.observe(source.sourceKey, play, stall).catch(() => {})
         }
         if (v.paused || v.ended || v.seeking || latest.current.error) {
           recoveryProgressFrom = undefined
@@ -1051,7 +1051,7 @@ function PlayerMedia({
         if (changeAirPlayAddress.current === changeAddress) changeAirPlayAddress.current = undefined
         if (failCurrent.current === fail) failCurrent.current = undefined
         if (source.sourceKey && (healthPlaySeconds > 0 || healthStallSeconds > 0)) {
-          void window.panda.sources.observe(source.sourceKey, healthPlaySeconds, healthStallSeconds).catch(() => {})
+          void window.lumi.sources.observe(source.sourceKey, healthPlaySeconds, healthStallSeconds).catch(() => {})
         }
         if (startupWatch.current === startup) startupWatch.current = null
         void save(v)
@@ -1094,7 +1094,7 @@ function PlayerMedia({
     let active = true
     // Also asked when the first playback failed, so the error page can still offer the
     // other lines instead of only a retry of the same unavailable choice.
-    void window.panda.data.sources(item.id, requested, episodeKey).then(value => { if (active) setLines(value) }, () => {})
+    void window.lumi.data.sources(item.id, requested, episodeKey).then(value => { if (active) setLines(value) }, () => {})
     return () => { active = false }
   }, [item.id, requested, episodeKey, catalogueRevision, currentMedia, error])
 

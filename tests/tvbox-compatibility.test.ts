@@ -91,7 +91,7 @@ test('executes imported JS modules with synchronous TVBox HTTP, HTML parsing and
     export default {
       init(ext) { host = JSON.parse(ext).host; },
       search(keyword, quick, page) {
-        if (typeof process !== 'undefined' || window.panda) throw Error('host leaked');
+        if (typeof process !== 'undefined' || window.lumi) throw Error('host leaked');
         const response = req(host + '/search', { method: 'POST', body: keyword, headers: {'Content-Type': 'text/plain'} });
         const $ = cheerio.load(response.content);
         return JSON.stringify({ list: [{ vod_id: $('a').attr('data-id'), vod_name: $('a').text(), vod_year: 2024, type_name: '电影' }] });
@@ -199,12 +199,12 @@ test('accepts only issued native media URLs from the configured plugin host', as
   const media = await resolveCustomEpisode(source!, line!.episodes[0]!, read, undefined, runtime)
   expect(media).toMatchObject({ url: endpoint + path, format: 'hls', nativeMedia: true })
   expect(() => nativeMediaUrl('http://127.0.0.1:8080/private', endpoint)).toThrow()
-  expect(() => nativeMediaUrl(endpoint + '/__panda/storage/private', endpoint)).toThrow()
+  expect(() => nativeMediaUrl(endpoint + '/__lumi/storage/private', endpoint)).toThrow()
 })
 
-test('preserves TVBox authorization and playback headers without forwarding Panda credentials or hop headers', () => {
+test('preserves TVBox authorization and playback headers without forwarding Lumi credentials or hop headers', () => {
   expect(apiHeaders({ Cookie: 'session=1', Authorization: 'Bearer source-token', Origin: 'https://source.example.org',
-    'X-Panda-Token': 'private', Host: 'private', Connection: 'close', 'Content-Length': '123' })).toEqual({
+    'X-Lumi-Token': 'private', Host: 'private', Connection: 'close', 'Content-Length': '123' })).toEqual({
     authorization: 'Bearer source-token', cookie: 'session=1', origin: 'https://source.example.org',
   })
 })

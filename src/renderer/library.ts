@@ -42,7 +42,7 @@ export function usePagedLibrary(ids: string[], cacheKey: string) {
     const enrich = async (pending: string[]) => {
       for (let at = 0; active && at < pending.length; at += 6) {
         const group = pending.slice(at, at + 6)
-        try { merge(await window.panda.data.libraryPage(group, undefined, request)) }
+        try { merge(await window.lumi.data.libraryPage(group, undefined, request)) }
         catch (problem) {
           if (!active) return
           for (const id of group) failed.set(id, { id, code: String((problem as { code?: string }).code ?? 'UNAVAILABLE') })
@@ -57,7 +57,7 @@ export function usePagedLibrary(ids: string[], cacheKey: string) {
         if (retryIds) await enrich(retryIds)
         else {
           settled = false
-          const cached = await window.panda.data.libraryPage(ids, cursor, request, true)
+          const cached = await window.lumi.data.libraryPage(ids, cursor, request, true)
           if (!active) return
           merge(cached)
           setLoaded(true)
@@ -72,7 +72,7 @@ export function usePagedLibrary(ids: string[], cacheKey: string) {
     }
     control.current = { more: () => { void run() }, retry: id => { void run(id ? [id] : [...failed.keys()]) } }
     if (ids.length && !saved?.settled) void run()
-    return () => { active = false; void window.panda.data.cancelLibrary(request).catch(() => {}) }
+    return () => { active = false; void window.lumi.data.cancelLibrary(request).catch(() => {}) }
   }, [identity, cacheKey])
   return { items, failures, loading, loaded, error, hasMore, more: () => control.current.more(), retry: (id?: string) => control.current.retry(id) }
 }

@@ -3,7 +3,7 @@
  *
  * 二开约定：只改本文件的 REPO_OWNER / REPO_NAME / APP_NAME / DEFAULT_BRANCH，
  * 桌面端、移动端的自动更新与默认片源清单都会跟着变。
- * Android TV 端对应常量见 tv/app/src/main/java/app/panda/tv/Brand.kt，两边保持一致。
+ * Android TV 端对应常量见 tv/app/src/main/java/app/lumi/tv/Brand.kt，两边保持一致。
  */
 
 export const APP_NAME = 'LumiTV'

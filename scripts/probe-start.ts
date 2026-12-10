@@ -5,8 +5,8 @@
 //   npm run probe:start -- [titlesPerChannel=4] [sorts=hot] [onlyTheseSources]
 // The bundle (.tmp/probe-start.cjs) is self-contained: to measure another network, pipe it to
 // `node - 8 hot` on a machine there (Node 22+); nothing is installed or written on that machine.
-// On a machine behind a proxy, PANDA_DIRECT_EGRESS=auto measures the line itself (src/main/egress.ts);
-// PANDA_SOURCE_CONFIG measures another set of sources.
+// On a machine behind a proxy, LUMI_DIRECT_EGRESS=auto measures the line itself (src/main/egress.ts);
+// LUMI_SOURCE_CONFIG measures another set of sources.
 import { DoubanDataSource } from '../src/main/data/douban'
 import { PlaybackService } from '../src/main/playback/service'
 import { MediaProxy } from '../src/main/playback/proxy'

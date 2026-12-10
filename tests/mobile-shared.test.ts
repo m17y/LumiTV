@@ -5,7 +5,7 @@ import { resolveFormFactor, isMobilePlatform, isAppleMobile } from '../src/rende
 import { initialUserState, parseUserState, reduceUser } from '../src/shared/user-state'
 
 describe('pure hash helpers parity with Node crypto', () => {
-  const vectors = ['', 'abc', 'Panda 影视 弹幕 123', 'a'.repeat(55), 'a'.repeat(56), 'a'.repeat(64), 'a'.repeat(128)]
+  const vectors = ['', 'abc', 'Lumi 影视 弹幕 123', 'a'.repeat(55), 'a'.repeat(56), 'a'.repeat(64), 'a'.repeat(128)]
 
   it('matches node:crypto md5 on ASCII, boundary lengths, and UTF-8', () => {
     for (const input of vectors) {

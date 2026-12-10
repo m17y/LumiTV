@@ -32,7 +32,7 @@ def main():
     d = u2.connect(args.serial)
     out = args.output or ROOT / ".tmp/e2e-evidence/tv-navigation" / args.label
     out.mkdir(parents=True, exist_ok=True)
-    report = {"at": datetime.datetime.now(datetime.timezone.utc).isoformat(), "version": h.run_adb("shell", "dumpsys", "package", "app.panda.tv").split("versionName=")[-1].splitlines()[0].strip(),
+    report = {"at": datetime.datetime.now(datetime.timezone.utc).isoformat(), "version": h.run_adb("shell", "dumpsys", "package", "app.lumi.tv").split("versionName=")[-1].splitlines()[0].strip(),
               "display": {"size": h.run_adb("shell", "wm", "size").strip(), "density": h.run_adb("shell", "wm", "density").strip()},
               "cases": [], "failures": []}
     report["apkSha256"] = h.installed_apk_sha256()
@@ -216,14 +216,14 @@ def main():
         h.key("back", wait=.7)
 
     def library_cases():
-        state_path = "/data/user/0/app.panda.tv/files/user-state.json"
-        temp_remote = "/data/local/tmp/panda-tv-navigation-state.json"
+        state_path = "/data/user/0/app.lumi.tv/files/user-state.json"
+        temp_remote = "/data/local/tmp/lumi-tv-navigation-state.json"
         scratch = ROOT / ".tmp/tv-navigation"
         original_file = scratch / "library-original.json"
-        h.run_adb("shell", "am", "force-stop", "app.panda.tv")
+        h.run_adb("shell", "am", "force-stop", "app.lumi.tv")
         original = h.run_adb("shell", "cat", state_path)
         original_file.write_text(original, encoding="utf-8")
-        metadata = json.loads(h.run_adb("shell", "cat", "/data/user/0/app.panda.tv/files/cache/metadata-v1.json"))
+        metadata = json.loads(h.run_adb("shell", "cat", "/data/user/0/app.lumi.tv/files/cache/metadata-v1.json"))
         ids = [r["item"]["id"] for r in metadata["records"] if r["item"]["type"] == "movie"][-36:]
         assert len(ids) >= 24, "Need at least 24 real cached movies for multi-row library navigation"
         seeded = json.loads(original)
@@ -235,7 +235,7 @@ def main():
         try:
             h.run_adb("push", str(seeded_file), temp_remote)
             h.run_adb("shell", "cp", temp_remote, state_path)
-            h.run_adb("shell", "am", "start", "-W", "-n", "app.panda.tv/.ui.MainActivity")
+            h.run_adb("shell", "am", "start", "-W", "-n", "app.lumi.tv/.ui.MainActivity")
             h.wait_for(d, lambda ns: "播放" in h.texts(ns), timeout=30)
             h.focus_top_bar(d)
             h.move_focus_to_text(d, "我的", max_steps=12)
@@ -265,21 +265,21 @@ def main():
             h.wait_for(d, lambda ns: sum(n["focusable"] and n["cy"] > 250 for n in ns) >= 4, timeout=30)
             record("历史列表回顶", lambda: round_trip("历史列表回顶"))
         finally:
-            h.run_adb("shell", "am", "force-stop", "app.panda.tv")
+            h.run_adb("shell", "am", "force-stop", "app.lumi.tv")
             h.run_adb("push", str(original_file), temp_remote)
             h.run_adb("shell", "cp", temp_remote, state_path)
             h.run_adb("shell", "rm", temp_remote)
             report["libraryUserStateRestored"] = h.run_adb("shell", "cat", state_path) == original
 
-    state_path = "/data/user/0/app.panda.tv/files/user-state.json"
+    state_path = "/data/user/0/app.lumi.tv/files/user-state.json"
     scratch = ROOT / ".tmp/tv-navigation"
     scratch.mkdir(parents=True, exist_ok=True)
     backup = scratch / "navigation-original.json"
-    h.run_adb("shell", "am", "force-stop", "app.panda.tv")
+    h.run_adb("shell", "am", "force-stop", "app.lumi.tv")
     original = h.run_adb("shell", "cat", state_path)
     backup.write_text(original, encoding="utf-8")
     try:
-        h.run_adb("shell", "am", "start", "-W", "-n", "app.panda.tv/.ui.MainActivity")
+        h.run_adb("shell", "am", "start", "-W", "-n", "app.lumi.tv/.ui.MainActivity")
         h.wait_for(d, lambda ns: "播放" in h.texts(ns), timeout=30)
         for repeat in range(args.repeat):
             for channel in ([] if args.skip_channels else args.channels):
@@ -313,8 +313,8 @@ def main():
         report["failures"].append({"name": "navigation-run", "error": str(exc)})
         raise
     finally:
-        h.run_adb("shell", "am", "force-stop", "app.panda.tv")
-        remote = "/data/local/tmp/panda-tv-navigation-original.json"
+        h.run_adb("shell", "am", "force-stop", "app.lumi.tv")
+        remote = "/data/local/tmp/lumi-tv-navigation-original.json"
         h.run_adb("push", str(backup), remote)
         h.run_adb("shell", "cp", remote, state_path)
         h.run_adb("shell", "rm", remote)

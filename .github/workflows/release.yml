@@ -66,7 +66,7 @@ jobs:
       - name: Validate release tag, lockfile and version metadata (fail fast)
         id: metadata
         env:
-          PANDA_RELEASE_TAG: ${{ github.ref_name }}
+          LUMI_RELEASE_TAG: ${{ github.ref_name }}
         run: node scripts/ci-release.mjs check-metadata
       - name: Decide which unchanged platform packages can be reused from the previous release
         id: scope
@@ -258,7 +258,7 @@ jobs:
       - name: Verify all packages and create SHA256SUMS
         run: node scripts/ci-release.mjs checksums
         env:
-          PANDA_RELEASE_TAG: ${{ github.ref_name }}
+          LUMI_RELEASE_TAG: ${{ github.ref_name }}
       - name: Publish complete release
         shell: bash
         run: |

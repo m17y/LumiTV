@@ -14,7 +14,7 @@ async function readOptional(path: string) {
 }
 
 export function desktopSourceRules(userDir: string, bundledPath: string, updated: () => void) {
-  const explicit = process.env.PANDA_SOURCE_CONFIG
+  const explicit = process.env.LUMI_SOURCE_CONFIG
   if (explicit) {
     let rules: Promise<SourceRules> | undefined
     return { load: () => rules ??= readFile(explicit, 'utf8').then(parseSourceRules).catch(error => { rules = undefined; throw error }) }

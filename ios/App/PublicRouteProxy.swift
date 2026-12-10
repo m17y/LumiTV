@@ -11,7 +11,7 @@ final class PublicRouteProxy {
   private let password = LocalProxyServer.generateSecret()
   private let resolver: Resolver
   private let connector: Connector
-  private let queue = DispatchQueue(label: "app.panda.ios.public-proxy", qos: .userInitiated)
+  private let queue = DispatchQueue(label: "com.liuying.ios.public-proxy", qos: .userInitiated)
   private let lock = NSLock()
   private var listener: NWListener?
   private var relays: [ObjectIdentifier: PublicRouteRelay] = [:]
@@ -225,7 +225,7 @@ private final class PublicRouteTaskDelegate: NSObject, URLSessionTaskDelegate, @
       return
     }
     guard challenge.previousFailureCount == 0 else { completionHandler(.cancelAuthenticationChallenge, nil); return }
-    completionHandler(.useCredential, URLCredential(user: "panda", password: password, persistence: .forSession))
+    completionHandler(.useCredential, URLCredential(user: "lumi", password: password, persistence: .forSession))
   }
 
   func urlSession(
@@ -247,7 +247,7 @@ private final class PublicRouteRelay {
   private let resolver: PublicRouteProxy.Resolver
   private let connector: PublicRouteProxy.Connector
   private let onFinish: () -> Void
-  private let queue = DispatchQueue(label: "app.panda.ios.public-relay", qos: .userInitiated)
+  private let queue = DispatchQueue(label: "com.liuying.ios.public-relay", qos: .userInitiated)
   private var upstream: NWConnection?
   private var finished = false
   private var connected = false
@@ -261,7 +261,7 @@ private final class PublicRouteRelay {
     connector: @escaping PublicRouteProxy.Connector, onFinish: @escaping () -> Void
   ) {
     client = connection
-    authorization = "Basic " + Data("panda:\(password)".utf8).base64EncodedString()
+    authorization = "Basic " + Data("lumi:\(password)".utf8).base64EncodedString()
     self.resolver = resolver
     self.connector = connector
     self.onFinish = onFinish
@@ -294,7 +294,7 @@ private final class PublicRouteRelay {
   }
 
   private func reject(_ status: Int) {
-    let challenge = status == 407 ? "Proxy-Authenticate: Basic realm=\"Panda public routes\"\r\n" : ""
+    let challenge = status == 407 ? "Proxy-Authenticate: Basic realm=\"Lumi public routes\"\r\n" : ""
     let response = "HTTP/1.1 \(status) Proxy request rejected\r\n\(challenge)Content-Length: 0\r\nConnection: close\r\n\r\n"
     client.send(content: Data(response.utf8), completion: .contentProcessed { [weak self] _ in self?.finish() })
   }

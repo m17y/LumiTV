@@ -6,7 +6,7 @@ import android.util.Log;
  * Standard CatVod / TVBox Spider logging bridge invoked by external DEX spider jars.
  */
 public final class SpiderDebug {
-    private static final String TAG = "PandaTvSpider";
+    private static final String TAG = "LumiTvSpider";
 
     private SpiderDebug() {
     }

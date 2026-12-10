@@ -6,7 +6,7 @@ import { isPublicAddress } from './network'
 
 let active = 0
 
-/** Web parsers run in a separate, temporary Chromium session with no Panda bridge. */
+/** Web parsers run in a separate, temporary Chromium session with no Lumi bridge. */
 export async function sniffTvBoxPage(page: URL, headers: Record<string, string>, signal?: AbortSignal): Promise<SpiderResponse> {
   routeUrl(page.href)
   if (signal?.aborted) throw new Error('TVBox 请求已取消')

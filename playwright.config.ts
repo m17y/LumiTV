@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test'
 import { join } from 'node:path'
 
-const liveRuntime = process.env.PANDA_E2E_EXECUTABLE ? 'desktop-packaged-live' : 'desktop-build-live'
+const liveRuntime = process.env.LUMI_E2E_EXECUTABLE ? 'desktop-packaged-live' : 'desktop-build-live'
 const reportScope = process.env.npm_lifecycle_event === 'test:e2e:fixture' ? 'desktop-fixture'
   : process.env.npm_lifecycle_event === 'test:e2e' ? liveRuntime : 'combined'
 
@@ -18,5 +18,5 @@ export default defineConfig({
     { name: 'desktop-fixture', testMatch: '**/*.fixture.spec.ts', fullyParallel: true, outputDir: '.tmp/e2e-results/desktop-fixture' },
   ],
   preserveOutput: 'failures-only',
-  reporter: [['list'], ['json', { outputFile: join('.tmp/e2e-reports', reportScope + '.json') }], ['html', { outputFolder: process.env.PLAYWRIGHT_HTML_OUTPUT_DIR || join('.tmp/playwright-report', reportScope), open: 'never', title: `Panda E2E — ${reportScope}` }]],
+  reporter: [['list'], ['json', { outputFile: join('.tmp/e2e-reports', reportScope + '.json') }], ['html', { outputFolder: process.env.PLAYWRIGHT_HTML_OUTPUT_DIR || join('.tmp/playwright-report', reportScope), open: 'never', title: `Lumi E2E — ${reportScope}` }]],
 })

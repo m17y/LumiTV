@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.PandaMobile" parent="@android:style/Theme.Material.NoActionBar">
+    <style name="Theme.LumiMobile" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/ink_950</item>
         <item name="android:colorBackground">@color/ink_950</item>
         <item name="android:statusBarColor">@android:color/transparent</item>

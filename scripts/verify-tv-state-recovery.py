@@ -16,7 +16,7 @@ import uiautomator2 as u2
 import tv_runtime_helpers as h
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGE = "app.panda.tv"
+PACKAGE = "app.lumi.tv"
 FILES = f"/data/user/0/{PACKAGE}/files"
 STATE = FILES + "/user-state.json"
 CLOCK = r"(?:\d+:)?\d{2}:\d{2} / (?:\d+:)?\d{2}:\d{2}"
@@ -65,7 +65,7 @@ def main() -> None:
     def write_bytes(path, contents, name):
         local = out / name
         local.write_bytes(contents)
-        remote = "/data/local/tmp/panda-state-replay-" + name
+        remote = "/data/local/tmp/lumi-state-replay-" + name
         h.run_adb("push", str(local), remote)
         shell("cp", remote, path)
         shell("rm", "--", remote)

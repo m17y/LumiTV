@@ -19,9 +19,9 @@ function WindowControls({ state }: { state: WindowState }) {
   const container = useWindowControlsContainer()
   const run = (operation: () => Promise<void>) => void operation().catch(error => notify(errorText(error)))
   const controls = <div className="winctl">
-    <button className="winctl__btn" aria-label={t.window.minimize} onClick={() => run(window.panda.window.minimize)}><Icon name="win-min" size="sm" /></button>
-    <button className="winctl__btn" aria-label={state.maximized ? t.window.restore : t.window.maximize} onClick={() => run(window.panda.window.maximize)}><Icon name={state.maximized ? 'win-restore' : 'win-max'} size="sm" /></button>
-    <button className="winctl__btn winctl__btn--close" aria-label={t.window.close} onClick={() => run(window.panda.window.close)}><Icon name="win-close" size="sm" /></button>
+    <button className="winctl__btn" aria-label={t.window.minimize} onClick={() => run(window.lumi.window.minimize)}><Icon name="win-min" size="sm" /></button>
+    <button className="winctl__btn" aria-label={state.maximized ? t.window.restore : t.window.maximize} onClick={() => run(window.lumi.window.maximize)}><Icon name={state.maximized ? 'win-restore' : 'win-max'} size="sm" /></button>
+    <button className="winctl__btn winctl__btn--close" aria-label={t.window.close} onClick={() => run(window.lumi.window.close)}><Icon name="win-close" size="sm" /></button>
   </div>
   return container ? createPortal(controls, container) : controls
 }
@@ -52,8 +52,8 @@ function SearchBox({ currentQuery, routeKey, onOpenChange, phoneRootTab }: { cur
   useEffect(() => { const timer = setTimeout(() => setDebounced(query), query ? 220 : 0); return () => clearTimeout(timer) }, [query])
   const results = useRemote(async (): Promise<{ suggestions?: MediaItem[]; titles?: string[]; hot?: string[] }> => {
     if (!open) return {}
-    if (/^[a-z0-9\s]+$/i.test(debounced)) return { titles: await window.panda.data.titleHints(debounced) }
-    return debounced ? { suggestions: await window.panda.data.suggest(debounced) } : { hot: await window.panda.data.hotSearches() }
+    if (/^[a-z0-9\s]+$/i.test(debounced)) return { titles: await window.lumi.data.titleHints(debounced) }
+    return debounced ? { suggestions: await window.lumi.data.suggest(debounced) } : { hot: await window.lumi.data.hotSearches() }
   }, [open, debounced, online], false, JSON.stringify([open, debounced, online]))
   useEffect(() => { setValue(currentQuery); close(); input.current?.blur() }, [routeKey])
   useEffect(() => {
@@ -110,7 +110,7 @@ function SearchBox({ currentQuery, routeKey, onOpenChange, phoneRootTab }: { cur
           } else if (event.key === 'Enter') { event.preventDefault(); if (open && targets[active]) choose(active); else if (query) go(`/search?q=${encodeURIComponent(query)}`) }
           else if (event.key === 'Escape' && open) { event.preventDefault(); close() }
         }} />
-      {!isMobilePlatform(window.panda?.app.platform) && <kbd className="kbd field__hint">{window.panda?.app.platform === 'darwin' ? '⌘ K' : 'Ctrl K'}</kbd>}<button className="field__clear" type="button" aria-label={t.action.clearInput} tabIndex={-1} onClick={() => { setActive(-1); setValue(''); input.current?.focus(); setOpen(true) }}><Icon name="close" size="sm" /></button>
+      {!isMobilePlatform(window.lumi?.app.platform) && <kbd className="kbd field__hint">{window.lumi?.app.platform === 'darwin' ? '⌘ K' : 'Ctrl K'}</kbd>}<button className="field__clear" type="button" aria-label={t.action.clearInput} tabIndex={-1} onClick={() => { setActive(-1); setValue(''); input.current?.focus(); setOpen(true) }}><Icon name="close" size="sm" /></button>
     </label>
     <div id="search-suggestions" className="search__panel" ref={panel} role={query && !waiting && !results.error && (titles.length > 0 || suggestions.length > 0) ? 'listbox' : undefined} aria-label={query ? t.search.label : undefined} inert={!open || !hasPanel} data-open={dataAttr(open && hasPanel)} onMouseDown={event => event.preventDefault()} onPointerMove={event => { if (event.movementX || event.movementY) setActive(-1) }}>
       {query ? waiting ? <Spinner /> : results.error ? <ErrorState error={results.error} retry={results.reload} /> : titles.length > 0 ? titles.map((title, index) => <a className="suggest__item" role="option" aria-selected={active === index} id={`search-item-${index}`} key={title} href={`#/search?q=${encodeURIComponent(title)}`} data-highlighted={dataAttr(active === index)} onClick={() => { void dispatch({ type: 'search:add', query: title }).catch(error => notify(errorText(error))) }}><Icon name="search" size="sm" /><span className="suggest__text">{title}</span></a>) : suggestions.length > 0 ? suggestions.map((item, index) => <a className="suggest__item" role="option" aria-selected={active === index} id={`search-item-${index}`} key={item.id} href={`#/detail/${item.id}`} data-highlighted={dataAttr(active === index)} onClick={() => { void dispatch({ type: 'search:add', query: item.title }).catch(error => notify(errorText(error))) }}><Icon name="search" size="sm" /><span className="suggest__text"><Highlight title={item.title} query={query} /></span><span className="suggest__type">{t.nav[item.type]}</span></a>) : open ? <EmptyState icon="search-x" text={t.search.empty} /> : null : <>
@@ -281,15 +281,15 @@ function AppContent() {
   const [topbarHidden, setTopbarHidden] = useState(false)
   const lastScrollTop = useRef<number | null>(null)
   useEffect(() => {
-    if (!window.panda) return
-    const unsubscribe = window.panda.window.subscribe(setWindowState)
-    const notices = window.panda.app.subscribe(value => notify(value.message))
+    if (!window.lumi) return
+    const unsubscribe = window.lumi.window.subscribe(setWindowState)
+    const notices = window.lumi.app.subscribe(value => notify(value.message))
     const offline = () => notify(t.state.offline)
     addEventListener('offline', offline)
-    void window.panda.window.getState().then(setWindowState).catch(error => notify(errorText(error)))
+    void window.lumi.window.getState().then(setWindowState).catch(error => notify(errorText(error)))
     return () => { unsubscribe(); notices(); removeEventListener('offline', offline) }
   }, [])
-  const platform = window.panda?.app.platform ?? 'win32'
+  const platform = window.lumi?.app.platform ?? 'win32'
   const mobile = isMobilePlatform(platform)
   const formFactor = useDeviceLayout(platform)
   const isPhone = formFactor === 'phone'
@@ -326,9 +326,9 @@ function AppContent() {
     lastScrollTop.current = top
   }
   useEffect(() => {
-    window.__pandaHandleBack = handleBack
+    window.__lumiHandleBack = handleBack
     return () => {
-      if (window.__pandaHandleBack === handleBack) delete window.__pandaHandleBack
+      if (window.__lumiHandleBack === handleBack) delete window.__lumiHandleBack
     }
   }, [])
   useEffect(() => {

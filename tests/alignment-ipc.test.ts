@@ -14,7 +14,7 @@ const config = resolved.alignment
 const dirs: string[] = []
 
 function services(): Services {
-  const dir = mkdtempSync(join(tmpdir(), 'panda-align-ipc-'))
+  const dir = mkdtempSync(join(tmpdir(), 'lumi-align-ipc-'))
   dirs.push(dir)
   return {
     offsets: new OffsetCache(join(dir, 'offsets.json'), config.offsetTtlDays, config.ratioTolerance),

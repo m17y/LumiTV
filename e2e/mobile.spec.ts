@@ -56,11 +56,11 @@ async function mobileFixture(page: Page, platform: 'android' | 'ios' | 'ipados',
     if (url.origin !== origin) return route.abort()
     const path = url.pathname
     if (path === '/resources/play-sources.json' && failures.bundledManifest) return route.fulfill({ status: 404 })
-    if (path === '/__panda/config.json') {
+    if (path === '/__lumi/config.json') {
       return route.fulfill({ json: { token: 'test-token', platform, origin, version: '1.2.5' } })
     }
-    if (path.startsWith('/__panda/storage/')) {
-      const key = decodeURIComponent(path.substring('/__panda/storage/'.length))
+    if (path.startsWith('/__lumi/storage/')) {
+      const key = decodeURIComponent(path.substring('/__lumi/storage/'.length))
       if (request.method() === 'GET') {
         if (key === primary && failures.read) return route.fulfill({ status: 500 })
         const body = files.get(key)
@@ -73,7 +73,7 @@ async function mobileFixture(page: Page, platform: 'android' | 'ios' | 'ipados',
       files.set(key, body)
       return route.fulfill({ status: 204 })
     }
-    if (path === '/__panda/fetch') {
+    if (path === '/__lumi/fetch') {
       const payload = request.postDataJSON() as { url: string; publicOnly?: boolean; followRedirects?: boolean; headers?: Record<string, string> }
       const upstream = new URL(payload.url)
       requests.push(upstream.host)
@@ -145,11 +145,11 @@ async function mobileFixture(page: Page, platform: 'android' | 'ios' | 'ipados',
         if (upstream.searchParams.has('play')) {
           const file = upstream.searchParams.get('play') === 'split-11' ? 'master.m3u8' : 'index.m3u8'
           return route.fulfill({ json: { url: 'https://custom.catalog.example.org/stream/' + file, header: {
-            Referer: 'https://player.example.org/', 'User-Agent': 'PandaFixture/2.0', Accept: 'video/*',
+            Referer: 'https://player.example.org/', 'User-Agent': 'LumiFixture/2.0', Accept: 'video/*',
           } } })
         }
         if (upstream.pathname.startsWith('/stream/')) {
-          if (payload.headers?.referer !== 'https://player.example.org/' || payload.headers['user-agent'] !== 'PandaFixture/2.0' ||
+          if (payload.headers?.referer !== 'https://player.example.org/' || payload.headers['user-agent'] !== 'LumiFixture/2.0' ||
               payload.headers.accept !== 'video/*') return route.fulfill({ status: 403 })
           const media = (segment: string) => ['#EXTM3U', '#EXT-X-TARGETDURATION:10', '#EXTINF:10,', segment, '#EXT-X-ENDLIST'].join('\n')
           switch (upstream.pathname) {
@@ -179,20 +179,20 @@ async function mobileFixture(page: Page, platform: 'android' | 'ios' | 'ipados',
       }
       return route.fulfill({ status: 404 })
     }
-    if (path === '/__panda/playlist') {
+    if (path === '/__lumi/playlist') {
       playlist.contents = request.postData() ?? ''
       const id = String(registeredPlaylists.size + 1)
       registeredPlaylists.set(id, playlist.contents)
       return route.fulfill({ json: { id } })
     }
-    const registered = /^\/__panda\/playlist\/test-token\/(\d+)\.m3u8$/.exec(path)
+    const registered = /^\/__lumi\/playlist\/test-token\/(\d+)\.m3u8$/.exec(path)
     if (registered) {
       const body = registeredPlaylists.get(registered[1]!)
       return body === undefined ? route.fulfill({ status: 404 }) : route.fulfill({ body, contentType: 'application/vnd.apple.mpegurl' })
     }
-    if (path === '/__panda/native/fullscreen') return route.fulfill({ status: 204 })
-    if (path.startsWith('/__panda/img/')) return route.fulfill({ status: 404 })
-    if (path.startsWith('/__panda/seg/')) return route.fulfill({ body: castVideo, contentType: 'video/mp4' })
+    if (path === '/__lumi/native/fullscreen') return route.fulfill({ status: 204 })
+    if (path.startsWith('/__lumi/img/')) return route.fulfill({ status: 404 })
+    if (path.startsWith('/__lumi/seg/')) return route.fulfill({ body: castVideo, contentType: 'video/mp4' })
     const file = path === '/' ? 'index.html' : path.substring(1)
     return route.fulfill({ path: join('dist-mobile', file) })
   })
@@ -227,7 +227,7 @@ test('the embedded player buffers during playback and can resume a paused clip n
   page.once('close', host.close)
   const { sources } = await mobileFixture(page, browserName === 'webkit' ? 'ios' : 'android', host.origin)
   sources.splice(1)
-  await page.route(`${host.origin}/__panda/seg/test-token?*`, route => route.continue())
+  await page.route(`${host.origin}/__lumi/seg/test-token?*`, route => route.continue())
   await page.goto(`${host.origin}/#/detail/${work}`)
   const video = page.locator('.player__video')
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(2)
@@ -253,21 +253,21 @@ test('the DLNA player stays local on rejection and hands playback back at the TV
   page.once('close', host.close)
   const { sources } = await mobileFixture(page, 'android', origin)
   sources.splice(1)
-  await page.route(`${origin}/__panda/seg/test-token?*`, route => route.continue())
+  await page.route(`${origin}/__lumi/seg/test-token?*`, route => route.continue())
   const commands: string[] = []
   let starts = 0
   let held = gate()
   let paused = false
-  await page.route(`${origin}/__panda/cast/*`, async route => {
+  await page.route(`${origin}/__lumi/cast/*`, async route => {
     const request = route.request()
     const action = new URL(request.url()).pathname.split('/').pop()!
     commands.push(action)
-    expect(request.headers()['x-panda-token']).toBe('test-token')
+    expect(request.headers()['x-lumi-token']).toBe('test-token')
     const payload = request.postDataJSON()
     if (action === 'discover') return route.fulfill({ json: { devices: [{ id: 'tv', name: '客厅电视' }] } })
     if (action === 'start') {
       expect(payload).toMatchObject({ deviceId: 'tv', title: '回归影片', format: 'mp4' })
-      expect(payload.url).toContain(`${origin}/__panda/seg/test-token?`)
+      expect(payload.url).toContain(`${origin}/__lumi/seg/test-token?`)
       expect(payload.position).toBeGreaterThanOrEqual(5)
       starts++
       await held.wait
@@ -317,7 +317,7 @@ const fullscreenDevices = [
 test('a rejected native fullscreen request rolls back state and allows the next request', async ({ page, browserName }) => {
   await mobileFixture(page, browserName === 'webkit' ? 'ios' : 'android')
   const requests: boolean[] = []
-  await page.route(origin + '/__panda/native/fullscreen', route => {
+  await page.route(origin + '/__lumi/native/fullscreen', route => {
     requests.push(route.request().postDataJSON().enabled)
     return route.fulfill({ status: requests.length === 1 ? 503 : 204 })
   })
@@ -325,12 +325,12 @@ test('a rejected native fullscreen request rolls back state and allows the next 
   await expect(page.getByRole('button', { name: extra.routeManage, exact: true })).toBeVisible()
   const result = await page.evaluate(async () => {
     let rejected = false
-    try { await window.panda.window.fullscreen(true) } catch { rejected = true }
-    const restored = await window.panda.window.getState()
-    await window.panda.window.fullscreen(true)
-    const entered = await window.panda.window.getState()
-    await window.panda.window.fullscreen(false)
-    return { rejected, restored: restored.fullscreen, entered: entered.fullscreen, exited: (await window.panda.window.getState()).fullscreen }
+    try { await window.lumi.window.fullscreen(true) } catch { rejected = true }
+    const restored = await window.lumi.window.getState()
+    await window.lumi.window.fullscreen(true)
+    const entered = await window.lumi.window.getState()
+    await window.lumi.window.fullscreen(false)
+    return { rejected, restored: restored.fullscreen, entered: entered.fullscreen, exited: (await window.lumi.window.getState()).fullscreen }
   })
   expect(result).toEqual({ rejected: true, restored: false, entered: true, exited: false })
   expect(requests).toEqual([true, true, false])
@@ -344,10 +344,10 @@ for (const device of fullscreenDevices) {
     page.once('close', host.close)
     const { sources } = await mobileFixture(page, device.platform, host.origin)
     sources.splice(1)
-    await page.route(`${host.origin}/__panda/seg/test-token?*`, route => route.continue())
+    await page.route(`${host.origin}/__lumi/seg/test-token?*`, route => route.continue())
     const requests: { path: string; payload: unknown }[] = []
     const enterResponse = gate()
-    await page.route(`${host.origin}/__panda/native/*`, async route => {
+    await page.route(`${host.origin}/__lumi/native/*`, async route => {
       const request = route.request()
       const path = new URL(request.url()).pathname
       const payload = request.postDataJSON() as { enabled?: boolean }
@@ -369,7 +369,7 @@ for (const device of fullscreenDevices) {
       const exit = watch.locator('.player__top').getByRole('button', { name: '退出全屏', exact: true })
       await enter.tap()
       await expect(watch).toHaveAttribute('data-fullscreen', '')
-      const path = '/__panda/native/fullscreen'
+      const path = '/__lumi/native/fullscreen'
       await expect.poll(() => requests).toEqual([{ path, payload: { enabled: true } }])
 
       await page.setViewportSize({ width: device.portrait.height, height: device.portrait.width })
@@ -384,7 +384,7 @@ for (const device of fullscreenDevices) {
       expect(pause!.x + pause!.width / 2).toBeLessThan(midpoint)
       expect(speed!.x + speed!.width / 2).toBeGreaterThan(midpoint)
       await expect(watch.getByRole('button', { name: '退出全屏', exact: true })).toHaveCount(1)
-      expect(await page.evaluate(() => window.__pandaHandleBack?.())).toBe('handled')
+      expect(await page.evaluate(() => window.__lumiHandleBack?.())).toBe('handled')
       await page.keyboard.press('Escape')
       await page.keyboard.press('f')
       await expect(watch).toHaveAttribute('data-fullscreen', '')
@@ -412,9 +412,9 @@ test('Android tablet keeps the DLNA picker and session across rotation', async (
   page.once('close', host.close)
   const { sources } = await mobileFixture(page, 'android', origin)
   sources.splice(1)
-  await page.route(`${origin}/__panda/seg/test-token?*`, route => route.continue())
+  await page.route(`${origin}/__lumi/seg/test-token?*`, route => route.continue())
   const commands: string[] = []
-  await page.route(`${origin}/__panda/cast/*`, async route => {
+  await page.route(`${origin}/__lumi/cast/*`, async route => {
     const request = route.request()
     const action = new URL(request.url()).pathname.split('/').pop()!
     commands.push(action)
@@ -469,14 +469,14 @@ test('iPad keeps AirPlay across rotation and returns to the local route on disco
   const { sources } = await mobileFixture(page, 'ipados', origin)
   sources.splice(1)
   const relay = receiver.origin + '/play/test/video.mp4'
-  await page.route(`${origin}/__panda/seg/test-token?*`, route => route.continue())
+  await page.route(`${origin}/__lumi/seg/test-token?*`, route => route.continue())
   await page.route(relay, route => route.continue())
   const actions: string[] = []
-  await page.route(`${origin}/__panda/cast/*`, async route => {
+  await page.route(`${origin}/__lumi/cast/*`, async route => {
     const action = new URL(route.request().url()).pathname.split('/').pop()!
     actions.push(action)
     if (action === 'prepare') {
-      expect(route.request().postDataJSON().url).toContain(`${origin}/__panda/seg/test-token?`)
+      expect(route.request().postDataJSON().url).toContain(`${origin}/__lumi/seg/test-token?`)
       return route.fulfill({ json: { id: 'airplay', url: relay } })
     }
     expect(route.request().postDataJSON()).toEqual({ id: 'airplay' })
@@ -506,7 +506,7 @@ test('iPad keeps AirPlay across rotation and returns to the local route on disco
     Reflect.set(v, 'webkitCurrentPlaybackTargetIsWireless', false)
     v.dispatchEvent(new Event('webkitcurrentplaybacktargetiswirelesschanged'))
   })
-  await expect(video).toHaveAttribute('src', /\/__panda\/seg\/test-token\?/)
+  await expect(video).toHaveAttribute('src', /\/__lumi\/seg\/test-token\?/)
   await expect.poll(() => actions.join(',')).toBe('prepare,stop')
 })
 
@@ -524,7 +524,7 @@ test('a new install reads the bundled source manifest during a CDN outage', asyn
     sources: { enabled: boolean; name: string }[]
   }
   await openSettings(page)
-  const names = await page.evaluate(() => window.panda.routes.builtInSources())
+  const names = await page.evaluate(() => window.lumi.routes.builtInSources())
   expect(names).toEqual(bundled.sources.filter(source => source.enabled).map(source => source.name))
   expect(files.has('default-sources-v1')).toBe(false)
 })
@@ -534,21 +534,21 @@ test('mobile can play a custom source on first launch with the default manifest 
   failures.sourceManifest = true
   failures.bundledManifest = true
   await openSettings(page)
-  const names = () => page.evaluate(() => window.panda.routes.builtInSources())
+  const names = () => page.evaluate(() => window.lumi.routes.builtInSources())
   await expect(names()).rejects.toThrow(extra.defaultSourcesUnavailable)
   expect(files.has('default-sources-v1')).toBe(false)
 
   await page.evaluate(async () => {
-    const routes = window.panda.routes
+    const routes = window.lumi.routes
     const snapshot = await routes.add('自定义测试线路', 'https://custom.catalog.example.org/repo.json')
     await routes.setEnabled(snapshot.routes[0]!.id, true)
   })
-  const playback = () => page.evaluate(id => window.panda.data.playback(id, 1), work)
+  const playback = () => page.evaluate(id => window.lumi.data.playback(id, 1), work)
   customCatalogue.empty = true
   await expect(playback()).rejects.toThrow(extra.defaultSourcesUnavailable)
 
   customCatalogue.empty = false
-  await page.evaluate(() => window.panda.routes.setEnabled(null, false))
+  await page.evaluate(() => window.lumi.routes.setEnabled(null, false))
   const defaultRequests = requests.filter(host => host === 'raw.githubusercontent.com').length
   expect(await playback()).toMatchObject({ format: 'hls', builtIn: false })
   expect(requests.filter(host => host === 'raw.githubusercontent.com')).toHaveLength(defaultRequests)
@@ -570,12 +570,12 @@ test('mobile plays an imported episode during the download and can retry an inco
   page.once('close', host.close)
   const { sources, failures } = await mobileFixture(page, browserName === 'webkit' ? 'ios' : 'android', origin)
   failures.bundledManifest = true
-  await page.route(`${origin}/__panda/seg/test-token?*`, route => route.continue())
+  await page.route(`${origin}/__lumi/seg/test-token?*`, route => route.continue())
   const customApi = 'https://series.catalog.example.org/vod'
   const download = gate()
   let outage = true
   let downloads = 0
-  await page.route(origin + '/__panda/fetch', async route => {
+  await page.route(origin + '/__lumi/fetch', async route => {
     const upstream = new URL(route.request().postDataJSON().url)
     if (upstream.hostname === 'raw.githubusercontent.com') {
       if (++downloads === 1) await download.wait
@@ -597,20 +597,20 @@ test('mobile plays an imported episode during the download and can retry an inco
   await page.goto(origin + '/#/settings')
   await expectSettingsReady(page)
   await page.evaluate(async api => {
-    const { routes } = await window.panda.routes.add('Series', JSON.stringify({ sites: [{ name: 'Series', type: 1, api }] }))
-    await window.panda.routes.setEnabled(routes[0]!.id, true)
+    const { routes } = await window.lumi.routes.add('Series', JSON.stringify({ sites: [{ name: 'Series', type: 1, api }] }))
+    await window.lumi.routes.setEnabled(routes[0]!.id, true)
   }, customApi)
 
   let early: boolean | undefined
-  const first = page.evaluate(id => window.panda.data.playback(id, 1), work).then(result => { early = result.builtIn })
+  const first = page.evaluate(id => window.lumi.data.playback(id, 1), work).then(result => { early = result.builtIn })
   try {
     await Promise.all([expect.poll(() => early, { timeout: 4_000 }).toBe(false), first])
     expect(downloads).toBe(1)
   } finally { download.open() }
 
-  const availability = () => page.evaluate(id => window.panda.data.availability(id, 2), work)
+  const availability = () => page.evaluate(id => window.lumi.data.availability(id, 2), work)
   await expect(availability()).rejects.toThrow(extra.defaultSourcesUnavailable)
-  await expect(page.evaluate(id => window.panda.data.sources(id, 2), work)).rejects.toThrow(extra.defaultSourcesUnavailable)
+  await expect(page.evaluate(id => window.lumi.data.sources(id, 2), work)).rejects.toThrow(extra.defaultSourcesUnavailable)
   await page.evaluate(id => { location.hash = '#/play/' + id + '/2' }, work)
   const error = page.locator('.player__error')
   await expect(error.getByText(extra.defaultSourcesUnavailable, { exact: true })).toBeVisible()
@@ -631,7 +631,7 @@ test('mobile keeps imported HLS filtering independent of the default manifest', 
   playlist.manifests.set(media, ['#EXTM3U', '#EXT-X-TARGETDURATION:10',
     ...Array.from({ length: 10 }, (_, i) => `#EXTINF:10,\ncore/${i}.ts`),
     '#EXT-X-DISCONTINUITY', '#EXTINF:10,', 'other/end.ts', '#EXT-X-ENDLIST'].join('\n'))
-  await page.route(origin + '/__panda/fetch', route => {
+  await page.route(origin + '/__lumi/fetch', route => {
     const upstream = new URL(route.request().postDataJSON().url)
     if (upstream.hostname === 'raw.githubusercontent.com') {
       return route.fulfill({ json: { version: bundledRules.version + 2, verifiedAt: '2026-12-09', maxDropRatio: 0.15, foreignBlockMaxSeconds: 0, sources: sources.slice(0, 1) } })
@@ -644,19 +644,19 @@ test('mobile keeps imported HLS filtering independent of the default manifest', 
   })
   await openSettings(page)
   const importedKey = await page.evaluate(async ({ id, api }) => {
-    const { routes } = await window.panda.routes.add('HLS', JSON.stringify({ sites: [{ name: 'HLS', type: 1, api }] }))
-    await window.panda.routes.setEnabled(routes[0]!.id, true)
-    return (await window.panda.data.sources(id, 1)).list.find(source => source.name === 'HLS')!.key
+    const { routes } = await window.lumi.routes.add('HLS', JSON.stringify({ sites: [{ name: 'HLS', type: 1, api }] }))
+    await window.lumi.routes.setEnabled(routes[0]!.id, true)
+    return (await window.lumi.data.sources(id, 1)).list.find(source => source.name === 'HLS')!.key
   }, { id: work, api: customApi })
   const manifest = (from: string) => page.evaluate(async ({ id, from }) => {
-    const playback = await window.panda.data.playbackFrom(id, 1, from)
+    const playback = await window.lumi.data.playbackFrom(id, 1, from)
     return { seconds: playback.duration, text: await (await fetch(playback.url)).text() }
   }, { id: work, from })
   const mixed = await manifest(importedKey)
   expect(mixed.seconds).toBe(100)
   expect(mixed.text.match(/^#EXTINF:/gm)).toHaveLength(10)
   expect((await manifest('a')).seconds).toBe(110)
-  await page.evaluate(() => window.panda.routes.setEnabled(null, false))
+  await page.evaluate(() => window.lumi.routes.setEnabled(null, false))
   expect(await manifest(importedKey)).toEqual(mixed)
 })
 
@@ -677,10 +677,10 @@ test('mobile imports a TVBox repository together with a CMS portal and opens the
   await expect(settings.getByRole('button', { name: '启用「默认线路」' })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('button', { name: extra.routeManage, exact: true })).toBeVisible()
-  const { list } = await page.evaluate(id => window.panda.data.sources(id, 1), work)
+  const { list } = await page.evaluate(id => window.lumi.data.sources(id, 1), work)
   expect(list.map(row => row.name).sort()).toEqual(['xml.example.org', '仓库 HTTP 片源'])
   const source = list.find(row => row.name === 'xml.example.org')!
-  const playback = await page.evaluate(({ id, key }) => window.panda.data.playbackFrom(id, 1, key), { id: work, key: source.key })
+  const playback = await page.evaluate(({ id, key }) => window.lumi.data.playbackFrom(id, 1, key), { id: work, key: source.key })
   expect(playback).toMatchObject({ sourceKey: source.key, format: 'hls' })
   const segment = new URL(playlist.contents.split('\n').find(line => line.startsWith(origin))!)
   expect(Buffer.from(segment.searchParams.get('u')!, 'base64url').toString('utf8')).toBe('https://xml.example.org/video.ts')
@@ -691,7 +691,7 @@ test('mobile imports a TVBox repository together with a CMS portal and opens the
 test('mobile startup skips sources that return a catalogue and playlist but cannot deliver media', async ({ page, browserName }) => {
   await mobileFixture(page, browserName === 'webkit' ? 'ios' : 'android')
   const probed: string[] = []
-  await page.route(origin + '/__panda/seg/test-token?*', route => {
+  await page.route(origin + '/__lumi/seg/test-token?*', route => {
     const url = new URL(route.request().url())
     const media = new URL(Buffer.from(url.searchParams.get('u')!, 'base64url').toString())
     probed.push(media.pathname)
@@ -700,7 +700,7 @@ test('mobile startup skips sources that return a catalogue and playlist but cann
       : route.fulfill({ status: 503, body: 'Unavailable' })
   })
   await openSettings(page)
-  const chosen = await page.evaluate(id => window.panda.data.playback(id, 1), work)
+  const chosen = await page.evaluate(id => window.lumi.data.playback(id, 1), work)
   expect(chosen.sourceKey).toBe('c')
   expect(probed).toEqual(expect.arrayContaining(['/a.mp4', '/c.mp4']))
 })
@@ -713,7 +713,7 @@ test('mobile startup keeps trying after six failed lines and reuses the successf
       priority: i + 1, adPaths: [], fingerprints: [] }
   }))
   const probes: string[] = []
-  await page.route('**/__panda/seg/**', route => {
+  await page.route('**/__lumi/seg/**', route => {
     const url = new URL(route.request().url())
     const upstream = new URL(Buffer.from(url.searchParams.get('u')!, 'base64url').toString())
     probes.push(upstream.pathname)
@@ -723,9 +723,9 @@ test('mobile startup keeps trying after six failed lines and reuses the successf
   })
   await openSettings(page)
   const result = await page.evaluate(async id => {
-    const { list } = await window.panda.data.sources(id, 1)
-    const results = await Promise.all([window.panda.data.playback(id, 1), window.panda.data.playback(id, 1)])
-    const reused = await window.panda.data.playback(id, 1)
+    const { list } = await window.lumi.data.sources(id, 1)
+    const results = await Promise.all([window.lumi.data.playback(id, 1), window.lumi.data.playback(id, 1)])
+    const reused = await window.lumi.data.playback(id, 1)
     return { count: list.length, keys: [...results, reused].map(playback => playback.sourceKey) }
   }, work)
   expect(result).toEqual({ count: 7, keys: ['s7', 's7', 's7'] })
@@ -737,7 +737,7 @@ test('a slow default catalogue cannot block playback or change the requested epi
   sources.pop()
   const slow = gate()
   const entered = gate()
-  await page.route(origin + '/__panda/fetch', async route => {
+  await page.route(origin + '/__lumi/fetch', async route => {
     const url = new URL((route.request().postDataJSON() as { url: string }).url)
     if (url.pathname.endsWith('/1001')) {
       return route.fulfill({ json: { id: '1001', title: '回归影片', type: 'tv', year: '2023', episodes_count: 3 } })
@@ -754,7 +754,7 @@ test('a slow default catalogue cannot block playback or change the requested epi
   })
   await openSettings(page)
   let url: string | undefined
-  const pending = page.evaluate(id => window.panda.data.playback(id, 1), work)
+  const pending = page.evaluate(id => window.lumi.data.playback(id, 1), work)
     .then(result => {
       url = Buffer.from(new URL(result.url).searchParams.get('u')!, 'base64url').toString()
     })
@@ -770,11 +770,11 @@ test('mobile explicit retry reloads a catalogue after its upstream recovers', as
   const origin = host.origin
   const { sources } = await mobileFixture(page, browserName === 'webkit' ? 'ios' : 'android', origin)
   await page.setViewportSize({ width: 320, height: 600 })
-  await page.route(`${origin}/__panda/seg/test-token?*`, route => route.continue())
+  await page.route(`${origin}/__lumi/seg/test-token?*`, route => route.continue())
   sources.splice(1)
   let unavailable = true
   let catalogueReads = 0
-  await page.route(origin + '/__panda/fetch', route => {
+  await page.route(origin + '/__lumi/fetch', route => {
     const url = new URL((route.request().postDataJSON() as { url: string }).url)
     if (url.hostname === 'a.fixture.example.org') {
       catalogueReads++
@@ -803,7 +803,7 @@ test('Android recovers an imported JAR line when its first native media probe fa
   await mobileFixture(page, 'android', origin)
   let players = 0
   let probes = 0
-  await page.route(origin + '/__panda/spider/*', route => {
+  await page.route(origin + '/__lumi/spider/*', route => {
     const { call } = route.request().postDataJSON() as { call?: { action: string } }
     if (!call) return route.fulfill({ json: {} })
     const player = call.action === 'player'
@@ -811,20 +811,20 @@ test('Android recovers an imported JAR line when its first native media probe fa
     const row = { vod_id: 'native-film', vod_name: '回归影片', vod_year: '2023', type_name: '电影',
       ...(call.action === 'detail' ? { vod_play_from: 'native', vod_play_url: '正片$opaque-native-id' } : {}) }
     return route.fulfill({ json: { nativeMedia: player, text: JSON.stringify(player
-      ? { url: '/__panda/spider/media/12345678-1234-1234-1234-123456789abc', type: 'mp4', parse: 0 }
+      ? { url: '/__lumi/spider/media/12345678-1234-1234-1234-123456789abc', type: 'mp4', parse: 0 }
       : { list: [row] }) } })
   })
-  await page.route(origin + '/__panda/seg/test-token?*', route => {
+  await page.route(origin + '/__lumi/seg/test-token?*', route => {
     if (++probes === 1) return route.fulfill({ status: 502 })
     return route.continue()
   })
   await page.goto(origin + '/#/settings')
   await expectSettingsReady(page)
   await page.evaluate(async () => {
-    const result = await window.panda.routes.add('Native', JSON.stringify({ spider: 'https://box.fixture.example.org/plugin.jar',
+    const result = await window.lumi.routes.add('Native', JSON.stringify({ spider: 'https://box.fixture.example.org/plugin.jar',
       sites: [{ key: 'native', name: 'Native', type: 3, api: 'csp_Native' }] }))
-    await window.panda.routes.setEnabled(result.routes[0]!.id, true)
-    await window.panda.routes.setEnabled(null, false)
+    await window.lumi.routes.setEnabled(result.routes[0]!.id, true)
+    await window.lumi.routes.setEnabled(null, false)
     location.hash = '#/detail/db-1001'
   })
   await expect.poll(() => page.locator('video').evaluate((video: HTMLVideoElement) => video.currentTime), { timeout: 12_000 }).toBeGreaterThan(0)
@@ -840,14 +840,14 @@ test('mobile startup gives a playable higher quality source time to match the re
     '#EXTM3U', '#EXT-X-STREAM-INF:BANDWIDTH=1000000,RESOLUTION=1920x1080', 'b-hd.m3u8',
   ].join('\n'))
   playlist.manifests.set(media + '/b-hd.m3u8', '#EXTM3U\n#EXT-X-TARGETDURATION:30\n#EXTINF:30,\nb-hd.mp4\n#EXT-X-ENDLIST\n')
-  await page.route(origin + '/__panda/seg/test-token?*', async route => {
+  await page.route(origin + '/__lumi/seg/test-token?*', async route => {
     const url = new URL(route.request().url())
     const upstream = new URL(Buffer.from(url.searchParams.get('u')!, 'base64url').toString())
     if (upstream.pathname === '/b-hd.mp4') await new Promise(resolve => setTimeout(resolve, 120))
     await route.fulfill({ body: castVideo, contentType: 'video/mp4' })
   })
   await openSettings(page)
-  const chosen = await page.evaluate(id => window.panda.data.playback(id, 1), work)
+  const chosen = await page.evaluate(id => window.lumi.data.playback(id, 1), work)
   expect(chosen).toMatchObject({ sourceKey: 'b', quality: '1080P' })
 })
 
@@ -863,11 +863,11 @@ test('mobile startup falls back when a successful HLS video probe has no audio p
   ].join('\n'))
   playlist.manifests.set(media + '/video/list.m3u8', '#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXTINF:10,\nfast.ts\n#EXT-X-ENDLIST\n')
   page.on('request', request => {
-    if (request.url() !== origin + '/__panda/fetch') return
+    if (request.url() !== origin + '/__lumi/fetch') return
     const { url } = request.postDataJSON() as { url: string }
     if (url === media + '/missing-audio.m3u8') audioRequests.push(url)
   })
-  await page.route('**/__panda/seg/**', async route => {
+  await page.route('**/__lumi/seg/**', async route => {
     const url = new URL(route.request().url())
     const upstream = new URL(Buffer.from(url.searchParams.get('u')!, 'base64url').toString())
     if (upstream.pathname === '/a.mp4') return route.fulfill({ status: 404 })
@@ -876,7 +876,7 @@ test('mobile startup falls back when a successful HLS video probe has no audio p
     return route.fulfill({ body: castVideo, contentType: 'video/mp4' })
   })
   await openSettings(page)
-  const chosen = await page.evaluate(id => window.panda.data.playback(id, 1), work)
+  const chosen = await page.evaluate(id => window.lumi.data.playback(id, 1), work)
   expect(chosen).toMatchObject({ sourceKey: 'c', format: 'mp4' })
   expect(audioRequests).toHaveLength(1)
 })
@@ -890,7 +890,7 @@ test('relative CMS media uses the redirected response that supplied its playback
     { path: '/playback-detail', expected: 'https://detail.example.org/videos/detail.mp4' },
   ]
   const details: string[] = []
-  await page.route(origin + '/__panda/fetch', route => {
+  await page.route(origin + '/__lumi/fetch', route => {
     const upstream = new URL((route.request().postDataJSON() as { url: string }).url)
     if (upstream.origin !== originApi) return route.fallback()
     const isDetail = upstream.searchParams.has('ids')
@@ -909,14 +909,14 @@ test('relative CMS media uses the redirected response that supplied its playback
   await openSettings(page)
   const actual = await page.evaluate(async ({ id, api, paths }) => {
     const config = JSON.stringify({ sites: paths.map(path => ({ name: path, type: 1, api: api + path })) })
-    const { routes: [route] } = await window.panda.routes.add('重定向回归', config)
-    await window.panda.routes.setEnabled(route!.id, true)
-    await window.panda.routes.setEnabled(null, false)
-    const { list } = await window.panda.data.sources(id, 1)
+    const { routes: [route] } = await window.lumi.routes.add('重定向回归', config)
+    await window.lumi.routes.setEnabled(route!.id, true)
+    await window.lumi.routes.setEnabled(null, false)
+    const { list } = await window.lumi.data.sources(id, 1)
     const urls: string[] = []
     for (const path of paths) {
       const source = list.find(value => value.name === path)!
-      const chosen = await window.panda.data.playbackFrom(id, 1, source.key)
+      const chosen = await window.lumi.data.playbackFrom(id, 1, source.key)
       urls.push(new URL(chosen.url).searchParams.get('u')!)
     }
     return urls
@@ -940,10 +940,10 @@ test('built-in HLS preserves the chosen variant with its separate audio playlist
 
   await openSettings(page)
   const resolved = await page.evaluate(async id => {
-    const playback = await window.panda.data.playbackFrom(id, 1, 'b')
+    const playback = await window.lumi.data.playbackFrom(id, 1, 'b')
     const master = await (await fetch(playback.url)).text()
     const children = [...master.matchAll(/(?:URI="|^)(http[^\s"]+)/gm)]
-      .map(match => match[1]!).filter(url => url.includes('/__panda/playlist/'))
+      .map(match => match[1]!).filter(url => url.includes('/__lumi/playlist/'))
     return { master, children: await Promise.all(children.map(async url => (await fetch(url)).text())) }
   }, work)
   expect(resolved.master).toContain('AUDIO="a"')
@@ -961,11 +961,11 @@ test('custom HLS preserves the chosen variant with its audio and subtitle playli
   await openSettings(page)
   const playlists = await page.evaluate(async id => {
     const config = JSON.stringify({ sites: [{ name: '独立音轨', type: 4, api: 'https://custom.catalog.example.org/split-vod' }] })
-    const { routes } = await window.panda.routes.add('独立音轨线路', config)
-    await window.panda.routes.setEnabled(routes[0]!.id, true)
-    const { list } = await window.panda.data.sources(id, 1)
+    const { routes } = await window.lumi.routes.add('独立音轨线路', config)
+    await window.lumi.routes.setEnabled(routes[0]!.id, true)
+    const { list } = await window.lumi.data.sources(id, 1)
     const source = list.find(source => source.name === '独立音轨')!
-    const playback = await window.panda.data.playbackFrom(id, 1, source.key)
+    const playback = await window.lumi.data.playbackFrom(id, 1, source.key)
     const master = await (await fetch(playback.url)).text()
     const resources = [...master.matchAll(/(?:URI="|^)(http[^\s"]+)/gm)].map(match => match[1]!)
     return { master, children: await Promise.all(resources.map(async url => (await fetch(url)).text())) }
@@ -1013,7 +1013,7 @@ test('mobile custom routes coexist with built-in sources and keep independent se
     await settings.getByRole('button', { name: '启用「' + name + '」' }).click()
     await expect(settings.getByRole('button', { name: '禁用「' + name + '」' })).toBeVisible()
   }
-  const sources = () => page.evaluate(id => window.panda.data.sources(id, 1), work)
+  const sources = () => page.evaluate(id => window.lumi.data.sources(id, 1), work)
   await openForm()
   await input.fill('invalid')
   await submit()
@@ -1037,7 +1037,7 @@ test('mobile custom routes coexist with built-in sources and keep independent se
   expect(mixed.list.map(entry => entry.name).sort()).toEqual(['a', 'b', 'c', 'HTTP 回归站点', '编辑后站点'].sort())
   const customKey = mixed.list.find(entry => entry.name === 'HTTP 回归站点')!.key
   expect(await page.evaluate(async ({ id, source }) => {
-    const playback = await window.panda.data.playbackFrom(id, 1, source)
+    const playback = await window.lumi.data.playbackFrom(id, 1, source)
     return { format: playback.format, sourceKey: playback.sourceKey, body: await (await fetch(playback.url)).text() }
   }, { id: work, source: customKey })).toEqual({ format: 'hls', sourceKey: customKey, body: playlist.contents })
   expect(playlist.contents.match(/\/seg\/test-token\?.*?&public=1/g)).toHaveLength(2)
@@ -1045,24 +1045,24 @@ test('mobile custom routes coexist with built-in sources and keep independent se
     const media = new URL(match[0])
     const decode = (key: string) => Buffer.from(media.searchParams.get(key)!, 'base64url').toString('utf8')
     expect(decode('r')).toBe('https://player.example.org/')
-    expect(decode('a')).toBe('PandaFixture/2.0')
+    expect(decode('a')).toBe('LumiFixture/2.0')
     expect(decode('accept')).toBe('video/*')
   }
 
-  const proposal = await page.evaluate(({ id, from }) => window.panda.data.prepareSwitch(id, 1, { quality: '1080P', from }), { id: work, from: customKey })
+  const proposal = await page.evaluate(({ id, from }) => window.lumi.data.prepareSwitch(id, 1, { quality: '1080P', from }), { id: work, from: customKey })
   await settings.getByRole('button', { name: '禁用「默认线路」' }).click()
   await expect(settings.getByRole('button', { name: '启用「默认线路」' })).toBeVisible()
-  expect(await page.evaluate(({ id, selectionId }) => window.panda.data.acceptSwitch(id, 1, selectionId!), { id: work, selectionId: proposal.selectionId })).toBe(false)
+  expect(await page.evaluate(({ id, selectionId }) => window.lumi.data.acceptSwitch(id, 1, selectionId!), { id: work, selectionId: proposal.selectionId })).toBe(false)
   const callsBeforeCustomOnly = requests.length
   expect((await sources()).list.map(entry => entry.name).sort()).toEqual(['HTTP 回归站点', '编辑后站点'].sort())
   expect(requests.slice(callsBeforeCustomOnly).filter(host => host.endsWith('.fixture.example.org'))).toEqual([])
   await settings.getByRole('button', { name: '禁用「手机自定义」' }).click()
   await expect(settings.getByRole('button', { name: '启用「手机自定义」' })).toBeVisible()
   expect((await sources()).list.map(entry => entry.name)).toEqual(['编辑后站点'])
-  await expect(page.evaluate(({ id, source }) => window.panda.data.playbackFrom(id, 1, source), { id: work, source: customKey })).rejects.toThrow(extra.noEpisode)
+  await expect(page.evaluate(({ id, source }) => window.lumi.data.playbackFrom(id, 1, source), { id: work, source: customKey })).rejects.toThrow(extra.noEpisode)
   await settings.getByRole('button', { name: '禁用「备用线路」' }).click()
   await expect(settings.getByRole('button', { name: '启用「备用线路」' })).toBeVisible()
-  await expect(page.evaluate(id => window.panda.data.playback(id, 1), work)).rejects.toThrow(extra.customRouteNoneEnabled)
+  await expect(page.evaluate(id => window.lumi.data.playback(id, 1), work)).rejects.toThrow(extra.customRouteNoneEnabled)
   await settings.getByRole('button', { name: '启用「默认线路」' }).click()
   await expect(settings.getByRole('button', { name: '禁用「默认线路」' })).toBeVisible()
   expect((await sources()).list.map(entry => entry.key).sort()).toEqual(['a', 'b', 'c'])
@@ -1115,27 +1115,27 @@ test('a failed storage write preserves prior state and concurrent successful wri
   failures.write = true
   const failure = await page.evaluate(async () => {
     try {
-      await window.panda.user.dispatch({ type: 'settings', patch: { volume: 0.42 } })
+      await window.lumi.user.dispatch({ type: 'settings', patch: { volume: 0.42 } })
       return null
     } catch (error) { return (error as Error).message }
   })
   expect(failure).toBe(extra.saveError)
-  expect(await page.evaluate(async () => (await window.panda.user.get()).settings.volume)).toBe(initialUserState().settings.volume)
+  expect(await page.evaluate(async () => (await window.lumi.user.get()).settings.volume)).toBe(initialUserState().settings.volume)
   expect(JSON.parse(files.get(primary)!).settings.volume).toBe(initialUserState().settings.volume)
 
   failures.write = false
   await page.evaluate(async (id) => {
-    const unsubscribe = window.panda.user.subscribe(() => { throw new Error('Failing subscriber') })
+    const unsubscribe = window.lumi.user.subscribe(() => { throw new Error('Failing subscriber') })
     try {
       await Promise.all([
-        window.panda.user.dispatch({ type: 'favorite', id }),
-        window.panda.user.dispatch({ type: 'settings', patch: { volume: 0.42 } }),
+        window.lumi.user.dispatch({ type: 'favorite', id }),
+        window.lumi.user.dispatch({ type: 'settings', patch: { volume: 0.42 } }),
       ])
     } finally { unsubscribe() }
   }, work)
   await page.reload()
   await expect(page.locator('.page__title')).toHaveText('设置')
-  const restored = await page.evaluate(() => window.panda.user.get())
+  const restored = await page.evaluate(() => window.lumi.user.get())
   expect(restored.favorites).toEqual([work])
   expect(restored.settings.volume).toBe(0.42)
   expect(JSON.parse(files.get(backup)!).favorites).toEqual([work])
@@ -1152,7 +1152,7 @@ test('a storage read error offers retry and leaves valid persisted data untouche
   failures.read = false
   await page.getByRole('button', { name: /重试/ }).click()
   await expect(page.locator('.page__title')).toHaveText('设置')
-  expect(await page.evaluate(async () => (await window.panda.user.get()).favorites)).toEqual([work])
+  expect(await page.evaluate(async () => (await window.lumi.user.get()).favorites)).toEqual([work])
 })
 
 test('corrupt mobile state is archived when the viewer restores a backup', async ({ page, browserName }) => {
@@ -1171,7 +1171,7 @@ test('corrupt mobile state is archived when the viewer restores a backup', async
 test('mobile switch alignment rejects a candidate with a suspect duration', async ({ page, browserName }) => {
   await mobileFixture(page, browserName === 'webkit' ? 'ios' : 'android')
   await openSettings(page)
-  const verdict = await page.evaluate(workId => window.panda.data.align({
+  const verdict = await page.evaluate(workId => window.lumi.data.align({
     workId, episode: 1, position: 610, capability: 'frames', elapsedMs: 0,
     from: { sourceKey: 'a', duration: 2400, durationSource: 'hls-extinf' },
     to: { sourceKey: 'b', duration: 4800, durationSource: 'hls-extinf' },
@@ -1193,12 +1193,12 @@ test('mobile danmu cancellation stops a request waiting for subject metadata', a
   await openSettings(page)
   const danmu = page.evaluate(async id => {
     try {
-      await window.panda.danmu!.fetch({ id, episode: 1, requestKey: 'mobile-cancel' })
+      await window.lumi.danmu!.fetch({ id, episode: 1, requestKey: 'mobile-cancel' })
       return null
     } catch (error) { return (error as Error).name }
   }, work)
   await requested.wait
-  try { await page.evaluate(() => window.panda.danmu!.cancel('mobile-cancel')) }
+  try { await page.evaluate(() => window.lumi.danmu!.cancel('mobile-cancel')) }
   finally { metadata.open() }
   expect(await danmu).toBe('AbortError')
   expect(requests).toEqual(['m.douban.com'])
@@ -1213,12 +1213,12 @@ test('an older mobile playback response or switch proposal cannot overwrite an a
     requested.open()
     return olderResponse.wait
   }
-  expect(await page.evaluate(async id => (await window.panda.data.playbackFrom(id, 1, 'a')).sourceKey, work)).toBe('a')
-  const older = page.evaluate(async id => (await window.panda.data.playbackFrom(id, 1, 'b')).sourceKey, work)
+  expect(await page.evaluate(async id => (await window.lumi.data.playbackFrom(id, 1, 'a')).sourceKey, work)).toBe('a')
+  const older = page.evaluate(async id => (await window.lumi.data.playbackFrom(id, 1, 'b')).sourceKey, work)
   await requested.wait
   try {
     const result = await page.evaluate(async id => {
-      const api = window.panda.data
+      const api = window.lumi.data
       const first = await api.prepareSwitch(id, 1, { from: 'c', quality: '1080P' })
       const beforeAccept = (await api.sources(id, 1)).current
       const latest = await api.prepareSwitch(id, 1, { from: 'c', quality: '1080P' })
@@ -1231,13 +1231,13 @@ test('an older mobile playback response or switch proposal cannot overwrite an a
     expect(result).toEqual({ beforeAccept: 'a', rejected: false, accepted: true })
   } finally { olderResponse.open() }
   expect(await older).toBe('b')
-  expect(await page.evaluate(async id => (await window.panda.data.sources(id, 1)).current, work)).toBe('c')
+  expect(await page.evaluate(async id => (await window.lumi.data.sources(id, 1)).current, work)).toBe('c')
 })
 
 test('mobile search distinguishes an outage, incomplete results and a successful empty search', async ({ page, browserName }) => {
   await mobileFixture(page, browserName === 'webkit' ? 'ios' : 'android')
   let phase: 'offline' | 'fallback' | 'empty' = 'offline'
-  await page.route(origin + '/__panda/fetch', route => {
+  await page.route(origin + '/__lumi/fetch', route => {
     const url = new URL((route.request().postDataJSON() as { url: string }).url)
     if (url.pathname.endsWith('/search/movie')) {
       return phase === 'empty' ? route.fulfill({ json: { items: [] } }) : route.fulfill({ status: 503 })
@@ -1269,13 +1269,13 @@ test('cancelling the mobile library leaves a shared subject request available to
   const release = gate()
   subject.beforeRead = async () => { entered.open(); await release.wait }
   await openSettings(page)
-  const library = page.evaluate(id => window.panda.data.libraryPage([id], undefined, 'library', false), work)
+  const library = page.evaluate(id => window.lumi.data.libraryPage([id], undefined, 'library', false), work)
   await entered.wait
   const detail = page.evaluate(async id => {
-    const result = window.panda.data.subject(id)
+    const result = window.lumi.data.subject(id)
     // The subject reader must subscribe to the outstanding request before the library leaves.
     await new Promise(resolve => setTimeout(resolve, 0))
-    await window.panda.data.cancelLibrary('library')
+    await window.lumi.data.cancelLibrary('library')
     return result
   }, work)
   try {
@@ -1299,7 +1299,7 @@ test('a missing favorite can be removed by ID and stays removed after reload', a
 test('changing channel sort loads the new query without URLSearchParams.size', async ({ page, browserName }) => {
   await mobileFixture(page, browserName === 'webkit' ? 'ios' : 'android')
   await page.addInitScript(() => { Reflect.deleteProperty(URLSearchParams.prototype, 'size') })
-  await page.route(origin + '/__panda/fetch', route => {
+  await page.route(origin + '/__lumi/fetch', route => {
     const url = new URL((route.request().postDataJSON() as { url: string }).url)
     if (!url.pathname.endsWith('/movie/recommend')) return route.fallback()
     const latest = url.searchParams.get('sort') === 'R'

@@ -16,7 +16,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     configurationForConnecting connectingSceneSession: UISceneSession,
     options: UIScene.ConnectionOptions
   ) -> UISceneConfiguration {
-    let config = UISceneConfiguration(name: "Panda", sessionRole: connectingSceneSession.role)
+    let config = UISceneConfiguration(name: "LumiTV", sessionRole: connectingSceneSession.role)
     config.delegateClass = SceneDelegate.self
     return config
   }

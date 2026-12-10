@@ -12,7 +12,7 @@ import time
 import uiautomator2 as u2
 import tv_runtime_helpers as helper
 
-PACKAGE = "app.panda.tv"
+PACKAGE = "app.lumi.tv"
 STATE = f"/data/user/0/{PACKAGE}/files/user-state.json"
 
 
@@ -59,7 +59,7 @@ def main():
     def navigation_logs(label):
         process = helper.run_adb("shell", "pidof", PACKAGE).strip()
         if process.isdigit():
-            logs = helper.run_adb("logcat", "-d", "--pid", process, "-s", "PandaTV")
+            logs = helper.run_adb("logcat", "-d", "--pid", process, "-s", "LumiTV")
             (out / f"{label}-navigation-logcat.txt").write_text(
                 "\n".join(line for line in logs.splitlines() if "[navigation]" in line), encoding="utf-8")
 
@@ -280,7 +280,7 @@ def main():
         tree = snap("search-back")
         assert not any(node["class"] == "android.widget.EditText" for node in tree) and "搜索" in focused(tree)["childTexts"], "Second Back did not restore the Search launcher"
 
-    with tempfile.TemporaryDirectory(prefix="panda-tv-audit-") as scratch:
+    with tempfile.TemporaryDirectory(prefix="lumi-tv-audit-") as scratch:
         backup = Path(scratch) / "user-state.json"
         helper.run_adb("shell", "am", "force-stop", PACKAGE)
         helper.run_adb("pull", STATE, str(backup))

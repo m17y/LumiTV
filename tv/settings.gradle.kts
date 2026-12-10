@@ -21,5 +21,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "panda-tv"
+rootProject.name = "lumi-tv"
 include(":app")

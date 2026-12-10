@@ -1,16 +1,16 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { DesktopPlatform, PandaBridge } from '../shared/api'
+import type { DesktopPlatform, LumiBridge } from '../shared/api'
 import { unwrap } from '../shared/rpc'
 
 const desktopPlatform: DesktopPlatform = process.platform === 'darwin' ? 'darwin' : process.platform === 'linux' ? 'linux' : 'win32'
 
-async function call<T>(method: string, ...args: unknown[]): Promise<T> { return unwrap(await ipcRenderer.invoke('panda:invoke', method, args)) }
+async function call<T>(method: string, ...args: unknown[]): Promise<T> { return unwrap(await ipcRenderer.invoke('lumi:invoke', method, args)) }
 function subscribe<T>(channel: string, callback: (value: T) => void): () => void {
   const listener = (_: Electron.IpcRendererEvent, value: T) => callback(value)
   ipcRenderer.on(channel, listener)
   return () => ipcRenderer.removeListener(channel, listener)
 }
-const bridge: PandaBridge = {
+const bridge: LumiBridge = {
   routes: {
     get: () => call('routes.get'),
     config: id => call('routes.config', id),
@@ -40,8 +40,8 @@ const bridge: PandaBridge = {
     acceptSwitch: (id, episode, selectionId, key) => call('playback.acceptSwitch', id, episode, selectionId, key),
     playbackFrom: (id, episode, source, quality) => call('data.playbackFrom', id, episode, source, quality),
     align: input => call('playback.align', input),
-    onHome: callback => subscribe('panda:home', callback),
-    onCatalogueUpdate: callback => subscribe('panda:catalogue', callback)
+    onHome: callback => subscribe('lumi:home', callback),
+    onCatalogueUpdate: callback => subscribe('lumi:catalogue', callback)
   },
   sources: {
     health: workId => call('sources.health', workId),
@@ -52,22 +52,22 @@ const bridge: PandaBridge = {
     cancel: requestKey => call('danmu.cancel', requestKey),
   },
   user: {
-    get: () => call('user.get'), dispatch: action => call('user.dispatch', action), subscribe: callback => subscribe('panda:user', callback),
+    get: () => call('user.get'), dispatch: action => call('user.dispatch', action), subscribe: callback => subscribe('lumi:user', callback),
     recovery: () => call('user.recovery'), recover: restoreBackup => call('user.recover', restoreBackup), exportRecovery: () => call('user.exportRecovery')
   },
-  window: { minimize: () => call('window.minimize'), maximize: () => call('window.maximize'), close: () => call('window.close'), fullscreen: value => call('window.fullscreen', value), getState: () => call('window.state'), subscribe: callback => subscribe('panda:window', callback) },
+  window: { minimize: () => call('window.minimize'), maximize: () => call('window.maximize'), close: () => call('window.close'), fullscreen: value => call('window.fullscreen', value), getState: () => call('window.state'), subscribe: callback => subscribe('lumi:window', callback) },
   app: {
     platform: desktopPlatform,
     info: () => call('app.info'), checkUpdate: () => call('app.checkUpdate'), downloadUpdate: () => call('app.downloadUpdate'),
-    installUpdate: () => call('app.installUpdate'), onUpdateProgress: callback => subscribe('panda:update-progress', callback),
+    installUpdate: () => call('app.installUpdate'), onUpdateProgress: callback => subscribe('lumi:update-progress', callback),
     openReleases: () => call('app.openReleases'),
-    subscribe: callback => subscribe('panda:notice', callback),
+    subscribe: callback => subscribe('lumi:notice', callback),
     onBeforeClose: callback => { beforeClose.add(callback); return () => { beforeClose.delete(callback) } }
   }
 }
 const beforeClose = new Set<() => void | Promise<void>>()
-ipcRenderer.on('panda:closing', async (_event, nonce: string) => {
+ipcRenderer.on('lumi:closing', async (_event, nonce: string) => {
   await Promise.allSettled([...beforeClose].map(callback => Promise.resolve().then(callback)))
-  ipcRenderer.send('panda:close-ready', nonce)
+  ipcRenderer.send('lumi:close-ready', nonce)
 })
-contextBridge.exposeInMainWorld('panda', bridge)
+contextBridge.exposeInMainWorld('lumi', bridge)

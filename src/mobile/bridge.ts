@@ -1,4 +1,4 @@
-import type { AppNotice, PandaBridge, UpdateDownloadProgress, WindowState } from '../shared/api'
+import type { AppNotice, LumiBridge, UpdateDownloadProgress, WindowState } from '../shared/api'
 import { mobileCast } from './casting'
 import { mobileCustomRoutes } from './custom-routes'
 import { MobileDoubanService } from './douban'
@@ -7,7 +7,7 @@ import { MobilePlaybackService } from './playback'
 import { createMobileUpdater } from './updates'
 import { mobileUserStore } from './user-store'
 
-export async function installMobileBridge(): Promise<PandaBridge> {
+export async function installMobileBridge(): Promise<LumiBridge> {
   const cfg = await loadNativeConfig()
   const douban = new MobileDoubanService()
   const routes = mobileCustomRoutes()
@@ -45,7 +45,7 @@ export async function installMobileBridge(): Promise<PandaBridge> {
     window.addEventListener('pagehide', flushBeforeClose)
   }
 
-  const bridge: PandaBridge = {
+  const bridge: LumiBridge = {
     cast: mobileCast(cfg),
     routes: {
       get: () => routes.get(),
@@ -191,6 +191,6 @@ export async function installMobileBridge(): Promise<PandaBridge> {
     },
   }
 
-  window.panda = bridge
+  window.lumi = bridge
   return bridge
 }

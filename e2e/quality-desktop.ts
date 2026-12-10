@@ -12,23 +12,23 @@ export async function fixtureDesktop(label: string) {
   const network = await qualityNetwork()
   const env: Record<string, string> = Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined))
   delete env.ELECTRON_RUN_AS_NODE
-  delete env.PANDA_SOURCE_CONFIG
-  env.PANDA_USER_DATA_DIR = join(dir, 'user-data')
-  env.PANDA_E2E_NETWORK_ORIGIN = network.origin
+  delete env.LUMI_SOURCE_CONFIG
+  env.LUMI_USER_DATA_DIR = join(dir, 'user-data')
+  env.LUMI_E2E_NETWORK_ORIGIN = network.origin
   delete env.NODE_OPTIONS
   delete env.ELECTRON_RENDERER_URL
-  delete env.PANDA_UPDATE_URL
+  delete env.LUMI_UPDATE_URL
   const wrapper = join(dir, 'application')
   mkdirSync(wrapper)
   symlinkSync(resolve('resources'), join(wrapper, 'resources'), 'junction')
-  writeFileSync(join(wrapper, 'package.json'), JSON.stringify({ name: 'panda-quality-fixture', version: '1.1.4', main: 'bootstrap.cjs' }))
+  writeFileSync(join(wrapper, 'package.json'), JSON.stringify({ name: 'lumi-quality-fixture', version: '1.1.4', main: 'bootstrap.cjs' }))
   writeFileSync(join(wrapper, 'bootstrap.cjs'), `require(${JSON.stringify(resolve('e2e/network-boundary.cjs'))}); require(${JSON.stringify(resolve('out/main/index.js'))});`)
   let app: ElectronApplication
-  const audioArgs = process.env.PANDA_E2E_SILENT_OUTPUT === '2' ? ['--disable-audio-output'] : process.env.PANDA_E2E_SILENT_OUTPUT === '1' ? ['--mute-audio'] : []
-  const extraArgs = (process.env.PANDA_E2E_EXTRA_ARGS ?? '').split(/\s+/).filter(Boolean)
+  const audioArgs = process.env.LUMI_E2E_SILENT_OUTPUT === '2' ? ['--disable-audio-output'] : process.env.LUMI_E2E_SILENT_OUTPUT === '1' ? ['--mute-audio'] : []
+  const extraArgs = (process.env.LUMI_E2E_EXTRA_ARGS ?? '').split(/\s+/).filter(Boolean)
   try { app = await _electron.launch({ args: [...extraArgs, ...audioArgs, wrapper], env, cwd: process.cwd(), timeout: 30000 }) }
   catch (error) { await network.close(); throw error }
-  if (!await app.evaluate(() => process.env.PANDA_E2E_BOUNDARY_LOADED === 'true')) {
+  if (!await app.evaluate(() => process.env.LUMI_E2E_BOUNDARY_LOADED === 'true')) {
     await app.close(); await network.close(); throw new Error('The required network boundary was not loaded')
   }
   const page = await app.firstWindow()

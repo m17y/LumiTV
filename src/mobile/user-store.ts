@@ -1,13 +1,13 @@
 import type { UserState } from '../contract/types'
 import { extra } from '../copy.extra'
-import type { PandaBridge } from '../shared/api'
+import type { LumiBridge } from '../shared/api'
 import { initialUserState, parseUserState, reduceUser } from '../shared/user-state'
 import { storageRead, storageWrite } from './native-bridge'
 
 const primaryKey = 'user-state'
 const backupKey = 'user-state-backup'
 
-export function mobileUserStore(): PandaBridge['user'] {
+export function mobileUserStore(): LumiBridge['user'] {
   let saved: string | null
   let state: UserState | undefined
   let corrupt: string | undefined

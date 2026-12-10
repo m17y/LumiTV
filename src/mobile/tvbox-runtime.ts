@@ -15,8 +15,8 @@ export function mobileSpiders() {
     const config = await loadNativeConfig()
     if (config.platform === 'android' && config.token) {
       return { origin: config.origin, request: async (operation, payload, signal) => {
-        const response = await fetch(config.origin + '/__panda/spider/' + operation, {
-          method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Panda-Token': config.token },
+        const response = await fetch(config.origin + '/__lumi/spider/' + operation, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Lumi-Token': config.token },
           body: JSON.stringify(payload), signal: signal ?? AbortSignal.timeout(30_000),
         })
         const result = await response.json() as Record<string, unknown>

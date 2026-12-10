@@ -27,7 +27,7 @@ on:
         type: boolean
         default: false
       ios-test-mode:
-        description: iOS unit test mode (unit = fast native PandaCoreTests, simulator = iOS Simulator, none = IPA only)
+        description: iOS unit test mode (unit = fast native LumiCoreTests, simulator = iOS Simulator, none = IPA only)
         type: choice
         default: unit
         options:

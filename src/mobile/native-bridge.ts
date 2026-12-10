@@ -15,7 +15,7 @@ export interface NativeHostConfig {
 
 declare global {
   interface Window {
-    __PANDA_NATIVE__?: Partial<NativeHostConfig>
+    __LUMI_NATIVE__?: Partial<NativeHostConfig>
   }
 }
 
@@ -32,7 +32,7 @@ let cachedConfig: NativeHostConfig | null = null
 
 export async function loadNativeConfig(): Promise<NativeHostConfig> {
   if (cachedConfig) return cachedConfig
-  const injected = typeof window !== 'undefined' ? window.__PANDA_NATIVE__ : undefined
+  const injected = typeof window !== 'undefined' ? window.__LUMI_NATIVE__ : undefined
   if (injected?.token && injected.platform) {
     cachedConfig = {
       token: injected.token,
@@ -45,7 +45,7 @@ export async function loadNativeConfig(): Promise<NativeHostConfig> {
     return cachedConfig
   }
   try {
-    const res = await fetch('/__panda/config.json', { cache: 'no-store' })
+    const res = await fetch('/__lumi/config.json', { cache: 'no-store' })
     if (res.ok) {
       const parsed = (await res.json()) as Partial<NativeHostConfig>
       if (parsed.token) {
@@ -82,7 +82,7 @@ export async function loadNativeConfig(): Promise<NativeHostConfig> {
 
 export function getNativeConfigSync(): NativeHostConfig {
   if (cachedConfig) return cachedConfig
-  const injected = typeof window !== 'undefined' ? window.__PANDA_NATIVE__ : undefined
+  const injected = typeof window !== 'undefined' ? window.__LUMI_NATIVE__ : undefined
   const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '')
   const paramPlatform = params.get('platform')
   const platform: MobilePlatform =
@@ -144,11 +144,11 @@ export async function proxyFetch(url: string, options: ProxyFetchOptions = {}): 
     }
   }
 
-  const res = await fetch(`${cfg.origin}/__panda/fetch`, {
+  const res = await fetch(`${cfg.origin}/__lumi/fetch`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'X-Panda-Token': cfg.token,
+      'X-Lumi-Token': cfg.token,
     },
     body: JSON.stringify({
       url,
@@ -195,7 +195,7 @@ export function proxyImageUrl(rawUrl: string | null | undefined): string | null 
   }
   const cfg = getNativeConfigSync()
   if (!cfg.token) return rawUrl
-  return `${cfg.origin}/__panda/img/${cfg.token}?u=${encodeURIComponent(toBase64Url(rawUrl))}`
+  return `${cfg.origin}/__lumi/img/${cfg.token}?u=${encodeURIComponent(toBase64Url(rawUrl))}`
 }
 
 export function proxyMediaUrl(rawUrl: string, referer?: string, customHeaders?: Record<string, string>, nativeBase?: string): string {
@@ -209,7 +209,7 @@ export function proxyMediaUrl(rawUrl: string, referer?: string, customHeaders?: 
   const userAgent = agent ? `&a=${encodeURIComponent(toBase64Url(agent))}` : ''
   const accept = headers.accept ? `&accept=${encodeURIComponent(toBase64Url(headers.accept))}` : ''
   const h = Object.keys(headers).length ? `&h=${encodeURIComponent(toBase64Url(JSON.stringify(headers)))}` : ''
-  return `${cfg.origin}/__panda/seg/${cfg.token}?u=${encodeURIComponent(toBase64Url(rawUrl))}${r}${scoped}${userAgent}${accept}${h}`
+  return `${cfg.origin}/__lumi/seg/${cfg.token}?u=${encodeURIComponent(toBase64Url(rawUrl))}${r}${scoped}${userAgent}${accept}${h}`
 }
 
 export async function registerPlaylist(m3u8Text: string, signal?: AbortSignal): Promise<string> {
@@ -218,25 +218,25 @@ export async function registerPlaylist(m3u8Text: string, signal?: AbortSignal): 
     const blob = new Blob([m3u8Text], { type: 'application/vnd.apple.mpegurl' })
     return URL.createObjectURL(blob)
   }
-  const res = await fetch(`${cfg.origin}/__panda/playlist`, {
+  const res = await fetch(`${cfg.origin}/__lumi/playlist`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/vnd.apple.mpegurl; charset=utf-8',
-      'X-Panda-Token': cfg.token,
+      'X-Lumi-Token': cfg.token,
     },
     body: m3u8Text,
     signal,
   })
   if (!res.ok) throw new Error(`Playlist registration failed (${res.status})`)
   const data = (await res.json()) as { id: string }
-  return `${cfg.origin}/__panda/playlist/${cfg.token}/${encodeURIComponent(data.id)}.m3u8`
+  return `${cfg.origin}/__lumi/playlist/${cfg.token}/${encodeURIComponent(data.id)}.m3u8`
 }
 
 export async function storageRead(key: string): Promise<string | null> {
   const cfg = getNativeConfigSync()
-  if (!cfg.token) return window.localStorage.getItem(`panda:${key}`)
-  const res = await fetch(`${cfg.origin}/__panda/storage/${encodeURIComponent(key)}`, {
-    headers: { 'X-Panda-Token': cfg.token },
+  if (!cfg.token) return window.localStorage.getItem(`lumi:${key}`)
+  const res = await fetch(`${cfg.origin}/__lumi/storage/${encodeURIComponent(key)}`, {
+    headers: { 'X-Lumi-Token': cfg.token },
     cache: 'no-store',
   })
   if (res.status === 404) return null
@@ -247,14 +247,14 @@ export async function storageRead(key: string): Promise<string | null> {
 export async function storageWrite(key: string, value: string): Promise<void> {
   const cfg = getNativeConfigSync()
   if (!cfg.token) {
-    window.localStorage.setItem(`panda:${key}`, value)
+    window.localStorage.setItem(`lumi:${key}`, value)
     return
   }
-  const res = await fetch(`${cfg.origin}/__panda/storage/${encodeURIComponent(key)}`, {
+  const res = await fetch(`${cfg.origin}/__lumi/storage/${encodeURIComponent(key)}`, {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      'X-Panda-Token': cfg.token,
+      'X-Lumi-Token': cfg.token,
     },
     body: value,
   })
@@ -270,11 +270,11 @@ export async function nativeAction(name: 'fullscreen' | 'open-url', payload: Rec
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 5000)
   try {
-    const response = await fetch(`${cfg.origin}/__panda/native/${name}`, {
+    const response = await fetch(`${cfg.origin}/__lumi/native/${name}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-Panda-Token': cfg.token,
+        'X-Lumi-Token': cfg.token,
       },
       body: JSON.stringify(payload),
       signal: controller.signal,

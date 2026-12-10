@@ -42,7 +42,7 @@ async function service(keys?: string[], options: Partial<ConstructorParameters<t
 }
 function health() {
   const config = parseRuleCalibration(JSON.parse(readFileSync('resources/rule-calibration.json', 'utf8')))
-  const dir = mkdtempSync(join(tmpdir(), 'panda-admission-health-'))
+  const dir = mkdtempSync(join(tmpdir(), 'lumi-admission-health-'))
   healthDirs.push(dir)
   const store = new SourceHealthStore(join(dir, 'health.json'), config.health, config.budget)
   healthStores.push(store)

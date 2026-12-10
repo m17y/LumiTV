@@ -4,9 +4,9 @@ const http = require('node:http')
 const https = require('node:https')
 const originalHttp = http.request
 const originalHttps = https.request
-const fixtureOrigin = process.env.PANDA_E2E_NETWORK_ORIGIN
+const fixtureOrigin = process.env.LUMI_E2E_NETWORK_ORIGIN
 if (!fixtureOrigin) throw new Error('Missing explicit fixture network origin')
-process.env.PANDA_E2E_BOUNDARY_LOADED = 'true'
+process.env.LUMI_E2E_BOUNDARY_LOADED = 'true'
 const local = new URL(fixtureOrigin)
 const fixtures = new Set([
   'm.douban.com', 'movie.douban.com', 'www.douban.com', 'img1.doubanio.com', 'top.baidu.com',

@@ -82,7 +82,7 @@ export class TitleSearchIndex {
   constructor(readonly dictionary: InitialsDictionary, titles: string) {
     if (dictionary.version !== 1 || !Array.isArray(dictionary.ranges) || !dictionary.variants) throw new Error('Invalid initials dictionary');
     const lines = titles.replace(/\r\n?/g, '\n').split('\n');
-    if (lines[0] !== '# Panda title index v1') throw new Error('Invalid title vocabulary');
+    if (lines[0] !== '# Lumi title index v1') throw new Error('Invalid title vocabulary');
     this.generatedAt = lines[1]?.replace(/^# /, '') ?? '';
     this.entries = lines.slice(2).flatMap(line => {
       const [key, variants, title] = line.split('\t');

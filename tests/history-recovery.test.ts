@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest'
 import { UserStore } from '../src/main/state'
 
 it('preserves previously committed history in both snapshots when the clock moves backwards', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'panda-history-'))
+  const dir = mkdtempSync(join(tmpdir(), 'lumi-history-'))
   const path = join(dir, 'user.json')
   const now = Date.now(), future = now + 2 * 3600_000
   const clock = vi.spyOn(Date, 'now').mockReturnValue(future)
@@ -25,7 +25,7 @@ it('preserves previously committed history in both snapshots when the clock move
 })
 
 it('merges adjacent progress writes and keeps the committed backup across ordered changes', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'panda-history-'))
+  const dir = mkdtempSync(join(tmpdir(), 'lumi-history-'))
   const path = join(dir, 'user.json')
   try {
     const store = new UserStore(path)

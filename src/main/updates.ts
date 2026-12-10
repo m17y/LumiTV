@@ -93,7 +93,7 @@ export function updateResult(current: string, published: unknown): Extract<Updat
 
 export async function checkUpdate(
   current: string,
-  endpoint = process.env.PANDA_UPDATE_URL,
+  endpoint = process.env.LUMI_UPDATE_URL,
   platform: NodeJS.Platform = process.platform,
   arch: string = process.arch,
   preferDeb: boolean = detectLinuxPreferDeb(platform),
@@ -167,7 +167,7 @@ export async function cleanupUpdateCache(directory: string, keepName?: string): 
   try { entries = await readdir(directory) } catch { return }
   await Promise.all(entries.map(async name => {
     if (name === keepName) return
-    if (!ANY_DESKTOP_INSTALLER.test(name) && !name.startsWith('.panda-update-')) return
+    if (!ANY_DESKTOP_INSTALLER.test(name) && !name.startsWith('.lumi-update-')) return
     await rm(join(directory, name), { force: true }).catch(() => {})
   }))
 }
@@ -221,7 +221,7 @@ export async function downloadUpdate(
     onProgress?.({ transferred: asset.size, total: asset.size })
     return
   }
-  const temporary = join(dirname(destination), `.panda-update-${randomUUID()}.part`)
+  const temporary = join(dirname(destination), `.lumi-update-${randomUUID()}.part`)
   try {
     for (const prefix of DOWNLOAD_PREFIXES) {
       try {
@@ -270,7 +270,7 @@ export async function launchUpdateInstaller(
   if (platform === 'linux' && asset.name.endsWith('.AppImage')) {
     await chmod(installerPath, 0o755).catch(() => {})
     if (appImagePath) {
-      const staged = `${appImagePath}.panda-new-${randomUUID()}`
+      const staged = `${appImagePath}.lumi-new-${randomUUID()}`
       try {
         await copyFile(installerPath, staged)
         await chmod(staged, 0o755).catch(() => {})

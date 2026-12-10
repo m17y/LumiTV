@@ -24,7 +24,7 @@ on:
         type: string
         default: 'arm64'
       ios-test-mode:
-        description: "iOS test scope: 'unit' (fast native PandaCoreTests, default), 'simulator' (iOS Simulator PandaTests), or 'none'"
+        description: "iOS test scope: 'unit' (fast native LumiCoreTests, default), 'simulator' (iOS Simulator LumiTests), or 'none'"
         type: string
         default: 'unit'
       test-profile:
@@ -65,7 +65,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      PANDA_RELEASE_TAG: ${{ inputs.release-tag }}
+      LUMI_RELEASE_TAG: ${{ inputs.release-tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -98,8 +98,8 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 25
     env:
-      PANDA_RELEASE_TAG: ${{ inputs.release-tag }}
-      PANDA_E2E_EVIDENCE_DIR: .tmp/ci-evidence
+      LUMI_RELEASE_TAG: ${{ inputs.release-tag }}
+      LUMI_E2E_EVIDENCE_DIR: .tmp/ci-evidence
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -149,12 +149,12 @@ jobs:
         if: inputs.test-profile != 'release'
         run: npx playwright test --project=desktop-fixture --workers=2
         env:
-          PANDA_E2E_SILENT_OUTPUT: '2'
+          LUMI_E2E_SILENT_OUTPUT: '2'
       - name: Verify native Windows Electron launch, danmu playback and updates (release smoke)
         if: inputs.test-profile == 'release'
         run: npx playwright test --project=desktop-fixture -g "desktop player loads danmu|settings checks and downloads"
         env:
-          PANDA_E2E_SILENT_OUTPUT: '2'
+          LUMI_E2E_SILENT_OUTPUT: '2'
       - name: Collect Windows installer
         run: node scripts/ci-release.mjs collect-windows
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -186,8 +186,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      PANDA_RELEASE_TAG: ${{ inputs.release-tag }}
-      PANDA_E2E_EVIDENCE_DIR: .tmp/ci-evidence
+      LUMI_RELEASE_TAG: ${{ inputs.release-tag }}
+      LUMI_E2E_EVIDENCE_DIR: .tmp/ci-evidence
       XZ_DEFAULTS: '-T0'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -232,9 +232,9 @@ jobs:
       - name: Verify native Linux Electron launch, danmu playback and updates
         run: xvfb-run -a npx playwright test --project=desktop-fixture -g "desktop player loads danmu|settings checks and downloads"
         env:
-          PANDA_E2E_SILENT_OUTPUT: '2'
-          PANDA_E2E_EXTRA_ARGS: '--no-sandbox --disable-gpu --disable-gpu-sandbox'
-          PANDA_UI_SHOTS_DIR: .tmp/ui-screenshots/linux
+          LUMI_E2E_SILENT_OUTPUT: '2'
+          LUMI_E2E_EXTRA_ARGS: '--no-sandbox --disable-gpu --disable-gpu-sandbox'
+          LUMI_UI_SHOTS_DIR: .tmp/ui-screenshots/linux
       - name: Upload Linux UI screenshots
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -275,8 +275,8 @@ jobs:
       HOMEBREW_NO_AUTO_UPDATE: '1'
       HOMEBREW_NO_INSTALL_CLEANUP: '1'
       HOMEBREW_NO_ENV_HINTS: '1'
-      PANDA_RELEASE_TAG: ${{ inputs.release-tag }}
-      PANDA_E2E_EVIDENCE_DIR: .tmp/ci-evidence
+      LUMI_RELEASE_TAG: ${{ inputs.release-tag }}
+      LUMI_E2E_EVIDENCE_DIR: .tmp/ci-evidence
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       # PR builds also need the ad-hoc signature. This job receives no signing certificate.
       CSC_FOR_PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
@@ -321,12 +321,12 @@ jobs:
       - name: '[iOS] Generate Xcode project'
         if: inputs.run-ios
         run: xcodegen generate --spec ios/project.yml
-      - name: '[iOS] Run native proxy unit tests (PandaCoreTests)'
+      - name: '[iOS] Run native proxy unit tests (LumiCoreTests)'
         if: inputs.run-ios && format('{0}', inputs.ios-test-mode) == 'unit'
         run: |
           xcodebuild test \
-            -project ios/Panda.xcodeproj \
-            -scheme PandaCoreTests \
+            -project ios/Lumi.xcodeproj \
+            -scheme LumiCoreTests \
             -configuration Debug \
             -destination 'platform=macOS' \
             -derivedDataPath "$RUNNER_TEMP/ios-core-tests" \
@@ -346,17 +346,17 @@ jobs:
           ')
           echo "Using preinstalled iOS simulator: $device"
           echo "IOS_SIMULATOR=$device" >> "$GITHUB_ENV"
-      - name: '[iOS] Run native iOS simulator unit tests (PandaTests)'
+      - name: '[iOS] Run native iOS simulator unit tests (LumiTests)'
         if: inputs.run-ios && format('{0}', inputs.ios-test-mode) == 'simulator'
         run: |
           xcodebuild test \
-            -project ios/Panda.xcodeproj \
-            -scheme Panda \
+            -project ios/Lumi.xcodeproj \
+            -scheme Lumi \
             -configuration Debug \
             -destination "platform=iOS Simulator,id=$IOS_SIMULATOR" \
             -derivedDataPath "$RUNNER_TEMP/ios-sim-build" \
             -parallel-testing-enabled NO \
-            -only-testing:PandaTests \
+            -only-testing:LumiTests \
             COMPILER_INDEX_STORE_ENABLE=NO
       - name: '[iOS] Upload verified universal device IPA'
         if: inputs.run-ios
@@ -411,8 +411,8 @@ jobs:
         if: inputs.run-desktop
         run: npx playwright test --project=desktop-fixture -g "desktop player loads danmu|settings checks and downloads"
         env:
-          PANDA_E2E_SILENT_OUTPUT: '2'
-          PANDA_UI_SHOTS_DIR: .tmp/ui-screenshots/macos
+          LUMI_E2E_SILENT_OUTPUT: '2'
+          LUMI_UI_SHOTS_DIR: .tmp/ui-screenshots/macos
       - name: '[macOS] Upload UI screenshots'
         if: inputs.run-desktop
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -427,7 +427,7 @@ jobs:
           if [[ "${{ inputs.mac-arch }}" == "all" || "${{ inputs.test-profile }}" == "release" ]]; then
             node scripts/ci-release.mjs collect-macos
           else
-            PANDA_MAC_ARCH="${{ inputs.mac-arch }}" node scripts/ci-release.mjs collect-macos
+            LUMI_MAC_ARCH="${{ inputs.mac-arch }}" node scripts/ci-release.mjs collect-macos
           fi
       - name: '[macOS] Upload DMGs'
         if: inputs.run-desktop
@@ -457,8 +457,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
-      PANDA_RELEASE_TAG: ${{ inputs.release-tag }}
-      PANDA_SIGNED_TV: ${{ inputs.signed-tv }}
+      LUMI_RELEASE_TAG: ${{ inputs.release-tag }}
+      LUMI_SIGNED_TV: ${{ inputs.signed-tv }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -508,7 +508,7 @@ jobs:
         run: gradle -p tv --no-daemon --parallel --build-cache testDebugUnitTest lintRelease assembleRelease
       - name: Verify TV APK assets
         run: |
-          apk="tv/app/build/outputs/apk/release/$([ "$PANDA_SIGNED_TV" = "true" ] && echo app-release.apk || echo app-release-unsigned.apk)"
+          apk="tv/app/build/outputs/apk/release/$([ "$LUMI_SIGNED_TV" = "true" ] && echo app-release.apk || echo app-release-unsigned.apk)"
           entries="$(unzip -Z1 "$apk")"
           grep -Fx 'assets/play-sources.json' <<< "$entries"
           unzip -p "$apk" assets/play-sources.json | cmp - resources/play-sources.json
@@ -552,8 +552,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
-      PANDA_RELEASE_TAG: ${{ inputs.release-tag }}
-      PANDA_SIGNED_ANDROID: ${{ inputs.signed-android }}
+      LUMI_RELEASE_TAG: ${{ inputs.release-tag }}
+      LUMI_SIGNED_ANDROID: ${{ inputs.signed-android }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -605,7 +605,7 @@ jobs:
       - name: Verify embedded mobile web bundle inside APK
         shell: bash
         run: |
-          apk="android/app/build/outputs/apk/release/$([ "$PANDA_SIGNED_ANDROID" = "true" ] && echo app-release.apk || echo app-release-unsigned.apk)"
+          apk="android/app/build/outputs/apk/release/$([ "$LUMI_SIGNED_ANDROID" = "true" ] && echo app-release.apk || echo app-release-unsigned.apk)"
           test -f "$apk"
           entries="$(unzip -Z1 "$apk")"
           grep -Fx 'assets/web/index.html' <<< "$entries"

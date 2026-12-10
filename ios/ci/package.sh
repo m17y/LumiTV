@@ -13,16 +13,16 @@ fi
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 
-xcodebuild -project Panda.xcodeproj -scheme Panda -configuration Release \
+xcodebuild -project Lumi.xcodeproj -scheme Lumi -configuration Release \
   -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$stage/build" \
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= \
   COMPILER_INDEX_STORE_ENABLE=NO \
   DEBUG_INFORMATION_FORMAT=dwarf \
   CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER:-1}" build
 
-app="$stage/build/Build/Products/Release-iphoneos/Panda.app"
-test "$(lipo -archs "$app/Panda")" = "arm64"
-xcrun vtool -show-build "$app/Panda" | tee "$stage/platform.txt"
+app="$stage/build/Build/Products/Release-iphoneos/LumiTV.app"
+test "$(lipo -archs "$app/LumiTV")" = "arm64"
+xcrun vtool -show-build "$app/LumiTV" | tee "$stage/platform.txt"
 grep -Eq 'platform IOS$' "$stage/platform.txt"
 test -f "$app/WebBundle/index.html"
 cmp "$app/WebBundle/resources/play-sources.json" ../resources/play-sources.json
@@ -33,7 +33,7 @@ test -s "$app/WebBundle/resources/licenses/AGPL-3.0.txt"
 test -s "$app/WebBundle/resources/third-party-sources.txt"
 test ! -e "$app/embedded.mobileprovision"
 test ! -d "$app/_CodeSignature"
-if codesign -d "$app/Panda" 2>/dev/null; then
+if codesign -d "$app/LumiTV" 2>/dev/null; then
   echo "Expected an unsigned device executable" >&2
   exit 1
 fi
@@ -53,7 +53,7 @@ PY
 version="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Info.plist")"
 name="LumiTV-iOS-$version-unsigned.ipa"
 mkdir "$stage/Payload"
-ditto "$app" "$stage/Payload/Panda.app"
+ditto "$app" "$stage/Payload/LumiTV.app"
 (cd "$stage" && /usr/bin/zip -qry "$output/$name" Payload)
 unzip -tq "$output/$name"
 (cd "$output" && shasum -a 256 "$name" > "$name.sha256")

@@ -30,7 +30,7 @@ test('CI and release classification rebuild consumers of shared files', () => {
 });
 
 function temporary(t) {
-  const path = mkdtempSync(join(tmpdir(), 'panda-release-'));
+  const path = mkdtempSync(join(tmpdir(), 'lumi-release-'));
   t.after(() => rmSync(path, { recursive: true, force: true }));
   return path;
 }
@@ -39,7 +39,7 @@ test('the ASAR gate rejects test and script directories on the packaging host', 
   const root = temporary(t);
   const tree = join(root, 'package');
   mkdirSync(join(tree, 'resources'), { recursive: true });
-  writeFileSync(join(tree, 'resources/search-titles.tsv'), '# Panda title index v1\n');
+  writeFileSync(join(tree, 'resources/search-titles.tsv'), '# Lumi title index v1\n');
   writeFileSync(join(tree, 'resources/search-initials.json'), '{"version":1}');
   writeFileSync(join(tree, 'resources/play-sources.json'), readFileSync('resources/play-sources.json'));
   mkdirSync(join(tree, 'resources/licenses'));
@@ -91,7 +91,7 @@ test('signing requires all secrets and rejects malformed base64 without creating
 
 test('signing properties preserve special characters and are cleaned after use for both tv and android', t => {
   const directory = temporary(t);
-  const environment = { TV_KEYSTORE_BASE64: Buffer.from('test key').toString('base64'), TV_STORE_PASSWORD: ' leading:=!#\\\n中文', TV_KEY_ALIAS: 'panda', TV_KEY_PASSWORD: 'key' };
+  const environment = { TV_KEYSTORE_BASE64: Buffer.from('test key').toString('base64'), TV_STORE_PASSWORD: ' leading:=!#\\\n中文', TV_KEY_ALIAS: 'lumi', TV_KEY_PASSWORD: 'key' };
   prepareSigning(directory, environment, 'tv');
   assert.equal(readFileSync(join(directory, 'tv/.keystore/ci-release.jks'), 'utf8'), 'test key');
   assert.ok(readFileSync(join(directory, 'tv/keystore.properties'), 'utf8').includes(`storePassword=${propertyValue(environment.TV_STORE_PASSWORD)}\n`));

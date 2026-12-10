@@ -88,7 +88,7 @@ describe('mobile back navigation handler', () => {
 
   it('enables Android predictive back callback and never bypasses handleBackNavigation on API 33+', () => {
     const manifest = readFileSync(resolve('android/app/src/main/AndroidManifest.xml'), 'utf8')
-    const mainActivity = readFileSync(resolve('android/app/src/main/java/app/panda/mobile/MainActivity.kt'), 'utf8')
+    const mainActivity = readFileSync(resolve('android/app/src/main/java/app/lumi/mobile/MainActivity.kt'), 'utf8')
 
     expect(manifest).toContain('android:enableOnBackInvokedCallback="true"')
     expect(mainActivity).toContain('registerOnBackInvokedCallback')

@@ -9,9 +9,9 @@ import { isIP, type LookupFunction } from 'node:net'
  * app is used on. A socket bound to the physical adapter's address leaves by that adapter, and
  * names asked of resolvers over a socket bound the same way get the answers that line gets.
  *
- *   PANDA_DIRECT_EGRESS  the local IPv4 address to bind, or `auto` for the first adapter that is
+ *   LUMI_DIRECT_EGRESS  the local IPv4 address to bind, or `auto` for the first adapter that is
  *                        not loopback, link-local or a proxy's 198.18/15
- *   PANDA_DIRECT_DNS     the resolvers to ask, comma separated (default: two mainland public ones)
+ *   LUMI_DIRECT_DNS     the resolvers to ask, comma separated (default: two mainland public ones)
  *
  * Unset, as in every installed copy, nothing here is used.
  */
@@ -32,14 +32,14 @@ const ipv4 = (interfaces: Interfaces) => Object.values(interfaces).flatMap(rows 
 const tunnelled = (address: string) => /^198\.1[89]\./.test(address) || address.startsWith('169.254.')
 
 export function createEgress(env: Record<string, string | undefined>, interfaces: Interfaces = os.networkInterfaces()): Egress | undefined {
-  const wanted = env.PANDA_DIRECT_EGRESS?.trim()
+  const wanted = env.LUMI_DIRECT_EGRESS?.trim()
   if (!wanted) return undefined
   const local = ipv4(interfaces)
   const localAddress = wanted === 'auto' ? local.find(row => !row.internal && !tunnelled(row.address))?.address : wanted
-  if (!localAddress || isIP(localAddress) !== 4 || !local.some(row => row.address === localAddress)) throw new Error('PANDA_DIRECT_EGRESS names no local IPv4 address')
-  const resolvers = (env.PANDA_DIRECT_DNS ?? '').split(',').map(entry => entry.trim()).filter(Boolean)
+  if (!localAddress || isIP(localAddress) !== 4 || !local.some(row => row.address === localAddress)) throw new Error('LUMI_DIRECT_EGRESS names no local IPv4 address')
+  const resolvers = (env.LUMI_DIRECT_DNS ?? '').split(',').map(entry => entry.trim()).filter(Boolean)
   if (!resolvers.length) resolvers.push(...DEFAULT_RESOLVERS)
-  if (resolvers.some(entry => isIP(entry.replace(/:\d{1,5}$/, '')) !== 4)) throw new Error('PANDA_DIRECT_DNS takes IPv4 resolvers')
+  if (resolvers.some(entry => isIP(entry.replace(/:\d{1,5}$/, '')) !== 4)) throw new Error('LUMI_DIRECT_DNS takes IPv4 resolvers')
 
   const resolver = new dns.Resolver({ timeout: 2500, tries: 2 })
   resolver.setServers(resolvers)

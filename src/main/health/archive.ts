@@ -36,7 +36,7 @@ export interface DurationObservation {
 export const DURATION_LIMIT = 2400
 
 export function emptyArchive(decayVersion: string, at = Date.now()): SourceHealthArchive {
-  return { version: 1, writtenAt: at, atomicMarker: 'panda-source-health-v1', decayVersion, globals: [], works: [], durations: [] }
+  return { version: 1, writtenAt: at, atomicMarker: 'lumi-source-health-v1', decayVersion, globals: [], works: [], durations: [] }
 }
 
 function numberOr(value: unknown, fallback: number): number {
@@ -128,7 +128,7 @@ export function parseArchive(text: string, decayVersion: string): SourceHealthAr
   return {
     version: 1,
     writtenAt: timeOrNull(root.writtenAt) ?? Date.now(),
-    atomicMarker: typeof root.atomicMarker === 'string' ? root.atomicMarker : 'panda-source-health-v1',
+    atomicMarker: typeof root.atomicMarker === 'string' ? root.atomicMarker : 'lumi-source-health-v1',
     decayVersion,
     durations,
     globals: root.globals.flatMap(value => {

@@ -1,4 +1,4 @@
-name: Panda
+name: Lumi
 options:
   deploymentTarget:
     iOS: "15.0"
@@ -10,7 +10,7 @@ settings:
     MARKETING_VERSION: "1.0.1"
     CURRENT_PROJECT_VERSION: "2"
 targets:
-  Panda:
+  Lumi:
     type: application
     platform: iOS
     sources:
@@ -23,25 +23,26 @@ targets:
         buildPhase: resources
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.panda.ios
+        PRODUCT_NAME: LumiTV
+        PRODUCT_BUNDLE_IDENTIFIER: com.liuying.ios
         TARGETED_DEVICE_FAMILY: "1,2"
         SUPPORTS_MACCATALYST: NO
         INFOPLIST_FILE: Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES: YES
-  PandaTests:
+  LumiTests:
     type: bundle.unit-test
     platform: iOS
     sources: [Tests]
     dependencies:
-      - target: Panda
+      - target: Lumi
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.panda.ios.tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.liuying.ios.tests
         TARGETED_DEVICE_FAMILY: "1,2"
         SUPPORTS_MACCATALYST: NO
         GENERATE_INFOPLIST_FILE: YES
-  PandaCoreTests:
+  LumiCoreTests:
     type: bundle.unit-test
     platform: macOS
     sources:
@@ -52,24 +53,24 @@ targets:
       - path: Tests
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.panda.ios.core-tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.liuying.ios.core-tests
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_IDENTITY: "-"
         CODE_SIGNING_REQUIRED: NO
 schemes:
-  Panda:
+  Lumi:
     build:
       targets:
-        Panda: all
+        Lumi: all
     test:
       language: zh-Hans
       region: CN
-      targets: [PandaTests]
-  PandaCoreTests:
+      targets: [LumiTests]
+  LumiCoreTests:
     build:
       targets:
-        PandaCoreTests: [test]
+        LumiCoreTests: [test]
     test:
       language: zh-Hans
       region: CN
-      targets: [PandaCoreTests]
+      targets: [LumiCoreTests]

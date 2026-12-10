@@ -5,9 +5,9 @@ export function mobileCast(cfg: NativeHostConfig): MobileCast | undefined {
   if (!cfg.token) return undefined
 
   const request = async <T>(action: string, payload: object, keepalive = false): Promise<T> => {
-    const response = await fetch(`${cfg.origin}/__panda/cast/${action}`, {
+    const response = await fetch(`${cfg.origin}/__lumi/cast/${action}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Panda-Token': cfg.token },
+      headers: { 'Content-Type': 'application/json', 'X-Lumi-Token': cfg.token },
       body: JSON.stringify(payload),
       keepalive,
     })

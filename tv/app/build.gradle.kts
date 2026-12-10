@@ -66,7 +66,7 @@ androidComponents.onVariants { variant ->
 }
 
 android {
-    namespace = "app.panda.tv"
+    namespace = "app.lumi.tv"
     compileSdk = 37
     buildToolsVersion = "37.0.0"
 

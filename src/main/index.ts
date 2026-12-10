@@ -21,7 +21,7 @@ import { invokeData, rpc, type Services } from './ipc'
 import { checkUpdate, cleanupUpdateCache, downloadUpdate, launchUpdateInstaller, RELEASE_PAGE, type UpdateAsset } from './updates'
 import type { DesktopPlatform } from '../shared/api'
 
-if (process.env.PANDA_USER_DATA_DIR) app.setPath('userData', resolve(process.env.PANDA_USER_DATA_DIR))
+if (process.env.LUMI_USER_DATA_DIR) app.setPath('userData', resolve(process.env.LUMI_USER_DATA_DIR))
 app.setName('LumiTV')
 if (process.platform === 'win32') app.setAppUserModelId('com.liuying.desktop')
 
@@ -44,8 +44,8 @@ let downloadingUpdate = false
 let installingUpdate = false
 // Automated UI replay must not take focus away from the person using the machine.
 // This only changes how the test window is shown; normal launches still focus it.
-const showInactive = process.env.PANDA_E2E_SHOW_INACTIVE === '1'
-const keepWindowHidden = process.env.PANDA_E2E_HIDE_WINDOW === '1'
+const showInactive = process.env.LUMI_E2E_SHOW_INACTIVE === '1'
+const keepWindowHidden = process.env.LUMI_E2E_HIDE_WINDOW === '1'
 
 function trustedUrl(raw: string): boolean {
   try {
@@ -57,7 +57,7 @@ function trusted(event: IpcMainEvent | IpcMainInvokeEvent): boolean {
   return Boolean(mainWindow && event.sender === mainWindow.webContents && event.senderFrame === mainWindow.webContents.mainFrame && trustedUrl(event.senderFrame.url))
 }
 function windowState() { return { maximized: mainWindow?.isMaximized() ?? false, fullscreen: mainWindow?.isFullScreen() ?? false } }
-function emitWindowState() { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('panda:window', windowState()) }
+function emitWindowState() { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('lumi:window', windowState()) }
 interface SavedWindowState {
   bounds: Partial<Electron.BrowserWindowConstructorOptions>
   maximized: boolean
@@ -161,13 +161,13 @@ async function createWindow() {
     searchTitlesDir: join(app.getAppPath(), 'resources'),
     onSearchDiagnostic: event => console.info('[search]', JSON.stringify(event)),
     fetch: createTransport(),
-    onHome: feed => mainWindow?.webContents.send('panda:home', feed),
+    onHome: feed => mainWindow?.webContents.send('lumi:home', feed),
     onWarning: warning => {
       const now = Date.now(), key = warning.code
       console.info('[metadata]', warning.operation, warning.code)
       if (now - (noticeTimes.get(key) ?? 0) < 60000) return
       noticeTimes.set(key, now)
-      mainWindow?.webContents.send('panda:notice', { code: key, message: key === 'CACHED' ? extra.cachedMetadata : key === 'STORAGE' ? extra.saveError : extra.partialMetadata })
+      mainWindow?.webContents.send('lumi:notice', { code: key, message: key === 'CACHED' ? extra.cachedMetadata : key === 'STORAGE' ? extra.saveError : extra.partialMetadata })
     }
   })
   // The home page is what the window opens on: read it while the window is still being built.
@@ -181,7 +181,7 @@ async function createWindow() {
     routes,
     playback: new PlaybackService({ proxy, loadDefaultRules: () => sourceRules.load(), health, routes,
       onSourceFailure: (source, reason, ms) => console.info('[source]', source, reason, ms + 'ms'),
-      onCatalogueUpdate: id => mainWindow?.webContents.send('panda:catalogue', id),
+      onCatalogueUpdate: id => mainWindow?.webContents.send('lumi:catalogue', id),
     }),
     danmu,
     health,
@@ -190,7 +190,7 @@ async function createWindow() {
     buffer: calibration?.buffer,
     budget: calibration?.budget,
     user: getUser,
-    changed: () => mainWindow?.webContents.send('panda:user', getUser().get()),
+    changed: () => mainWindow?.webContents.send('lumi:user', getUser().get()),
     recovery: () => UserStore.recovery(userPath),
     recover: restoreBackup => { user = UserStore.recover(userPath, restoreBackup); return user.get() }
   }
@@ -224,7 +224,7 @@ async function createWindow() {
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   mainWindow.webContents.on('will-navigate', (event, url) => { if (!trustedUrl(url)) event.preventDefault() })
   mainWindow.webContents.on('will-attach-webview', event => event.preventDefault())
-  ipcMain.handle('panda:invoke', async (event, method: unknown, args: unknown) => {
+  ipcMain.handle('lumi:invoke', async (event, method: unknown, args: unknown) => {
     if (!trusted(event) || typeof method !== 'string' || method.length > 40 || !Array.isArray(args) || args.length > 4) return { ok: false, error: { code: 'INVALID_INPUT', message: extra.invalidInput } }
     return rpc(async () => {
       switch (method) {
@@ -253,7 +253,7 @@ async function createWindow() {
             const destination = join(updatesDir, asset.name)
             await cleanupUpdateCache(updatesDir, asset.name)
             await downloadUpdate(asset, destination, progress => {
-              if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('panda:update-progress', progress)
+              if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('lumi:update-progress', progress)
             })
             downloadedUpdate = { asset, filePath: destination }
             return true
@@ -296,7 +296,7 @@ async function createWindow() {
       }
     }, method === 'data.playback' || method === 'data.retryPlayback' || method === 'data.playbackFrom' || method === 'playback.prepareSwitch' || method === 'data.availability')
   })
-  ipcMain.on('panda:close-ready', (event, nonce: unknown) => {
+  ipcMain.on('lumi:close-ready', (event, nonce: unknown) => {
     if (trusted(event) && typeof nonce === 'string' && nonce === closingNonce) void finishClose()
   })
   mainWindow.on('maximize', emitWindowState)
@@ -313,7 +313,7 @@ async function createWindow() {
     event.preventDefault()
     if (closingNonce) return
     closingNonce = randomUUID()
-    mainWindow!.webContents.send('panda:closing', closingNonce)
+    mainWindow!.webContents.send('lumi:closing', closingNonce)
     closeTimer = setTimeout(() => void finishClose(), 2000)
   })
   mainWindow.on('closed', () => {

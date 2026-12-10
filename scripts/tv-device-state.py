@@ -11,7 +11,7 @@ import shlex
 
 import tv_runtime_helpers as h
 
-PACKAGE = "app.panda.tv"
+PACKAGE = "app.lumi.tv"
 FILES = f"/data/user/0/{PACKAGE}/files"
 
 
@@ -108,7 +108,7 @@ def main() -> None:
             local = out / "originals" / name
             if hashlib.sha256(local.read_bytes()).hexdigest() != info["sha256"]:
                 raise RuntimeError(f"Original backup changed: {name}")
-            remote = "/data/local/tmp/panda-restore-" + hashlib.sha256(name.encode()).hexdigest()[:16]
+            remote = "/data/local/tmp/lumi-restore-" + hashlib.sha256(name.encode()).hexdigest()[:16]
             h.run_adb("push", str(local), remote)
             shell("cp", remote, FILES + "/" + name)
             shell("rm", "--", remote)

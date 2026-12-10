@@ -26,21 +26,21 @@ export function UserProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true
     let changed = false
-    if (!window.panda) {
+    if (!window.lumi) {
       setError(new Error(extra.appUnavailable))
       return
     }
-    const unsubscribe = window.panda.user.subscribe(next => {
+    const unsubscribe = window.lumi.user.subscribe(next => {
       changed = true
       if (active) { setState(next); setReady(true); setError(null) }
     })
-    window.panda.user.get().then(next => {
+    window.lumi.user.get().then(next => {
       if (active) { if (!changed) setState(next); setReady(true); setError(null) }
     }, problem => { if (active) setError(problem) })
     return () => { active = false; unsubscribe() }
   }, [revision])
   const dispatch = useCallback(async (action: StateAction) => {
-    const next = await window.panda.user.dispatch(action)
+    const next = await window.lumi.user.dispatch(action)
     if (action.type === 'settings') playbackPreferences.defaultsSaved(action.patch)
     setState(next)
     return next
@@ -83,7 +83,7 @@ export function useRemote<T>(loader: () => Promise<T>, dependencies: DependencyL
 
 export function useCatalogueRevision(id: string) {
   const [revision, setRevision] = useState(0)
-  useEffect(() => window.panda.data.onCatalogueUpdate(updated => {
+  useEffect(() => window.lumi.data.onCatalogueUpdate(updated => {
     if (updated === id) setRevision(value => value + 1)
   }), [id])
   return revision

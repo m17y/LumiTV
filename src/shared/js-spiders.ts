@@ -18,25 +18,25 @@ const evaluate = async (context: QuickJSContext, code: string, filename?: string
 const PRELUDE = `
 globalThis.window = globalThis; globalThis.global = globalThis;
 globalThis.console = { log() {}, warn() {}, error() {} }; globalThis.log = console.log;
-globalThis.local = { get: (key, name) => __pandaLocal('get', key + ':' + name, ''),
-  set: (key, name, value) => __pandaLocal('set', key + ':' + name, String(value)),
-  delete: (key, name) => __pandaLocal('delete', key + ':' + name, '') };
-globalThis.req = (url, options) => { const result = (globalThis.__pandaPumpingJobs ? __pandaRequestAsync : __pandaRequest)(String(url), JSON.stringify(options || {}));
+globalThis.local = { get: (key, name) => __lumiLocal('get', key + ':' + name, ''),
+  set: (key, name, value) => __lumiLocal('set', key + ':' + name, String(value)),
+  delete: (key, name) => __lumiLocal('delete', key + ':' + name, '') };
+globalThis.req = (url, options) => { const result = (globalThis.__lumiPumpingJobs ? __lumiRequestAsync : __lumiRequest)(String(url), JSON.stringify(options || {}));
   return result && typeof result.then === 'function' ? result.then(JSON.parse) : JSON.parse(result); };
 globalThis.request = (url, options) => { const result = req(url, options);
   return result && typeof result.then === 'function' ? result.then(value => value.content) : result.content; };
-globalThis.joinUrl = (base, path) => __pandaUrl(String(base), String(path));
+globalThis.joinUrl = (base, path) => __lumiUrl(String(base), String(path));
 globalThis.urljoin = joinUrl;
-globalThis.pdfa = (html, selector) => JSON.parse(__pandaDom(String(html), String(selector), 'nodes', '')).map(node => node.html);
+globalThis.pdfa = (html, selector) => JSON.parse(__lumiDom(String(html), String(selector), 'nodes', '')).map(node => node.html);
 globalThis.pdfh = (html, selector) => { const parts = selector.split('&&'); const attr = parts.pop();
-  return __pandaDom(String(html), parts.join('&&') || '*:eq(0)', attr === 'Text' ? 'text' : attr === 'Html' ? 'html' : 'attr', attr); };
-globalThis.pd = (html, selector, base) => { const value = pdfh(html, selector); return value ? joinUrl(base || __pandaApi, value) : ''; };
-globalThis.btoa = value => __pandaBase64('encode', String(value));
-globalThis.atob = value => __pandaBase64('decode', String(value));
+  return __lumiDom(String(html), parts.join('&&') || '*:eq(0)', attr === 'Text' ? 'text' : attr === 'Html' ? 'html' : 'attr', attr); };
+globalThis.pd = (html, selector, base) => { const value = pdfh(html, selector); return value ? joinUrl(base || __lumiApi, value) : ''; };
+globalThis.btoa = value => __lumiBase64('encode', String(value));
+globalThis.atob = value => __lumiBase64('decode', String(value));
 globalThis.base64Encode = value => CryptoJS.enc.Base64.stringify(CryptoJS.enc.Utf8.parse(String(value)));
 globalThis.base64Decode = value => CryptoJS.enc.Base64.parse(String(value)).toString(CryptoJS.enc.Utf8);
-globalThis.setItem = (key, value) => __pandaLocal('set', String(key), String(value));
-globalThis.getItem = (key, fallback) => __pandaLocal('get', String(key), '') || fallback || '';
+globalThis.setItem = (key, value) => __lumiLocal('set', String(key), String(value));
+globalThis.getItem = (key, fallback) => __lumiLocal('get', String(key), '') || fallback || '';
 `
 
 interface Instance {
@@ -80,13 +80,13 @@ export class JsSpiders implements LocalSpiders {
           if (!instance.initialized) {
             const api = routeUrl(source.api).href
             const code = `import * as entry from ${JSON.stringify(api)};
-              globalThis.__pandaSpider = typeof entry.default === 'function' ? new entry.default()
+              globalThis.__lumiSpider = typeof entry.default === 'function' ? new entry.default()
                 : entry.default || entry.__JS_SPIDER__ || globalThis.__JS_SPIDER__ || entry;
-              globalThis.__pandaInit = typeof __pandaSpider.init === 'function'
-                ? __pandaSpider.init(${JSON.stringify(source.custom.plugin!.ext)}) : undefined;`
-            const result = await evaluate(context, code, 'panda-entry.mjs', { type: 'module' })
+              globalThis.__lumiInit = typeof __lumiSpider.init === 'function'
+                ? __lumiSpider.init(${JSON.stringify(source.custom.plugin!.ext)}) : undefined;`
+            const result = await evaluate(context, code, 'lumi-entry.mjs', { type: 'module' })
             await this.result(instance, result)
-            await this.result(instance, await evaluate(context, '__pandaInit', 'panda-init.js'))
+            await this.result(instance, await evaluate(context, '__lumiInit', 'lumi-init.js'))
             instance.initialized = true
           }
           const [method, args] = this.arguments(call)
@@ -94,12 +94,12 @@ export class JsSpiders implements LocalSpiders {
           const result = await evaluate(context, `
             (() => {
               const primary = ${JSON.stringify(method)}, alternate = ${JSON.stringify(aliases[method] ?? method)};
-              const method = typeof __pandaSpider[primary] === 'function' ? primary : alternate;
-              if (typeof __pandaSpider[method] !== 'function') throw Error('TVBox 爬虫缺少 ' + primary);
+              const method = typeof __lumiSpider[primary] === 'function' ? primary : alternate;
+              if (typeof __lumiSpider[method] !== 'function') throw Error('TVBox 爬虫缺少 ' + primary);
               const args = ${JSON.stringify(args)};
               if (method === 'detailContent') args[0] = [args[0]];
-              return __pandaSpider[method](...args);
-            })();`, 'panda-call.js')
+              return __lumiSpider[method](...args);
+            })();`, 'lumi-call.js')
           return { text: await this.result(instance, result), url: routeUrl(source.api) }
         } finally { instance.running = false; instance.signal = undefined }
       })
@@ -119,10 +119,10 @@ export class JsSpiders implements LocalSpiders {
       let state = context.getPromiseState(handle)
       while (state.type === 'pending') {
         if (Date.now() > instance.deadline || instance.signal?.aborted) throw new Error('TVBox 爬虫请求超时或已取消')
-        context.setProp(context.global, '__pandaPumpingJobs', context.true)
+        context.setProp(context.global, '__lumiPumpingJobs', context.true)
         let jobs
         try { jobs = context.runtime.executePendingJobs() }
-        finally { context.setProp(context.global, '__pandaPumpingJobs', context.false) }
+        finally { context.setProp(context.global, '__lumiPumpingJobs', context.false) }
         if (jobs.error) {
           const problem = context.dump(jobs.error)
           jobs.error.dispose()
@@ -173,23 +173,23 @@ export class JsSpiders implements LocalSpiders {
     const properties = this.values.get(source.key) ?? new Map<string, string>()
     this.values.set(source.key, properties)
     const assign = (name: string, handle: QuickJSHandle) => handle.consume(value => context.setProp(context.global, name, value))
-    assign('__pandaApi', context.newString(api))
-    assign('__pandaUrl', context.newFunction('url', (base, path) => context.newString(routeUrl(context.getString(path), context.getString(base)).href)))
-    assign('__pandaDom', context.newFunction('dom', (html, selector, op, attribute) => context.newString(
+    assign('__lumiApi', context.newString(api))
+    assign('__lumiUrl', context.newFunction('url', (base, path) => context.newString(routeUrl(context.getString(path), context.getString(base)).href)))
+    assign('__lumiDom', context.newFunction('dom', (html, selector, op, attribute) => context.newString(
       tvBoxDom(context.getString(html), context.getString(selector), context.getString(op), context.getString(attribute)))))
-    assign('__pandaLocal', context.newFunction('local', (action, key, value) => {
+    assign('__lumiLocal', context.newFunction('local', (action, key, value) => {
       const name = context.getString(key).slice(0, 256)
       const op = context.getString(action)
       if (op === 'set') { if (properties.size < 256 || properties.has(name)) properties.set(name, context.getString(value).slice(0, 16384)) }
       else if (op === 'delete') properties.delete(name)
       return context.newString(properties.get(name) ?? '')
     }))
-    assign('__pandaBase64', context.newFunction('base64', (action, value) => {
+    assign('__lumiBase64', context.newFunction('base64', (action, value) => {
       const input = context.getString(value)
       if (input.length > MAX_SCRIPT_BYTES) throw new Error('TVBox 编码内容超出限制')
       return context.newString(context.getString(action) === 'encode' ? btoa(input) : atob(input))
     }))
-    assign('__pandaRandom', context.newFunction('random', size => {
+    assign('__lumiRandom', context.newFunction('random', size => {
       const length = context.getNumber(size)
       if (!Number.isInteger(length) || length < 0 || length > 65536) throw new Error('TVBox 随机内容超出限制')
       return context.newString(JSON.stringify(Array.from(globalThis.crypto.getRandomValues(new Uint8Array(length)))))
@@ -231,16 +231,16 @@ export class JsSpiders implements LocalSpiders {
         const value = requestOptions(target, options)
         return context.newString(responseText(readSync(value.address, value.options)))
       }
-      assign('__pandaRequest', context.newFunction('request', request))
-      assign('__pandaRequestAsync', context.newFunction('requestAsync', request))
+      assign('__lumiRequest', context.newFunction('request', request))
+      assign('__lumiRequestAsync', context.newFunction('requestAsync', request))
       context.runtime.setModuleLoader(name => knownScript(name) ?? cacheScript(name, readSync(routeUrl(name), moduleOptions())), normalize)
     } else if (isAsyncContext(context)) {
       const request = (target: QuickJSHandle, options: QuickJSHandle) => {
         const value = requestOptions(target, options)
         return this.read(value.address, value.options).then(responseText)
       }
-      assign('__pandaRequest', context.newAsyncifiedFunction('request', async (target, options) => context.newString(await request(target, options))))
-      assign('__pandaRequestAsync', context.newFunction('requestAsync', (target, options) => {
+      assign('__lumiRequest', context.newAsyncifiedFunction('request', async (target, options) => context.newString(await request(target, options))))
+      assign('__lumiRequestAsync', context.newFunction('requestAsync', (target, options) => {
         // Pending-job execution is synchronous in the public QuickJS API. Use a guest
         // promise there; the initial synchronous TVBox request still uses Asyncify.
         const deferred = context.newPromise()
@@ -255,7 +255,7 @@ export class JsSpiders implements LocalSpiders {
     try {
       context.unwrapResult(await evaluate(context, `globalThis.window = globalThis; globalThis.global = globalThis;
         globalThis.crypto = { getRandomValues: value => { const bytes = new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
-          bytes.set(JSON.parse(__pandaRandom(bytes.length))); return value; } };\n` + TVBOX_CRYPTO_SOURCE + '\n' + PRELUDE)).dispose()
+          bytes.set(JSON.parse(__lumiRandom(bytes.length))); return value; } };\n` + TVBOX_CRYPTO_SOURCE + '\n' + PRELUDE)).dispose()
       return instance
     }
     catch (error) { context.dispose(); throw error }

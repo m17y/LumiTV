@@ -24,7 +24,7 @@ const config: ResolvedAlignmentConfig = {
 }
 
 function deps() {
-  const dir = mkdtempSync(join(tmpdir(), 'panda-align-'))
+  const dir = mkdtempSync(join(tmpdir(), 'lumi-align-'))
   dirs.push(dir)
   const path = join(dir, 'offsets.json')
   return { offsets: new OffsetCache(path, config.offsetTtlDays, config.ratioTolerance, () => at), config, path }

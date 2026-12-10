@@ -66,7 +66,7 @@ export function parseMangoItems(items: unknown[]): RawDanmuComment[] {
 }
 
 export async function searchMango(keyword: string, signal?: AbortSignal): Promise<DanmuCandidate[]> {
-  const deviceId = md5(`panda-danmu-mango-${Math.floor(Date.now() / 3600_000)}`)
+  const deviceId = md5(`lumi-danmu-mango-${Math.floor(Date.now() / 3600_000)}`)
   const seqId = md5(`${deviceId}.${Date.now()}`)
   const url = `https://mobileso.bz.mgtv.com/aphone/search/rebirth/v2?q=${encodeURIComponent(keyword)}&_support=10100001&device=23127PN0CC&osVersion=16&appVersion=9.3.3&did=${deviceId}&mac=${deviceId}&seqId=${seqId}&ticket=&userId=0&osType=android&type=10&abroad=0`
   try {

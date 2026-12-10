@@ -25,7 +25,7 @@ def main():
     out = args.output or ROOT / '.tmp/e2e-evidence/tv-navigation' / args.label
     out.mkdir(parents=True, exist_ok=True)
     report = {'at': datetime.datetime.now(datetime.timezone.utc).isoformat(),
-              'version': h.run_adb('shell', 'dumpsys', 'package', 'app.panda.tv').split('versionName=')[-1].splitlines()[0].strip(),
+              'version': h.run_adb('shell', 'dumpsys', 'package', 'app.lumi.tv').split('versionName=')[-1].splitlines()[0].strip(),
               'apkSha256': h.installed_apk_sha256(), 'cases': [], 'failures': []}
 
     def nav_state():
@@ -92,15 +92,15 @@ def main():
         result['passed'] = True
         print(f'PASS {name}: {state}', flush=True)
 
-    state_path = '/data/user/0/app.panda.tv/files/user-state.json'
+    state_path = '/data/user/0/app.lumi.tv/files/user-state.json'
     scratch = ROOT / '.tmp/tv-nav-selection'
     scratch.mkdir(parents=True, exist_ok=True)
     backup = scratch / 'original.json'
-    h.run_adb('shell', 'am', 'force-stop', 'app.panda.tv')
+    h.run_adb('shell', 'am', 'force-stop', 'app.lumi.tv')
     original = h.run_adb('shell', 'cat', state_path)
     backup.write_text(original, encoding='utf-8')
     try:
-        h.run_adb('shell', 'am', 'start', '-W', '-n', 'app.panda.tv/.ui.MainActivity')
+        h.run_adb('shell', 'am', 'start', '-W', '-n', 'app.lumi.tv/.ui.MainActivity')
         h.wait_for(d, lambda ns: '播放' in h.texts(ns), timeout=30)
         for repeat in range(1, args.repeat + 1):
             for title in ['剧集榜', '电影榜', '动漫榜']:
@@ -111,8 +111,8 @@ def main():
                     print(f'FAIL {title}-{repeat}: {exc}', flush=True)
                     capture(f'{title}-{repeat}-failure')
     finally:
-        h.run_adb('shell', 'am', 'force-stop', 'app.panda.tv')
-        remote = '/data/local/tmp/panda-tv-nav-selection-original.json'
+        h.run_adb('shell', 'am', 'force-stop', 'app.lumi.tv')
+        remote = '/data/local/tmp/lumi-tv-nav-selection-original.json'
         h.run_adb('push', str(backup), remote)
         h.run_adb('shell', 'cp', remote, state_path)
         h.run_adb('shell', 'rm', remote)

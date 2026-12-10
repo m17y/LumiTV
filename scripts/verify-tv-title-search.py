@@ -15,8 +15,8 @@ import uiautomator2 as u2
 import tv_runtime_helpers as h
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGE = "app.panda.tv"
-STATE = "/data/user/0/app.panda.tv/files/user-state.json"
+PACKAGE = "app.lumi.tv"
+STATE = "/data/user/0/app.lumi.tv/files/user-state.json"
 KEYS = set("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") | {"␣", "⌫"}
 
 
@@ -116,7 +116,7 @@ def main():
         h.key("enter", wait=.2)
         after = snapshot(f"edit-{round_number}-input-activated")
         assert after["keyboard"], f"Activating the input did not reopen the custom keypad: {after}"
-        assert not after["systemIme"], "A system keyboard opened instead of Panda's keypad"
+        assert not after["systemIme"], "A system keyboard opened instead of Lumi's keypad"
         h.key("back", wait=.2)
         dismissed = snapshot(f"edit-{round_number}-keyboard-back")
         assert not dismissed["keyboard"] and "三体" in dismissed["texts"], "Back did not restore existing results"
@@ -163,7 +163,7 @@ def main():
                     print(f"FAIL {name} round {number}: {error}", flush=True)
     finally:
         h.run_adb("shell", "am", "force-stop", PACKAGE)
-        remote = "/data/local/tmp/panda-tv-title-search-state.json"
+        remote = "/data/local/tmp/lumi-tv-title-search-state.json"
         h.run_adb("push", str(backup), remote)
         h.run_adb("shell", "cp", remote, STATE)
         h.run_adb("shell", "rm", remote)

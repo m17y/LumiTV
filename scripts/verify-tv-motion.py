@@ -12,7 +12,7 @@ import uiautomator2 as u2
 import tv_runtime_helpers as h
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGE = "app.panda.tv"
+PACKAGE = "app.lumi.tv"
 
 
 def main():

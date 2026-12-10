@@ -49,7 +49,7 @@ export function apiHeaders(value: unknown): Record<string, string> {
   const result: Record<string, string> = {}
   for (const [key, raw] of Object.entries(configRow(value))) {
     const name = key.toLowerCase()
-    if (!/^[!#$%&'*+.^_`|~\da-z-]+$/.test(name) || /^(?:host|connection|content-length|transfer-encoding|proxy-|x-panda-|x-forwarded-|x-real-ip$|forwarded$|keep-alive$|te$|trailer$|upgrade$)/.test(name)) continue
+    if (!/^[!#$%&'*+.^_`|~\da-z-]+$/.test(name) || /^(?:host|connection|content-length|transfer-encoding|proxy-|x-lumi-|x-forwarded-|x-real-ip$|forwarded$|keep-alive$|te$|trailer$|upgrade$)/.test(name)) continue
     const header = typeof raw === 'string' ? raw.trim() : ''
     const limit = name === 'cookie' || name === 'authorization' ? 16384 : 1024
     if (header && header.length <= limit && /^[\x20-\x7E]+$/.test(header)) result[name] = header

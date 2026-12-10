@@ -8,7 +8,7 @@ const at = 1_760_000_000_000
 const dirs: string[] = []
 
 function directory(): string {
-  const path = mkdtempSync(join(tmpdir(), 'panda-offset-'))
+  const path = mkdtempSync(join(tmpdir(), 'lumi-offset-'))
   dirs.push(path)
   return path
 }

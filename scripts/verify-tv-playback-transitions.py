@@ -1,6 +1,6 @@
 """Replay episode switches and missing-source admission on the production TV APK.
 
-Uses real Douban metadata and playback. Temporarily blocks only Panda's network
+Uses real Douban metadata and playback. Temporarily blocks only Lumi's network
 traffic while switching episodes, then restores firewall rules and user state.
 """
 
@@ -17,8 +17,8 @@ import uiautomator2 as u2
 import tv_runtime_helpers as h
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGE = "app.panda.tv"
-STATE = "/data/user/0/app.panda.tv/files/user-state.json"
+PACKAGE = "app.lumi.tv"
+STATE = "/data/user/0/app.lumi.tv/files/user-state.json"
 
 
 def unavailable_playback_sample(name, phase, is_timeout, labels):
@@ -205,7 +205,7 @@ def main():
             try:
                 process = h.run_adb("shell", "pidof", PACKAGE).strip()
                 if re.fullmatch(r"\d+", process):
-                    logs = h.run_adb("logcat", "-d", "-t", "300", "--pid", process, "-s", "PandaTV", "AndroidRuntime")
+                    logs = h.run_adb("logcat", "-d", "-t", "300", "--pid", process, "-s", "LumiTV", "AndroidRuntime")
                     (out / f"{name}-failure-logcat.txt").write_text(re.sub(r"https?://\S+", "<redacted-url>", logs), encoding="utf-8")
                     observation["pid"] = process
             except Exception as error:
@@ -620,7 +620,7 @@ def main():
                                             "samples": rate_samples, "renderedFrames": None, "droppedFrames": None}}
 
         log = subprocess.run(
-            [h.ADB, "-s", args.serial, "logcat", "-d", "--pid", measurement_pid, "-s", "PandaTV:I"],
+            [h.ADB, "-s", args.serial, "logcat", "-d", "--pid", measurement_pid, "-s", "LumiTV:I"],
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20,
         ).stdout
         measurements = re.findall(r"\[speed\] (?:requested=\S+\s+)?rate=2\.0x elapsedMs=(\d+) (?:processed|rendered)Frames=(\d+) droppedFrames=(\d+)(?: offsetSamples=(\d+))?", log)
@@ -956,7 +956,7 @@ def main():
                 break
             h.key("back", wait=.15)
         h.wait_for(d, lambda ns: "演职员" in h.texts(ns), timeout=10)
-        logs = h.run_adb("logcat", "-d", "--pid", pid, "-s", "PandaTV:I")
+        logs = h.run_adb("logcat", "-d", "--pid", pid, "-s", "LumiTV:I")
         (out / "long-decoder-logcat.txt").write_text(re.sub(r"https?://\S+", "<redacted-url>", logs), encoding="utf-8")
         counts = re.findall(r"\[video-summary\] rendered=(\d+) dropped=(\d+) skipped=(\d+)", logs)
         assert counts, "The actual player did not emit its final decoder counters"
@@ -975,8 +975,8 @@ def main():
         seeded["history"] = [row for row in seeded["history"] if row["id"] != "db-26647087"]
         path = scratch / "state-without-subject-history.json"
         path.write_text(json.dumps(seeded, ensure_ascii=False), encoding="utf-8")
-        h.run_adb("push", str(path), "/data/local/tmp/panda-tv-playback-state.json")
-        h.run_adb("shell", "cp", "/data/local/tmp/panda-tv-playback-state.json", STATE)
+        h.run_adb("push", str(path), "/data/local/tmp/lumi-tv-playback-state.json")
+        h.run_adb("shell", "cp", "/data/local/tmp/lumi-tv-playback-state.json", STATE)
         restart()
         if args.case in ["focus", "all"]:
             record("player-focus", player_focus)
@@ -1016,9 +1016,9 @@ def main():
         restore_network()
         if original is not None:
             h.run_adb("shell", "am", "force-stop", PACKAGE)
-            h.run_adb("push", str(scratch / "original-state.json"), "/data/local/tmp/panda-tv-playback-state.json")
-            h.run_adb("shell", "cp", "/data/local/tmp/panda-tv-playback-state.json", STATE)
-            h.run_adb("shell", "rm", "/data/local/tmp/panda-tv-playback-state.json")
+            h.run_adb("push", str(scratch / "original-state.json"), "/data/local/tmp/lumi-tv-playback-state.json")
+            h.run_adb("shell", "cp", "/data/local/tmp/lumi-tv-playback-state.json", STATE)
+            h.run_adb("shell", "rm", "/data/local/tmp/lumi-tv-playback-state.json")
             report["userStateRestored"] = h.run_adb("shell", "cat", STATE) == original
         report["firewallRulesRestored"] = all(h.run_adb("shell", command, "-S", "OUTPUT") == original
                                               for command, original in firewall_before.items())

@@ -18,7 +18,7 @@ const BUNDLED_RESOURCES = [
 
 function copyMobileResources(): Plugin {
   return {
-    name: 'panda-copy-mobile-resources',
+    name: 'lumi-copy-mobile-resources',
     closeBundle() {
       const target = resolve(outDir, 'resources')
       mkdirSync(target, { recursive: true })

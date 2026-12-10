@@ -7,7 +7,7 @@ export default defineConfig({
   // 用 try/catch 包住 require('canvas') 并在失败时退回内置 shim。
   // 若让打包器去解析，Vite 会把它替换成「加载即抛错」的桩，主进程启动直接崩。
   // 保持 external 才能真正走 linkedom 的 fallback 分支，也避免拖入原生 cairo 依赖。
-  main: { build: { externalizeDeps: false, rollupOptions: { external: ['canvas'] } }, plugins: [{ name: 'panda-tvbox-wasm', closeBundle() {
+  main: { build: { externalizeDeps: false, rollupOptions: { external: ['canvas'] } }, plugins: [{ name: 'lumi-tvbox-wasm', closeBundle() {
     const target = resolve(__dirname, 'out/main')
     mkdirSync(target, { recursive: true })
     copyFileSync(resolve(__dirname, 'node_modules/@jitl/quickjs-wasmfile-release-asyncify/dist/emscripten-module.wasm'), resolve(target, 'tvbox.wasm'))

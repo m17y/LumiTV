@@ -1,26 +1,26 @@
 // Startup timeline of the real application, in milliseconds after the process was created.
 //   node scripts/probe-startup.mjs [firstStarts=5] [repeatStarts=3]
 // Each first start uses an empty profile (nothing saved); the repeat starts reuse the last one.
-// PANDA_E2E_EXECUTABLE selects a packaged or installed Panda.exe; otherwise the build in out/ runs.
-// Needs the network. PANDA_E2E_EVIDENCE_DIR can keep a separate run per installer.
+// LUMI_E2E_EXECUTABLE selects a packaged or installed Lumi.exe; otherwise the build in out/ runs.
+// Needs the network. LUMI_E2E_EVIDENCE_DIR can keep a separate run per installer.
 import { _electron } from '@playwright/test'
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 const root = resolve(import.meta.dirname, '..')
 mkdirSync(join(root, '.tmp'), { recursive: true })
-const evidence = resolve(root, process.env.PANDA_E2E_EVIDENCE_DIR || 'docs/evidence')
+const evidence = resolve(root, process.env.LUMI_E2E_EVIDENCE_DIR || 'docs/evidence')
 mkdirSync(evidence, { recursive: true })
 const firstStarts = Number(process.argv[2] ?? 5)
 const repeatStarts = Number(process.argv[3] ?? 3)
 
 async function start(profile) {
   const env = Object.fromEntries(Object.entries(process.env).filter(entry => typeof entry[1] === 'string'))
-  env.PANDA_USER_DATA_DIR = profile
+  env.LUMI_USER_DATA_DIR = profile
   delete env.ELECTRON_RUN_AS_NODE
   delete env.ELECTRON_RENDERER_URL
   delete env.NODE_OPTIONS
-  const app = await _electron.launch({ executablePath: process.env.PANDA_E2E_EXECUTABLE, args: process.env.PANDA_E2E_EXECUTABLE ? [] : [root], cwd: root, env, timeout: 30000 })
+  const app = await _electron.launch({ executablePath: process.env.LUMI_E2E_EXECUTABLE, args: process.env.LUMI_E2E_EXECUTABLE ? [] : [root], cwd: root, env, timeout: 30000 })
   // What the main process reports about slow or failed artwork and metadata requests.
   const notices = []
   app.process().stdout?.on('data', chunk => { for (const line of String(chunk).split(/\r?\n/)) if (/^\[(image|metadata)\]/.test(line)) notices.push(line) })
@@ -50,7 +50,7 @@ async function start(profile) {
   return { skeleton: at(marks.skeleton), topOfPage: at(marks.data), visibleArtwork: at(marks.artwork), wholePage: at(marks.whole), visibleImages: marks.images ?? 0, failed: Boolean(marks.failed), ...(notices.length ? { notices } : {}) }
 }
 
-const result = { at: new Date().toISOString(), executable: process.env.PANDA_E2E_EXECUTABLE ?? 'out/', unit: 'ms after process creation', firstStarts: [], repeatStarts: [] }
+const result = { at: new Date().toISOString(), executable: process.env.LUMI_E2E_EXECUTABLE ?? 'out/', unit: 'ms after process creation', firstStarts: [], repeatStarts: [] }
 let profile
 for (let i = 0; i < firstStarts; i++) {
   profile = mkdtempSync(join(root, '.tmp', 'startup-'))

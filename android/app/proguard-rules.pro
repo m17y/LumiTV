@@ -17,7 +17,7 @@
 }
 # CatVod subclasses are loaded from user supplied DEX and call this host ABI reflectively.
 -keep class com.github.catvod.** { *; }
--keep class app.panda.tv.tvbox.** { *; }
--keepclassmembers class app.panda.tv.tvbox.TvBoxSniffer$Bridge {
+-keep class app.lumi.tv.tvbox.** { *; }
+-keepclassmembers class app.lumi.tv.tvbox.TvBoxSniffer$Bridge {
     @android.webkit.JavascriptInterface <methods>;
 }

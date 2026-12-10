@@ -24,13 +24,13 @@ test('desktop remains responsive after diagnostic streams report a broken pipe',
   })))
   await page.locator('a[href="#/settings"]').click()
   await expect(page.getByRole('button', { name: extra.routeManage, exact: true })).toBeVisible()
-  expect(await page.evaluate(() => window.panda.user.get())).toHaveProperty('settings')
+  expect(await page.evaluate(() => window.lumi.user.get())).toHaveProperty('settings')
 })
 
 test('home carousel keeps the selected film and an explicit pause through feed refreshes', async () => {
   const { app, page, dir } = desktop
   await page.locator('.hero__thumb').nth(2).waitFor()
-  const feed = await page.evaluate(() => window.panda.data.home())
+  const feed = await page.evaluate(() => window.lumi.data.home())
   const selected = feed.hero[1]!
   const thumb = page.getByRole('button', { name: selected.title, exact: true })
   await thumb.click()
@@ -39,7 +39,7 @@ test('home carousel keeps the selected film and an explicit pause through feed r
   await page.getByRole('combobox').focus()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: extra.carouselPlay })).toBeVisible({ timeout: 2500 })
-  await app.evaluate(({ BrowserWindow }, data) => BrowserWindow.getAllWindows()[0].webContents.send('panda:home', data),
+  await app.evaluate(({ BrowserWindow }, data) => BrowserWindow.getAllWindows()[0].webContents.send('lumi:home', data),
     { ...feed, hero: [...feed.hero].reverse() })
   await expect(page.locator('.hero__thumb').first()).toHaveAttribute('aria-label', feed.hero.at(-1)!.title)
   await expect(page.locator('.hero__title')).toHaveText(selected.title)
@@ -95,7 +95,7 @@ test('settings checks and downloads the published platform installer through the
   const actionLabel = isWin ? extra.updateInstallNow : extra.updateOpenPackage
   await expect(dialog.getByText(readyConfirm)).toBeVisible()
   await expect(dialog.getByRole('button', { name: actionLabel })).toBeVisible()
-  expect(readFileSync(destination, 'utf8')).toBe('Panda update download fixture\n')
+  expect(readFileSync(destination, 'utf8')).toBe('Lumi update download fixture\n')
   expect(network.calls.filter(call => call.path.endsWith(expectedAsset)).map(call => call.host)).toEqual(['gh-proxy.com'])
   await dialog.getByRole('button', { name: t.action.cancel }).click()
   await expect(dialog).toBeHidden()
@@ -120,7 +120,7 @@ test('desktop settings independently enable routes and the player can switch bet
     await dialog.getByRole('button', { name: extra.customRouteAdd, exact: true }).click()
     await expect(settings).toBeVisible()
   }
-  const sources = () => page.evaluate(() => window.panda.data.sources('db-2001', 1))
+  const sources = () => page.evaluate(() => window.lumi.data.sources('db-2001', 1))
   await expect(manage).toHaveCount(0)
   await page.locator('a[href="#/settings"]').click()
   await expect(page.getByText(extra.customRouteBuiltIn, { exact: true })).toHaveCount(0)
@@ -184,7 +184,7 @@ test('desktop settings independently enable routes and the player can switch bet
   await expect.poll(async () => (await sources()).list.map(row => row.name)).toEqual(['自定义采集站'])
   await settings.getByRole('button', { name: '禁用「备用线路」' }).click()
   await expect(settings.getByRole('button', { name: '启用「备用线路」' })).toBeVisible()
-  await expect(page.evaluate(() => window.panda.data.playback('db-2001', 1))).rejects.toThrow(extra.customRouteNoneEnabled)
+  await expect(page.evaluate(() => window.lumi.data.playback('db-2001', 1))).rejects.toThrow(extra.customRouteNoneEnabled)
   await settings.getByRole('button', { name: '启用「默认线路」' }).click()
   await expect(settings.getByRole('button', { name: '禁用「默认线路」' })).toBeVisible()
   expect((await sources()).list.map(row => row.key).sort()).toEqual(['a', 'b', 'c'])
@@ -197,7 +197,7 @@ test('a multi-repository and CMS address share one desktop route and both provid
   const settings = page.getByRole('dialog', { name: extra.routeManageTitle })
   const form = page.getByRole('dialog', { name: extra.customRouteAddTitle })
   const detail = page.getByRole('dialog', { name: extra.customRouteDetail })
-  const sources = () => page.evaluate(() => window.panda.data.sources('db-2001', 1))
+  const sources = () => page.evaluate(() => window.lumi.data.sources('db-2001', 1))
   await page.locator('a[href="#/settings"]').click()
   await manage.click()
   await settings.getByRole('button', { name: extra.customRouteAdd, exact: true }).click()
@@ -317,14 +317,14 @@ test('a preventive probe that returns the current HLS address retains its buffer
 test('chapter metadata crosses the bridge and only skips the HLS credits when enabled', async () => {
   const { page, network } = desktop
   network.state.chapters = true
-  await page.evaluate(() => window.panda.user.dispatch({ type: 'settings', patch: { skipIntro: true, autoNext: false } }))
+  await page.evaluate(() => window.lumi.user.dispatch({ type: 'settings', patch: { skipIntro: true, autoNext: false } }))
   await openFixturePlayer(page)
-  const playback = await page.evaluate(() => window.panda.data.playback('db-2001', 1))
+  const playback = await page.evaluate(() => window.lumi.data.playback('db-2001', 1))
   expect(playback.intro).toEqual({ start: 0, end: 4 })
   expect(playback.outro).toBe(8)
   await expect.poll(() => page.locator('video').evaluate(v => (v as HTMLVideoElement).ended), { timeout: 10000 }).toBe(true)
   expect(await page.evaluate(() => location.hash)).toContain('/play/db-2001')
-  await page.evaluate(() => window.panda.user.dispatch({ type: 'settings', patch: { skipIntro: false } }))
+  await page.evaluate(() => window.lumi.user.dispatch({ type: 'settings', patch: { skipIntro: false } }))
   await clickPlayerLocator(page, page.locator('.player__bar').getByRole('button', { name: t.player.play, exact: true }))
   await playing(page, 8.5, 18000)
   expect(await page.locator('video').evaluate(v => (v as HTMLVideoElement).ended)).toBe(false)
@@ -341,7 +341,7 @@ test('a late catalogue extends the open detail without moving focus or rejecting
     const fifth = page.locator('a.ep[href="#/play/db-2001/5"]')
     await expect(fifth).toHaveCount(0)
     // The viewer can arrive with a saved episode not listed in the first reply.
-    const pending = page.evaluate(() => window.panda.data.sources('db-2001', 5).then(value => value.list.map(line => line.key), () => []))
+    const pending = page.evaluate(() => window.lumi.data.sources('db-2001', 5).then(value => value.list.map(line => line.key), () => []))
     release()
     expect(await pending).toEqual(['c'])
     await expect(fifth).toBeVisible()
@@ -368,7 +368,7 @@ test('the player adds late lines and episodes while the current video keeps play
 test('sparse episode numbers drive the detail, drawer, history and automatic next episode', async () => {
   const { page, network } = desktop
   network.state.episodeNumbers = [1, 3]
-  await page.evaluate(() => window.panda.user.dispatch({ type: 'settings', patch: { autoNext: false, skipIntro: false } }))
+  await page.evaluate(() => window.lumi.user.dispatch({ type: 'settings', patch: { autoNext: false, skipIntro: false } }))
   await page.evaluate(() => { location.hash = '#/detail/db-2001' })
   await expect(page.locator('a.ep')).toHaveText(['1', '3'])
   await page.locator('a.ep').first().click()
@@ -383,8 +383,8 @@ test('sparse episode numbers drive the detail, drawer, history and automatic nex
   await finish()
   await expect.poll(() => page.locator('video').evaluate(v => (v as HTMLVideoElement).ended)).toBe(true)
   await clickPlayerControl(page, '返回')
-  await expect.poll(() => page.evaluate(() => window.panda.user.get().then(s => s.history[0]?.episode))).toBe(3)
-  await page.evaluate(() => window.panda.user.dispatch({ type: 'settings', patch: { autoNext: true } }))
+  await expect.poll(() => page.evaluate(() => window.lumi.user.get().then(s => s.history[0]?.episode))).toBe(3)
+  await page.evaluate(() => window.lumi.user.dispatch({ type: 'settings', patch: { autoNext: true } }))
   await page.locator('a.ep').first().click()
   await playing(page)
   await finish()
@@ -396,7 +396,7 @@ test('sparse episode numbers drive the detail, drawer, history and automatic nex
 test('a saved missing episode resumes at the next playable number without copying its position', async () => {
   const { page, network } = desktop
   network.state.episodeNumbers = [3, 103]
-  await page.evaluate(() => window.panda.user.dispatch({ type: 'history:record',
+  await page.evaluate(() => window.lumi.user.dispatch({ type: 'history:record',
     entry: { id: 'db-2001', episode: 2, position: 61, duration: 120, at: Date.now() } }))
   await openFixturePlayer(page)
   await expect(page.locator('.player__top')).toContainText('第3集')
@@ -420,8 +420,8 @@ test('a named episode keeps its media and resume time after a late catalogue pre
       v.pause()
       return v.currentSrc
     })
-    await expect.poll(() => page.evaluate(() => window.panda.user.get().then(s => s.history[0]?.position))).toBeGreaterThanOrEqual(44)
-    const saved = await page.evaluate(() => window.panda.user.get().then(s => s.history[0]!))
+    await expect.poll(() => page.evaluate(() => window.lumi.user.get().then(s => s.history[0]?.position))).toBeGreaterThanOrEqual(44)
+    const saved = await page.evaluate(() => window.lumi.user.get().then(s => s.history[0]!))
     expect(saved.episode).toBe(1)
     expect(saved.episodeKey).toMatch(/^[a-f0-9]{64}$/)
     release()
@@ -430,12 +430,12 @@ test('a named episode keeps its media and resume time after a late catalogue pre
     await clickPlayerControl(page, '返回')
     await page.locator('.detail__actions').waitFor()
     // Reopen the record written before the other catalogue arrived.
-    await page.evaluate(entry => window.panda.user.dispatch({ type: 'history:restore', entry }), saved)
+    await page.evaluate(entry => window.lumi.user.dispatch({ type: 'history:restore', entry }), saved)
     await page.locator('.detail__actions a[href="#/play/db-2002"]').click()
     await expect(page.locator('.player__ep')).toContainText('第2集 · 序章')
     await playing(page, 44)
     await clickPlayerControl(page, '返回')
-    await expect.poll(() => page.evaluate(() => window.panda.user.get().then(s => s.history[0]?.episode))).toBe(2)
+    await expect.poll(() => page.evaluate(() => window.lumi.user.get().then(s => s.history[0]?.episode))).toBe(2)
   } finally { release() }
 })
 
@@ -498,7 +498,7 @@ test('a viewer can choose another listed source after the first playback attempt
   network.state.sources.b = 'normal'
   await recovered.click()
   await playing(page)
-  expect(await page.evaluate(() => window.panda.data.sources('db-1001', 1).then(s => s.current))).toBe('b')
+  expect(await page.evaluate(() => window.lumi.data.sources('db-1001', 1).then(s => s.current))).toBe('b')
 })
 
 test('a manual line choice takes priority while automatic recovery is probing', async () => {
@@ -515,7 +515,7 @@ test('a manual line choice takes priority while automatic recovery is probing', 
     await choose(page, extra.line, '线路丙')
     releaseB(); releaseC()
     await playing(page)
-    expect(await page.evaluate(() => window.panda.data.sources('db-1001', 1).then(s => s.current))).toBe('c')
+    expect(await page.evaluate(() => window.lumi.data.sources('db-1001', 1).then(s => s.current))).toBe('c')
     await expect(page.locator('.player__error button')).toBeHidden()
   } finally { releaseB(); releaseC() }
 })
@@ -524,7 +524,7 @@ test('HLS recovery resumes at the requested position and can reuse a repaired li
   const { page, network } = desktop
   network.state.segmentDelayMs = 800
   await openFixturePlayer(page)
-  const current = () => page.evaluate(() => window.panda.data.sources('db-2001', 1).then(s => s.current))
+  const current = () => page.evaluate(() => window.lumi.data.sources('db-2001', 1).then(s => s.current))
   const original = await current()
   if (original !== 'b' && original !== 'c') throw new Error('Expected a playable fixture source')
   const alternate = original === 'b' ? 'c' : 'b'
@@ -553,7 +553,7 @@ test('a failed seek to zero rejects a replacement from a different cut', async (
   const [manifest] = await Promise.all([
     page.waitForResponse(response => response.headers()['content-type']?.includes('mpegurl') === true),
     page.evaluate(async () => {
-      await window.panda.user.dispatch({ type: 'history:record', entry: { id: 'db-2001', episode: 1, position: 68, duration: 120, at: Date.now() } })
+      await window.lumi.user.dispatch({ type: 'history:record', entry: { id: 'db-2001', episode: 1, position: 68, duration: 120, at: Date.now() } })
       location.hash = '#/play/db-2001/1'
     }),
   ])
@@ -567,7 +567,7 @@ test('a failed seek to zero rejects a replacement from a different cut', async (
   network.state.shortPlaylist = 'b'
   await page.locator('.seek').press('Home')
   await expect(page.locator('.player[data-error] .empty__text')).toHaveText(extra.linesExhausted, { timeout: 45000 })
-  expect(await page.evaluate(() => window.panda.data.sources('db-2001', 1).then(lines => lines.current))).toBe('c')
+  expect(await page.evaluate(() => window.lumi.data.sources('db-2001', 1).then(lines => lines.current))).toBe('c')
 })
 
 test('actual settings, channel layout and modal controls remain readable at supported window sizes and zoom', async () => {
@@ -605,7 +605,7 @@ test('actual settings, channel layout and modal controls remain readable at supp
 
 test('watched numbers and titled episodes remain readable and actionable in the actual detail and drawer', async () => {
   const { page, dir } = desktop
-  await page.evaluate(async () => { await window.panda.user.dispatch({ type: 'history:record', entry: { id: 'db-2001', episode: 2, position: 35, duration: 120, at: Date.now() } }); location.hash = '#/detail/db-2001' })
+  await page.evaluate(async () => { await window.lumi.user.dispatch({ type: 'history:record', entry: { id: 'db-2001', episode: 2, position: 35, duration: 120, at: Date.now() } }); location.hash = '#/detail/db-2001' })
   const watched = page.locator('.ep[data-watched]').first()
   await watched.waitFor()
   const detail = await contrast(watched)
@@ -632,7 +632,7 @@ test('watched numbers and titled episodes remain readable and actionable in the 
   await expect(dialog).toBeHidden()
   await expect(page.getByRole('button', { name: '选集', exact: true })).toBeFocused()
   await clickPlayerControl(page, '返回')
-  await page.evaluate(async () => { await window.panda.user.dispatch({ type: 'history:record', entry: { id: 'db-2002', episode: 2, position: 35, duration: 120, at: Date.now() } }); location.hash = '#/detail/db-2002' })
+  await page.evaluate(async () => { await window.lumi.user.dispatch({ type: 'history:record', entry: { id: 'db-2002', episode: 2, position: 35, duration: 120, at: Date.now() } }); location.hash = '#/detail/db-2002' })
   const named = page.locator('.eplist__item[data-watched]').first()
   await named.waitFor()
   await expect(named).toContainText('序章')
@@ -649,13 +649,13 @@ test('watched numbers and titled episodes remain readable and actionable in the 
 test('a fully buffered film reaches ended on its original source', async () => {
   const { page, dir } = desktop
   await openFixturePlayer(page, 'db-1001')
-  const source = await page.evaluate(() => window.panda.data.sources('db-1001', 1).then(s => s.current))
+  const source = await page.evaluate(() => window.lumi.data.sources('db-1001', 1).then(s => s.current))
   await page.locator('.player__video').evaluate(node => {
     const video = node as HTMLVideoElement
     video.currentTime = video.duration - 9
   })
   await page.waitForFunction(() => document.querySelector<HTMLVideoElement>('.player__video')?.ended, undefined, { timeout: 25000 })
-  expect(await page.evaluate(() => window.panda.data.sources('db-1001', 1).then(s => s.current))).toBe(source)
+  expect(await page.evaluate(() => window.lumi.data.sources('db-1001', 1).then(s => s.current))).toBe(source)
   await expect(page.locator('.player')).not.toHaveAttribute('data-error', '')
   await screenshot(page, join(dir, 'buffered-ending.png'))
 })
@@ -663,13 +663,13 @@ test('a fully buffered film reaches ended on its original source', async () => {
 test('a switch preserves the seek made while its probe is pending', async () => {
   const { page, dir, network } = desktop
   await openFixturePlayer(page, 'db-1001')
-  const info = await page.evaluate(() => window.panda.data.sources('db-1001', 1))
+  const info = await page.evaluate(() => window.lumi.data.sources('db-1001', 1))
   const target = info.list.find(line => line.key !== 'a' && line.key !== info.current)!
   // A previously verified zero offset exercises the normal cache-hit path on the next switch.
   const seeded = await page.evaluate(async ([from, to]) => {
     const duration = document.querySelector<HTMLVideoElement>('.player__video')!.duration
     const endpoint = (sourceKey: string) => ({ sourceKey, duration, durationSource: 'mp4-moov' as const })
-    return window.panda.data.align({ workId: 'db-1001', episode: 1, position: 1, from: endpoint(from), to: endpoint(to),
+    return window.lumi.data.align({ workId: 'db-1001', episode: 1, position: 1, from: endpoint(from), to: endpoint(to),
       capability: 'frames', samples: [{ offsetSeconds: 0, valid: true, similarity: 1 }], elapsedMs: 100 })
   }, [info.current!, target.key])
   expect(seeded.verified).toBe(true)
@@ -685,20 +685,20 @@ test('a switch preserves the seek made while its probe is pending', async () => 
     const video = document.querySelector<HTMLVideoElement>('.player__video')
     return video && video.currentSrc && video.currentSrc !== src && !video.paused && video.currentTime >= 60
   }, original)
-  expect(await page.evaluate(() => window.panda.data.sources('db-1001', 1).then(s => s.current))).toBe(target.key)
+  expect(await page.evaluate(() => window.lumi.data.sources('db-1001', 1).then(s => s.current))).toBe(target.key)
   await screenshot(page, join(dir, 'switch-after-seek.png'))
 })
 
 test('rejecting a different cut leaves the original video and source selection active', async () => {
   const { page, network, dir } = desktop
   await openFixturePlayer(page)
-  const info = await page.evaluate(() => window.panda.data.sources('db-2001', 1))
+  const info = await page.evaluate(() => window.lumi.data.sources('db-2001', 1))
   const target = info.list.find(line => line.key !== 'a' && line.key !== info.current)!
   network.state.shortPlaylist = target.key
   const original = await page.locator('.player__video').evaluate(node => (node as HTMLVideoElement).currentSrc)
   await choose(page, '线路', target.name)
   await page.getByText(extra.lineSwitchFailed, { exact: true }).first().waitFor()
-  expect(await page.evaluate(() => window.panda.data.sources('db-2001', 1).then(s => s.current))).toBe(info.current)
+  expect(await page.evaluate(() => window.lumi.data.sources('db-2001', 1).then(s => s.current))).toBe(info.current)
   expect(await page.locator('.player__video').evaluate(node => (node as HTMLVideoElement).currentSrc)).toBe(original)
   await playing(page)
   await screenshot(page, join(dir, 'rejected-cut.png'))
@@ -772,16 +772,16 @@ test('failed manual source falls back while preserving playback position and cor
   const before = await page.locator('video').evaluate(v => (v as HTMLVideoElement).currentTime)
   await choose(page, '线路', '线路甲')
   await playing(page, before - 1)
-  await expect.poll(() => page.evaluate(() => window.panda.data.sources('db-1001', 1).then(value => value.current)), { timeout: 20000 }).toMatch(/^[bc]$/)
+  await expect.poll(() => page.evaluate(() => window.lumi.data.sources('db-1001', 1).then(value => value.current)), { timeout: 20000 }).toMatch(/^[bc]$/)
   await expect(page.locator('.player')).not.toHaveAttribute('data-error', '')
   await screenshot(page, join(dir, 'source-fallback.png'))
-  writeFileSync(join(dir, 'source-fallback.json'), JSON.stringify({ before, after: await page.locator('video').evaluate(v => (v as HTMLVideoElement).currentTime), source: await page.evaluate(() => window.panda.data.sources('db-1001', 1)), probes: network.calls.filter(call => call.range === 'bytes=0-16383') }, null, 2))
+  writeFileSync(join(dir, 'source-fallback.json'), JSON.stringify({ before, after: await page.locator('video').evaluate(v => (v as HTMLVideoElement).currentTime), source: await page.evaluate(() => window.lumi.data.sources('db-1001', 1)), probes: network.calls.filter(call => call.range === 'bytes=0-16383') }, null, 2))
 })
 
 test('real HLS decoding completes episode source seek exit and resume transitions', async () => {
   const { page, app, dir, network } = desktop
   await openFixturePlayer(page)
-  expect((await page.evaluate(() => window.panda.data.availability('db-2001'))).episodes).toBe(3)
+  expect((await page.evaluate(() => window.lumi.data.availability('db-2001'))).episodes).toBe(3)
   expect(network.calls.some(call => /bonus|episode-9/.test(call.path))).toBe(false)
   expect(await page.locator('video').evaluate(v => (v as HTMLVideoElement).videoWidth)).toBe(1920)
   await clickPlayerControl(page, '下一集')
@@ -792,7 +792,7 @@ test('real HLS decoding completes episode source seek exit and resume transition
   await expect.poll(() => page.locator('video').evaluate(v => (v as HTMLVideoElement).videoWidth)).toBe(1280)
   await page.locator('.seek').focus(); await page.keyboard.press('PageUp')
   await playing(page, 60)
-  if (process.env.PANDA_E2E_HIDE_WINDOW !== '1') {
+  if (process.env.LUMI_E2E_HIDE_WINDOW !== '1') {
     await page.keyboard.press('f')
     await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen())).toBe(true)
     await screenshot(page, join(dir, 'fullscreen-playing.png'))
@@ -801,7 +801,7 @@ test('real HLS decoding completes episode source seek exit and resume transition
   }
   await clickPlayerControl(page, '返回')
   await page.locator('.detail__actions').waitFor()
-  const history = await page.evaluate(() => window.panda.user.get().then(value => value.history.find(entry => entry.id === 'db-2001')))
+  const history = await page.evaluate(() => window.lumi.user.get().then(value => value.history.find(entry => entry.id === 'db-2001')))
   expect(history?.episode).toBe(2); expect(history!.position).toBeGreaterThanOrEqual(59)
   await page.locator('.detail__actions a[href^="#/play/db-2001"]').click()
   await playing(page, 59)
@@ -903,7 +903,7 @@ test('repeated actual playback exits release video nodes and keep document and w
 
 test('desktop player loads danmu through the core bridge, renders on canvas, and toggles cleanly', async () => {
   const { app, page, dir } = desktop
-  const uiDir = process.env.PANDA_UI_SHOTS_DIR
+  const uiDir = process.env.LUMI_UI_SHOTS_DIR
   const saveUi = async (name: string) => {
     const localPath = join(dir, name)
     await screenshot(page, localPath, app)
@@ -939,7 +939,7 @@ test('desktop player loads danmu through the core bridge, renders on canvas, and
   await page.getByRole('button', { name: '添加', exact: true }).click()
   await expect(page.getByRole('button', { name: '移除屏蔽词 剧透', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: '移除屏蔽词 广告', exact: true })).toBeVisible()
-  const savedSettings = await page.evaluate(() => window.panda.user.get().then(s => s.settings))
+  const savedSettings = await page.evaluate(() => window.lumi.user.get().then(s => s.settings))
   expect(savedSettings.danmuColorMode).toBe('colorful')
   expect(savedSettings.danmuBlockWords).toEqual(['剧透', '广告'])
   await page.getByRole('button', { name: '移除屏蔽词 广告', exact: true }).click()

@@ -14,7 +14,7 @@ import { checkUpdate, cleanupUpdateCache, downloadUpdate, installerArgs, launchU
 const reply = (value: unknown) => ({ text: JSON.stringify(value), url: new URL('https://api.github.com') })
 const asset = (name: string, state = 'uploaded', size = 100) => ({ name, state, size })
 const release = (...assets: ReturnType<typeof asset>[]) => ({ draft: false, prerelease: false, assets })
-const content = Buffer.from('Panda release fixture')
+const content = Buffer.from('Lumi release fixture')
 const sha256 = createHash('sha256').update(content).digest('hex')
 const name = 'LumiTV-1.2.0-Setup.exe'
 const origin = `https://github.com/m17y/LumiTV/releases/download/v1.2.0/${name}`
@@ -66,7 +66,7 @@ it('falls back from the mirror to the official file after a bad hash', async () 
   const open = vi.spyOn(network, 'openPublic')
     .mockResolvedValueOnce(stream(mirror, Buffer.alloc(content.length)))
     .mockResolvedValueOnce(stream(origin, content))
-  const directory = mkdtempSync(join(tmpdir(), 'panda-update-'))
+  const directory = mkdtempSync(join(tmpdir(), 'lumi-update-'))
   try {
     const destination = join(directory, name)
     await downloadUpdate(verified, destination)
@@ -78,7 +78,7 @@ it('falls back from the mirror to the official file after a bad hash', async () 
 
 it('retains the existing installer when no source returns verified bytes', async () => {
   vi.spyOn(network, 'openPublic').mockImplementation(async url => stream(String(url), Buffer.alloc(content.length)))
-  const directory = mkdtempSync(join(tmpdir(), 'panda-update-'))
+  const directory = mkdtempSync(join(tmpdir(), 'lumi-update-'))
   try {
     const destination = join(directory, name)
     writeFileSync(destination, 'previous installer')
@@ -90,12 +90,12 @@ it('retains the existing installer when no source returns verified bytes', async
 
 it('reuses a previously verified installer and cleans stale update cache files', async () => {
   const open = vi.spyOn(network, 'openPublic')
-  const directory = mkdtempSync(join(tmpdir(), 'panda-update-'))
+  const directory = mkdtempSync(join(tmpdir(), 'lumi-update-'))
   try {
     const destination = join(directory, name)
     writeFileSync(destination, content)
     writeFileSync(join(directory, 'LumiTV-1.1.5-Setup.exe'), 'old installer')
-    writeFileSync(join(directory, '.panda-update-stale.part'), 'partial')
+    writeFileSync(join(directory, '.lumi-update-stale.part'), 'partial')
     writeFileSync(join(directory, 'keep.txt'), 'unrelated')
     const progress: Array<{ transferred: number; total: number }> = []
     await downloadUpdate(verified, destination, value => progress.push(value))
@@ -107,19 +107,19 @@ it('reuses a previously verified installer and cleans stale update cache files',
 })
 
 it('launches a verified installer with interactive upgrade flags and rejects tampered files', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'panda-update-'))
+  const directory = mkdtempSync(join(tmpdir(), 'lumi-update-'))
   try {
     const destination = join(directory, name)
     writeFileSync(destination, content)
     const launched: Array<{ filePath: string; args: string[] }> = []
     const unref = vi.fn()
-    await launchUpdateInstaller(destination, verified, 'C:\\Users\\demo\\AppData\\Local\\Programs\\Panda', (filePath, args) => {
+    await launchUpdateInstaller(destination, verified, 'C:\\Users\\demo\\AppData\\Local\\Programs\\Lumi', (filePath, args) => {
       launched.push({ filePath, args })
       const child = Object.assign(new EventEmitter(), { pid: 4321, unref }) as unknown as ChildProcess
       return child
     }, 'win32')
-    expect(installerArgs('C:\\Apps\\Panda')).toEqual(['--updated', '--currentuser', '/D=C:\\Apps\\Panda'])
-    expect(launched).toEqual([{ filePath: destination, args: ['--updated', '--currentuser', '/D=C:\\Users\\demo\\AppData\\Local\\Programs\\Panda'] }])
+    expect(installerArgs('C:\\Apps\\Lumi')).toEqual(['--updated', '--currentuser', '/D=C:\\Apps\\Lumi'])
+    expect(launched).toEqual([{ filePath: destination, args: ['--updated', '--currentuser', '/D=C:\\Users\\demo\\AppData\\Local\\Programs\\Lumi'] }])
     expect(unref).toHaveBeenCalledTimes(1)
 
     const macLaunched: Array<{ filePath: string; args: string[] }> = []
@@ -173,7 +173,7 @@ it('selects platform-specific macOS and Linux release assets', async () => {
 })
 
 it('replaces a writable Linux AppImage in place and launches .deb packages directly with xdg-open', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'panda-linux-update-'))
+  const directory = mkdtempSync(join(tmpdir(), 'lumi-linux-update-'))
   try {
     const appImageName = 'LumiTV-1.3.0-linux-x86_64.AppImage'
     const appImageAsset = {
@@ -183,7 +183,7 @@ it('replaces a writable Linux AppImage in place and launches .deb packages direc
       sha256,
     }
     const downloaded = join(directory, appImageName)
-    const installedAppImage = join(directory, 'Panda.AppImage')
+    const installedAppImage = join(directory, 'Lumi.AppImage')
     writeFileSync(downloaded, content)
     writeFileSync(installedAppImage, 'old appimage')
     const launched: Array<{ filePath: string; args: string[] }> = []

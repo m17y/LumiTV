@@ -12,11 +12,11 @@ test.beforeEach(async ({}, info) => {
   dir = resolve('.tmp/quality-live', info.title.replace(/[^a-z0-9]/gi, '-').slice(0, 60) + '-' + Date.now())
   mkdirSync(dir, { recursive: true }); errors.length = 0; logs.length = 0
   const env: Record<string, string> = Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined))
-  for (const key of ['ELECTRON_RUN_AS_NODE', 'NODE_OPTIONS', 'PANDA_E2E_NETWORK_ORIGIN', 'PANDA_SOURCE_CONFIG', 'ELECTRON_RENDERER_URL']) delete env[key]
-  env.PANDA_USER_DATA_DIR = join(dir, 'user-data')
-  const audioArgs = process.env.PANDA_E2E_SILENT_OUTPUT === '2' ? ['--disable-audio-output'] : []
-  const extraArgs = (process.env.PANDA_E2E_EXTRA_ARGS ?? '').split(/\s+/).filter(Boolean)
-  const executablePath = process.env.PANDA_E2E_EXECUTABLE ? resolve(process.env.PANDA_E2E_EXECUTABLE) : undefined
+  for (const key of ['ELECTRON_RUN_AS_NODE', 'NODE_OPTIONS', 'LUMI_E2E_NETWORK_ORIGIN', 'LUMI_SOURCE_CONFIG', 'ELECTRON_RENDERER_URL']) delete env[key]
+  env.LUMI_USER_DATA_DIR = join(dir, 'user-data')
+  const audioArgs = process.env.LUMI_E2E_SILENT_OUTPUT === '2' ? ['--disable-audio-output'] : []
+  const extraArgs = (process.env.LUMI_E2E_EXTRA_ARGS ?? '').split(/\s+/).filter(Boolean)
+  const executablePath = process.env.LUMI_E2E_EXECUTABLE ? resolve(process.env.LUMI_E2E_EXECUTABLE) : undefined
   app = await _electron.launch({ executablePath, args: [...extraArgs, ...audioArgs, ...(executablePath ? [] : [process.cwd()])], env, cwd: process.cwd(), timeout: 30000 })
   app.on('console', message => logs.push({ at: Date.now(), process: 'main', message: message.text() }))
   page = await app.firstWindow()
@@ -39,7 +39,7 @@ test.afterEach(async ({}, info) => {
 })
 
 test('real metadata initials filters paging and detail navigation', async () => {
-  const report: Record<string, unknown> = { at: new Date().toISOString(), runtime: process.env.PANDA_E2E_EXECUTABLE ? 'production packaged executable with real network' : 'current production build with real network' }
+  const report: Record<string, unknown> = { at: new Date().toISOString(), runtime: process.env.LUMI_E2E_EXECUTABLE ? 'production packaged executable with real network' : 'current production build with real network' }
   await page.locator('.hero__title').waitFor({ timeout: 45000 })
   await screenshot(page, join(dir, 'home-live.png'))
   await resize(app, 1080, 640, 1.5)
@@ -52,7 +52,7 @@ test('real metadata initials filters paging and detail navigation', async () => 
   const tri = page.locator('a[href="#/detail/db-26647087"]').first()
   await tri.waitFor({ timeout: 45000 })
   expect(await tri.innerText()).toContain('三体')
-  report.search = await page.evaluate(() => window.panda.data.search('ST').then(rows => rows.map(({ id, title, type, year }) => ({ id, title, type, year }))))
+  report.search = await page.evaluate(() => window.lumi.data.search('ST').then(rows => rows.map(({ id, title, type, year }) => ({ id, title, type, year }))))
   await tri.click(); await page.locator('.detail__actions').waitFor({ timeout: 45000 })
   await expect(page.getByRole('heading', { name: '三体', exact: true })).toBeVisible()
   await screenshot(page, join(dir, 'detail-live.png'))
@@ -77,11 +77,11 @@ test('real playback episode source seek exit reentry and media resource release'
   const target = page.locator('a[href="#/detail/db-26647087"]').first()
   await target.waitFor({ timeout: 45000 }); await target.click()
   await page.locator('.detail__actions').waitFor({ timeout: 45000 })
-  const initial = await page.evaluate(() => window.panda.data.subject('db-26647087'))
+  const initial = await page.evaluate(() => window.lumi.data.subject('db-26647087'))
   expect(initial.title).toBe('三体'); expect(initial.year).toBe(2023)
   expect(initial.region).toContain('中国大陆')
   report.subject = { id: initial.id, title: initial.title, year: initial.year, region: initial.region }
-  const availability = await page.evaluate(() => window.panda.data.availability('db-26647087'))
+  const availability = await page.evaluate(() => window.lumi.data.availability('db-26647087'))
   expect(availability.episodes).toBe(30)
   report.availability = availability
   checkpoint()
@@ -89,19 +89,19 @@ test('real playback episode source seek exit reentry and media resource release'
   await page.locator('.detail__actions a[href="#/play/db-26647087"]').click()
   await playing(page, 2, 90000)
   report.startupMs = Date.now() - started
-  report.firstSource = await page.evaluate(() => window.panda.data.sources('db-26647087', 1))
+  report.firstSource = await page.evaluate(() => window.lumi.data.sources('db-26647087', 1))
   checkpoint()
   await screenshot(page, join(dir, 'episode-1-live.png'))
   await clickPlayerControl(page, '下一集')
   await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/play/db-26647087/2')
   await playing(page, 2, 90000)
-  const available = await page.evaluate(() => window.panda.data.sources('db-26647087', 2))
+  const available = await page.evaluate(() => window.lumi.data.sources('db-26647087', 2))
 
   const attempts: Array<Record<string, unknown>> = []
   report.sourceAttempts = attempts
   test.setTimeout(180000 + available.list.length * 45000)
   for (const alternative of available.list) {
-    const before = await page.evaluate(() => window.panda.data.sources('db-26647087', 2))
+    const before = await page.evaluate(() => window.lumi.data.sources('db-26647087', 2))
     if (alternative.key === before.current) continue
     const beforePosition = await page.locator('video').evaluate(v => (v as HTMLVideoElement).currentTime)
     const previousMedia = await page.locator('video').evaluate(v => (v as HTMLVideoElement).currentSrc)
@@ -112,12 +112,12 @@ test('real playback episode source seek exit reentry and media resource release'
     try {
       await expect.poll(async () => {
         if (withheld()) return true
-        return await page.evaluate(() => window.panda.data.sources('db-26647087', 2).then(value => value.current)) === alternative.key
+        return await page.evaluate(() => window.lumi.data.sources('db-26647087', 2).then(value => value.current)) === alternative.key
       }, { timeout: 45000 }).toBe(true)
       const refusal = withheld()
       if (refusal) {
         await expect(page.getByText(extra.lineSwitchFailed, { exact: true }).first()).toBeVisible()
-        expect(await page.evaluate(() => window.panda.data.sources('db-26647087', 2).then(s => s.current))).toBe(before.current)
+        expect(await page.evaluate(() => window.lumi.data.sources('db-26647087', 2).then(s => s.current))).toBe(before.current)
         expect(await page.locator('.player__video').evaluate(v => (v as HTMLVideoElement).currentSrc)).toBe(previousMedia)
         await playing(page, beforePosition + 1, 15000)
         await expect(page.locator('.player')).not.toHaveAttribute('data-error', '')
@@ -130,7 +130,7 @@ test('real playback episode source seek exit reentry and media resource release'
         return Boolean(v && v.currentSrc && v.currentSrc !== previous && v.readyState >= 2 && v.videoWidth > 0 && !v.paused)
       }, previousMedia, { timeout: 15000 })
       await playing(page, beforePosition - 1, 15000)
-      const afterSwitch = await page.evaluate(() => window.panda.data.sources('db-26647087', 2))
+      const afterSwitch = await page.evaluate(() => window.lumi.data.sources('db-26647087', 2))
       expect(afterSwitch.current).toBe(alternative.key)
       report.switchedSource = afterSwitch
       report.sourceSwitchMs = Date.now() - switchStarted
@@ -142,7 +142,7 @@ test('real playback episode source seek exit reentry and media resource release'
       if (withheld()) throw error
       const failures = logs.filter(value => value.at >= switchStarted && value.process === 'main' && value.message.includes(alternative.key) && value.message.includes('probe:')).map(value => value.message.replace(/https?:\/\/\S+/g, '<redacted-url>'))
       if (!failures.length) throw error
-      const after = await page.evaluate(() => window.panda.data.sources('db-26647087', 2))
+      const after = await page.evaluate(() => window.lumi.data.sources('db-26647087', 2))
       expect(after.current).not.toBe(alternative.key)
       await playing(page, beforePosition - 1, 15000)
       await expect(page.locator('.player')).not.toHaveAttribute('data-error', '')
@@ -167,13 +167,13 @@ test('real playback episode source seek exit reentry and media resource release'
   await clickPlayerControl(page, '返回')
   await page.locator('.detail__actions').waitFor()
   expect(await page.locator('video').count()).toBe(0)
-  const history = await page.evaluate(() => window.panda.user.get().then(user => user.history.find(entry => entry.id === 'db-26647087')))
+  const history = await page.evaluate(() => window.lumi.user.get().then(user => user.history.find(entry => entry.id === 'db-26647087')))
   expect(history?.episode).toBe(2); expect(history!.position).toBeGreaterThan(55)
   report.history = history
   await page.locator('.detail__actions a[href^="#/play/db-26647087"]').click()
   await playing(page, history!.position - 2, 90000)
   await screenshot(page, join(dir, 'resume-live.png'))
-  report.resumedSource = await page.evaluate(() => window.panda.data.sources('db-26647087', 2))
+  report.resumedSource = await page.evaluate(() => window.lumi.data.sources('db-26647087', 2))
   report.resumedAt = await page.locator('video').evaluate(v => (v as HTMLVideoElement).currentTime)
   writeFileSync(join(dir, 'playback-live.json'), JSON.stringify(report, null, 2))
 })

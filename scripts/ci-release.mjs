@@ -130,7 +130,7 @@ export function checksums(directory, values) {
 
 function main(command) {
   if (command === 'prepare') syncVersions(root);
-  const values = metadata(root, process.env.PANDA_RELEASE_TAG || '');
+  const values = metadata(root, process.env.LUMI_RELEASE_TAG || '');
   const output = join(root, '.tmp/ci-dist');
   switch (command) {
     case 'check-metadata': {
@@ -205,7 +205,7 @@ function main(command) {
     }
     case 'collect-macos': {
       mkdirSync(output, { recursive: true });
-      const archFilter = process.env.PANDA_MAC_ARCH;
+      const archFilter = process.env.LUMI_MAC_ARCH;
       const targets = archFilter
         ? [`LumiTV-${values.desktop_version}-mac-${archFilter}.dmg`]
         : [
@@ -219,7 +219,7 @@ function main(command) {
       break;
     }
     case 'collect-tv': {
-      const signed = process.env.PANDA_SIGNED_TV === 'true';
+      const signed = process.env.LUMI_SIGNED_TV === 'true';
       const name = `LumiTV-TV-${values.tv_version}${signed ? '' : '-unsigned'}.apk`;
       const source = join(root, 'tv/app/build/outputs/apk/release', signed ? 'app-release.apk' : 'app-release-unsigned.apk');
       mkdirSync(output, { recursive: true });
@@ -228,7 +228,7 @@ function main(command) {
       break;
     }
     case 'collect-android': {
-      const signed = process.env.PANDA_SIGNED_ANDROID === 'true';
+      const signed = process.env.LUMI_SIGNED_ANDROID === 'true';
       const name = `LumiTV-Android-${values.android_version}${signed ? '' : '-unsigned'}.apk`;
       const source = join(root, 'android/app/build/outputs/apk/release', signed ? 'app-release.apk' : 'app-release-unsigned.apk');
       mkdirSync(output, { recursive: true });

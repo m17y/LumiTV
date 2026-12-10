@@ -13,7 +13,7 @@ import time
 import uiautomator2 as u2
 import tv_runtime_helpers as helper
 
-PACKAGE = "app.panda.tv"
+PACKAGE = "app.lumi.tv"
 STATE = f"/data/user/0/{PACKAGE}/files/user-state.json"
 
 
@@ -53,7 +53,7 @@ def main():
             helper.run_adb("shell", binary, "-D", "OUTPUT", "-m", "owner", "--uid-owner", uid, "-j", "DROP")
         blocked.clear()
 
-    with tempfile.TemporaryDirectory(prefix="panda-tv-error-") as scratch:
+    with tempfile.TemporaryDirectory(prefix="lumi-tv-error-") as scratch:
         backup = Path(scratch) / "user-state.json"
         backup.write_text(original, encoding="utf-8")
         try:
@@ -110,9 +110,9 @@ def main():
                     restore_network()
         finally:
             helper.run_adb("shell", "am", "force-stop", PACKAGE)
-            helper.run_adb("push", str(backup), "/data/local/tmp/panda-ui-search-error-state.json")
-            helper.run_adb("shell", "cp", "/data/local/tmp/panda-ui-search-error-state.json", STATE)
-            helper.run_adb("shell", "rm", "/data/local/tmp/panda-ui-search-error-state.json")
+            helper.run_adb("push", str(backup), "/data/local/tmp/lumi-ui-search-error-state.json")
+            helper.run_adb("shell", "cp", "/data/local/tmp/lumi-ui-search-error-state.json", STATE)
+            helper.run_adb("shell", "rm", "/data/local/tmp/lumi-ui-search-error-state.json")
             report["userStateRestored"] = helper.run_adb("shell", "cat", STATE) == original
             report["firewallRulesRestored"] = all(helper.run_adb("shell", binary, "-S", "OUTPUT") == rules
                                                    for binary, rules in original_firewall.items())

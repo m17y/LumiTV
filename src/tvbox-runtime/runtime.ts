@@ -12,15 +12,15 @@ interface NativeBridge {
 }
 declare global {
   interface Window {
-    pandaJs: NativeBridge
-    pandaJsRun(id: string, source: CustomSource, call: SpiderCall): void
-    pandaJsCancel(id: string): void
+    lumiJs: NativeBridge
+    lumiJsRun(id: string, source: CustomSource, call: SpiderCall): void
+    lumiJsCancel(id: string): void
   }
 }
 
 const read: SyncRouteRead = (url, options) => {
   if (options?.signal?.aborted) throw new Error('TVBox 请求已取消')
-  const result = JSON.parse(window.pandaJs.request(url.href, JSON.stringify({ ...options, signal: undefined }))) as {
+  const result = JSON.parse(window.lumiJs.request(url.href, JSON.stringify({ ...options, signal: undefined }))) as {
     text: string; url: string; status: number; headers: Record<string, string>; error?: string
   }
   if (result.error) throw new Error(result.error)
@@ -31,11 +31,11 @@ const engine = new JsSpiders(async (url, options) => read(url, options), async (
   return module.newContext()
 }, {}, read)
 const calls = new Map<string, AbortController>()
-window.pandaJsRun = (id, source, call) => {
+window.lumiJsRun = (id, source, call) => {
   const controller = new AbortController()
   calls.set(id, controller)
-  void engine.run(source, call, controller.signal).then(result => window.pandaJs.complete(id, result.text, ''),
-    error => window.pandaJs.complete(id, '', error instanceof Error ? error.message : String(error))).finally(() => calls.delete(id))
+  void engine.run(source, call, controller.signal).then(result => window.lumiJs.complete(id, result.text, ''),
+    error => window.lumiJs.complete(id, '', error instanceof Error ? error.message : String(error))).finally(() => calls.delete(id))
 }
-window.pandaJsCancel = id => calls.get(id)?.abort()
-window.pandaJs.ready()
+window.lumiJsCancel = id => calls.get(id)?.abort()
+window.lumiJs.ready()

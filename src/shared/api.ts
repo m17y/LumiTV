@@ -62,7 +62,7 @@ export type MobileCast = {
   stop(id: string): Promise<void>
 }
 
-export interface PandaBridge {
+export interface LumiBridge {
   cast?: MobileCast
   routes: CustomRoutesApi
   data: Omit<DataSource, 'detail'> & {
@@ -131,7 +131,7 @@ export interface PandaBridge {
 }
 declare global {
   interface Window {
-    panda: PandaBridge
-    __pandaHandleBack?: () => 'handled' | 'back' | 'exit' | 'default'
+    lumi: LumiBridge
+    __lumiHandleBack?: () => 'handled' | 'back' | 'exit' | 'default'
   }
 }

@@ -50,7 +50,7 @@
       <key>UIWindowSceneSessionRoleApplication</key>
       <array>
         <dict>
-          <key>UISceneConfigurationName</key><string>Panda</string>
+          <key>UISceneConfigurationName</key><string>Lumi</string>
           <key>UISceneDelegateClassName</key><string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
         </dict>
       </array>

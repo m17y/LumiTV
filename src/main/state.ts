@@ -66,7 +66,7 @@ export class UserStore {
   }
   static recoveryExport(path: string): string {
     if (!this.recovery(path).needed) throw new Error('INVALID_INPUT')
-    return JSON.stringify({ format: 'panda-state-recovery-v1', at: new Date().toISOString(), original: readFileSync(path).toString('base64'), backup: existsSync(`${path}.bak`) ? readFileSync(`${path}.bak`).toString('base64') : undefined }, null, 2)
+    return JSON.stringify({ format: 'lumi-state-recovery-v1', at: new Date().toISOString(), original: readFileSync(path).toString('base64'), backup: existsSync(`${path}.bak`) ? readFileSync(`${path}.bak`).toString('base64') : undefined }, null, 2)
   }
   get(): UserState { return structuredClone(this.state) }
 

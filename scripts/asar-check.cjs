@@ -20,5 +20,5 @@ if (bad.length) {
 }
 const titles = asar.extractFile(file, 'resources/search-titles.tsv').toString('utf8')
 const initials = JSON.parse(asar.extractFile(file, 'resources/search-initials.json').toString('utf8'))
-if (!titles.startsWith('# Panda title index v1') || initials.version !== 1) throw new Error('Packaged title search resources are invalid')
+if (!titles.startsWith('# Lumi title index v1') || initials.version !== 1) throw new Error('Packaged title search resources are invalid')
 console.log(`title search resources: ${Buffer.byteLength(titles)} bytes; dictionary v${initials.version}`)

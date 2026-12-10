@@ -8,7 +8,7 @@ export default class extends Spider {
   async init(ext) {
     this.host = JSON.parse(ext).host;
     const reply = await req(this.host + '/init.txt');
-    if (reply.content.trim() !== 'panda-tvbox-fixture') throw Error('init');
+    if (reply.content.trim() !== 'lumi-tvbox-fixture') throw Error('init');
   }
 
   searchContent(keyword) {

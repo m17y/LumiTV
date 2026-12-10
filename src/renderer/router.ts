@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from 'react'
 
-type NavigationState = { pandaIndex: number }
-let index = typeof history.state?.pandaIndex === 'number' ? history.state.pandaIndex : 0
-if (!history.state || typeof history.state.pandaIndex !== 'number') {
-  history.replaceState({ ...history.state, pandaIndex: index } satisfies NavigationState, '')
+type NavigationState = { lumiIndex: number }
+let index = typeof history.state?.lumiIndex === 'number' ? history.state.lumiIndex : 0
+if (!history.state || typeof history.state.lumiIndex !== 'number') {
+  history.replaceState({ ...history.state, lumiIndex: index } satisfies NavigationState, '')
 }
 
 const listeners = new Set<() => void>()
@@ -13,10 +13,10 @@ const backHandlers: BackHandler[] = []
 let observedHash = location.hash
 function changed() {
   if (location.hash !== observedHash) { leaving.forEach(listener => listener()); observedHash = location.hash }
-  if (typeof history.state?.pandaIndex !== 'number') {
+  if (typeof history.state?.lumiIndex !== 'number') {
     index += 1
-    history.replaceState({ ...history.state, pandaIndex: index }, '')
-  } else index = history.state.pandaIndex
+    history.replaceState({ ...history.state, lumiIndex: index }, '')
+  } else index = history.state.lumiIndex
   listeners.forEach(listener => listener())
 }
 export function onRouteLeave(listener: () => void) { leaving.add(listener); return () => { leaving.delete(listener) } }
@@ -50,7 +50,7 @@ addEventListener('popstate', changed)
 export function go(path: string, { replace = false }: { replace?: boolean } = {}) {
   const hash = `#${path.startsWith('/') ? path : `/${path}`}`
   if (replace) {
-    history.replaceState({ ...history.state, pandaIndex: index }, '', hash)
+    history.replaceState({ ...history.state, lumiIndex: index }, '', hash)
     changed()
   } else location.hash = hash
 }

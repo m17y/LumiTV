@@ -73,8 +73,8 @@ describe('MobilePlaybackService regressions', () => {
 
   it.each([0, 4_000])('plays an Android JAR HLS capability with a %i ms proxy response through the production mobile paths', async proxyDelay => {
     const origin = 'http://127.0.0.1:9876'
-    const manifestPath = '/__panda/spider/media/12345678-1234-1234-1234-123456789abc'
-    const segmentPath = '/__panda/spider/media/22345678-1234-1234-1234-123456789abc'
+    const manifestPath = '/__lumi/spider/media/12345678-1234-1234-1234-123456789abc'
+    const segmentPath = '/__lumi/spider/media/22345678-1234-1234-1234-123456789abc'
     const spiders = { run: vi.fn(async (_source, call) => {
       const row = { vod_id: 'opaque-id', vod_name: show.title, vod_year: show.year, type_name: '电视剧' }
       return { url: new URL(origin), nativeMedia: call.action === 'player', text: JSON.stringify(call.action === 'player'

@@ -119,7 +119,7 @@ describe('createMobileUpdater', () => {
     let pollCount = 0
     const localFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
-      if (url.endsWith('/__panda/update/download')) {
+      if (url.endsWith('/__lumi/update/download')) {
         const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
         expect(body).toEqual({
           name: 'LumiTV-Android-1.2.2.apk',
@@ -129,14 +129,14 @@ describe('createMobileUpdater', () => {
         })
         return new Response(JSON.stringify({ status: 'downloading', transferred: 0, total: 4_000_000 }), { status: 200 })
       }
-      if (url.endsWith('/__panda/update/status')) {
+      if (url.endsWith('/__lumi/update/status')) {
         pollCount += 1
         if (pollCount === 1) {
           return new Response(JSON.stringify({ status: 'downloading', transferred: 2_000_000, total: 4_000_000 }), { status: 200 })
         }
         return new Response(JSON.stringify({ status: 'ready', transferred: 4_000_000, total: 4_000_000 }), { status: 200 })
       }
-      if (url.endsWith('/__panda/update/install')) {
+      if (url.endsWith('/__lumi/update/install')) {
         return new Response(JSON.stringify({ status: 'launched' }), { status: 200 })
       }
       return new Response('Not Found', { status: 404 })
@@ -195,10 +195,10 @@ describe('createMobileUpdater', () => {
     ]))
     const localFetch = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
-      if (url.endsWith('/__panda/update/download')) {
+      if (url.endsWith('/__lumi/update/download')) {
         return new Response(JSON.stringify({ status: 'ready', transferred: 1_000_000, total: 1_000_000 }), { status: 200 })
       }
-      if (url.endsWith('/__panda/update/install')) {
+      if (url.endsWith('/__lumi/update/install')) {
         return new Response(JSON.stringify({ status: 'permission' }), { status: 200 })
       }
       return new Response('Not Found', { status: 404 })

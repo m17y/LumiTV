@@ -20,7 +20,7 @@ const at = 1_760_000_000_000
 const dirs: string[] = []
 
 function directory(): string {
-  const path = mkdtempSync(join(tmpdir(), 'panda-health-'))
+  const path = mkdtempSync(join(tmpdir(), 'lumi-health-'))
   dirs.push(path)
   return path
 }

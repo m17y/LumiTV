@@ -205,11 +205,11 @@ export function createMobileUpdater(deps: MobileUpdaterDeps = {}): MobileUpdater
       throw new Error(extra.updateDownloadFailed)
     }
 
-    const startRes = await localFetch(`${cfg.origin}/__panda/update/download`, {
+    const startRes = await localFetch(`${cfg.origin}/__lumi/update/download`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
-        'X-Panda-Token': cfg.token,
+        'X-Lumi-Token': cfg.token,
       },
       body: JSON.stringify({
         name: asset.name,
@@ -244,8 +244,8 @@ export function createMobileUpdater(deps: MobileUpdaterDeps = {}): MobileUpdater
       await sleep(pollIntervalMs)
       let snapshot: NativeUpdateStatus
       try {
-        const res = await localFetch(`${cfg.origin}/__panda/update/status`, {
-          headers: { 'X-Panda-Token': cfg.token },
+        const res = await localFetch(`${cfg.origin}/__lumi/update/status`, {
+          headers: { 'X-Lumi-Token': cfg.token },
           cache: 'no-store',
         })
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -282,10 +282,10 @@ export function createMobileUpdater(deps: MobileUpdaterDeps = {}): MobileUpdater
     }
     if (!cfg.token) throw new Error(extra.updateInstallFailed)
 
-    const res = await localFetch(`${cfg.origin}/__panda/update/install`, {
+    const res = await localFetch(`${cfg.origin}/__lumi/update/install`, {
       method: 'POST',
       headers: {
-        'X-Panda-Token': cfg.token,
+        'X-Lumi-Token': cfg.token,
       },
     })
     let body: { status?: string } = {}
