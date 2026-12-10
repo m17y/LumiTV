@@ -38,6 +38,9 @@ targets:
       - target: Lumi
     settings:
       base:
+        # XcodeGen 按 target 名推断，会生成 Lumi.app/Lumi；而 app 的 PRODUCT_NAME 是 LumiTV，
+        # 产物是 LumiTV.app/LumiTV。不覆盖会让单测找不到 host app 而失败。
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/LumiTV.app/LumiTV
         PRODUCT_BUNDLE_IDENTIFIER: com.liuying.ios.tests
         TARGETED_DEVICE_FAMILY: "1,2"
         SUPPORTS_MACCATALYST: NO
