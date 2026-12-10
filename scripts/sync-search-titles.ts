@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync, renameSync, existsSync } from '
 import { join } from 'node:path';
 import { pinyin, polyphonic } from 'pinyin-pro';
 import { getText, WorkLimiter } from '../src/main/playback/network';
+import { tvTitleVocabulary } from './tv-title-index';
 import { adultShelf } from '../src/main/adult';
 import sourceConfig from '../resources/play-sources.json';
 
@@ -138,6 +139,11 @@ async function main() {
   const body = `# Lumi title index v1\n# ${generatedAt}\n` + lines.join('\n') + '\n';
   writeFileSync(join(resources, 'search-titles.tsv.tmp'), body);
   renameSync(join(resources, 'search-titles.tsv.tmp'), join(resources, 'search-titles.tsv'));
+  // The TV copy is derived here too, otherwise a refresh would silently drop the full-pinyin
+  // column and leave remote search matching initials only again.
+  const tvAssets = join(root, 'tv/app/src/main/assets');
+  writeFileSync(join(tvAssets, 'search-titles.tsv.tmp'), tvTitleVocabulary(body, generatedAt));
+  renameSync(join(tvAssets, 'search-titles.tsv.tmp'), join(tvAssets, 'search-titles.tsv'));
   writeFileSync(join(resources, 'search-initials.json'), JSON.stringify(dictionary) + '\n');
   const evidence = { startedAt, generatedAt, titles: lines.length, bytes: Buffer.byteLength(body), failures, sources: result.map(({ records, ...source }) => ({ ...source, rows: records.length })) };
   writeFileSync(join(root, 'docs/evidence/search-title-index.json'), JSON.stringify(evidence, null, 2) + '\n');

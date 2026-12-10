@@ -23,6 +23,7 @@ import { clearHead, pictureOf } from '../src/main/playback/picture';
 import { isMp4Head } from '../src/main/playback/media-head';
 import { adultShelf } from '../src/main/adult';
 import { loadSourceRules } from './local-source-rules';
+import { tvTitleVocabulary } from './tv-title-index';
 import { compareDelivery, compareSourceOrder, playbackMargin } from '../src/main/playback/delivery';
 import { TitleSearchIndex, initialQuery, titleSearchScore, suggestedSubjectIds, type InitialsDictionary } from '../src/shared/title-search';
 import type { ResolvedAlignmentConfig, ResolvedBudgetConfig, ResolvedBufferConfig, ResolvedHealthConfig } from '../src/shared/rules/config';
@@ -36,9 +37,12 @@ const root = resolve(process.cwd());
 const initialsDictionary = JSON.parse(readFileSync(resolve(root, 'resources/search-initials.json'), 'utf8')) as InitialsDictionary;
 const titleVocabulary = readFileSync(resolve(root, 'resources/search-titles.tsv'), 'utf8');
 const titleIndex = new TitleSearchIndex(initialsDictionary, titleVocabulary);
-for (const name of ['search-initials.json', 'search-titles.tsv', 'LICENSE-pinyin-pro.txt', 'rule-calibration.json']) {
+for (const name of ['search-initials.json', 'LICENSE-pinyin-pro.txt', 'rule-calibration.json']) {
   writeFileSync(resolve(root, 'tv/app/src/main/assets', name), readFileSync(resolve(root, 'resources', name)));
 }
+// The TV index is derived, not copied: it adds the full-pinyin column the remote needs, while
+// the vectors below still read the desktop file so both sides keep the same initials contract.
+writeFileSync(resolve(root, 'tv/app/src/main/assets/search-titles.tsv'), tvTitleVocabulary(titleVocabulary));
 const rulesConfig = loadSourceRules(resolve(root, 'resources/play-sources.json'));
 const sourceOf = (key: string) => rulesConfig.sources.find(s => s.key === key)!;
 const fixtureManifest = (name: string) => readFileSync(resolve(root, `docs/evidence/manifest-${name}.m3u8`), 'utf8');

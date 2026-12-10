@@ -177,4 +177,45 @@ class TitleSearchTest {
         blocked = false
         assertEquals(listOf("db-26647087"), data.search("三体").map { it.id })
     }
+
+    @Test
+    fun `full pinyin reaches Chinese titles the remote keypad cannot spell`() {
+        // The remote only produces A-Z, so a title has to be reachable from its spelling.
+        assertTrue("kuangbiao", index.hints("kuangbiao").contains("狂飙"))
+        assertTrue("spaces", index.hints("kuang biao").contains("狂飙"))
+        assertTrue("half a syllable", index.hints("kuangbi").contains("狂飙"))
+        assertTrue("mixed polyphony", index.hints("lvpishu").contains("绿皮书"))
+        assertEquals("an exact reading names the title", "狂飙", index.hints("kuangbiao").first())
+        assertTrue("a partial reading still offers whole titles", index.hints("kuang").none { it.length == 1 })
+        assertTrue("a Chinese spelling is not a reading", TitleSearchIndex.fullQuery("狂飙") == null)
+        assertTrue("unrelated letters stay unmatched", index.hints("zzzzzz").isEmpty())
+    }
+
+    @Test
+    fun `an exact reading outranks the prefix that merely starts it`() {
+        assertTrue(index.score("狂飙", "kuangbiao") < index.score("狂飙", "kuang"))
+        assertTrue(index.score("狂飙", "kuangbiao").isFinite())
+        assertTrue(index.score("狂飙", "biao").isFinite())
+        assertTrue("a reading never matches mid-syllable", !index.score("狂飙", "angbiao").isFinite())
+    }
+
+    @Test
+    fun `full pinyin search keeps metadata the initials filter would drop`() = runBlocking {
+        val asked = ArrayList<String>()
+        val fetcher = MetadataFetcher { url, _ ->
+            val q = URI(url).rawQuery.split('&').associate {
+                val pair = it.split('=', limit = 2)
+                pair[0] to URLDecoder.decode(pair[1], "UTF-8")
+            }["q"]
+            asked.add(q.orEmpty())
+            val items = if (q == "狂飙") listOf(
+                mapOf("target_type" to "tv", "target" to mapOf("id" to "72772", "title" to "狂飙", "type" to "tv", "genres" to listOf("剧情"))),
+            ) else emptyList()
+            HttpReply(200, Json.stringify(mapOf("total" to items.size, "items" to items)))
+        }
+        val data = DoubanDataSource(fetcher = fetcher, titleIndex = { index })
+        assertTrue("the remote shows kept titles as candidates", data.titleHints("kuangbiao").contains("狂飙"))
+        assertEquals(listOf("db-72772"), data.search("kuangbiao").map { it.id })
+        assertTrue("the Chinese title is what actually gets queried", asked.contains("狂飙"))
+    }
 }
