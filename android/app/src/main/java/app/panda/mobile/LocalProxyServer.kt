@@ -14,6 +14,8 @@ import okhttp3.Response
 import org.brotli.dec.BrotliInputStream
 import android.annotation.SuppressLint
 import android.os.Build
+import android.os.SystemClock
+import android.util.Log
 import java.io.BufferedInputStream
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -84,11 +86,20 @@ class LocalProxyServer(
         .dns(object : Dns {
             override fun lookup(hostname: String): List<InetAddress> {
                 val allowFakeIp = !isIpLiteral(hostname)
-                return Dns.SYSTEM.lookup(hostname).also { addresses ->
-                    if (addresses.isEmpty() || addresses.any { !isPublicAddress(it, allowFakeIp) }) {
-                        throw UnknownHostException("Non-public upstream address")
-                    }
+                val addresses = try {
+                    Dns.SYSTEM.lookup(hostname)
+                } catch (error: Exception) {
+                    // The system resolver failed: name it, so a phone whose DNS is broken is
+                    // distinguishable from a source that is simply down.
+                    Log.w(TAG, "[dns] $hostname lookup failed: ${error.javaClass.simpleName}: ${error.message}")
+                    throw error
                 }
+                val rejected = addresses.filter { !isPublicAddress(it, allowFakeIp) }.map { it.hostAddress }
+                if (addresses.isEmpty() || rejected.isNotEmpty()) {
+                    Log.w(TAG, "[dns] $hostname refused: resolved=${addresses.size} nonPublic=$rejected")
+                    throw UnknownHostException("Non-public upstream address")
+                }
+                return addresses
             }
         })
         .followRedirects(false)
@@ -428,8 +439,10 @@ class LocalProxyServer(
 
         try {
             val request = reqBuilder.build()
+            val started = SystemClock.elapsedRealtime()
             val response = if (publicOnly) openPublic(request, timeoutMs, followRedirects) else client.newCall(request).execute()
             response.use { resp ->
+                Log.i(TAG, "[fetch] ${url.substringBefore('?')} -> ${resp.code} in ${SystemClock.elapsedRealtime() - started}ms publicOnly=$publicOnly")
                 val lowerHeaders = LinkedHashMap<String, String>()
                 val setCookies = resp.headers("Set-Cookie")
                 for (name in resp.headers.names()) {
@@ -468,6 +481,7 @@ class LocalProxyServer(
                 )
             }
         } catch (e: Exception) {
+            Log.w(TAG, "[fetch] ${url.substringBefore('?')} -> failed: ${e.javaClass.simpleName}: ${e.message}")
             val msg = (e.message ?: "Network request failed").toByteArray(StandardCharsets.UTF_8)
             writeResponse(
                 output,
@@ -929,6 +943,7 @@ class LocalProxyServer(
     }
 
     companion object {
+        internal const val TAG = "PandaMobile"
         private val CLOSED_RANGE = Regex("bytes=(\\d+)-(\\d+)")
 
         private fun boundedRange(header: String?, total: Long): LongRange? {

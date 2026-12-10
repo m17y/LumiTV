@@ -131,6 +131,9 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = false
+        // android.util.Log has no implementation in the JVM stubs; the proxy logs to it, so the
+        // stub has to return a default instead of throwing.
+        unitTests.isReturnDefaultValues = true
     }
 }
 
