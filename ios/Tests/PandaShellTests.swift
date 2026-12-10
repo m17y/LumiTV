@@ -262,7 +262,9 @@ final class PandaShellTests: XCTestCase {
       outErr = error
       exp.fulfill()
     }.resume()
-    wait(for: [exp], timeout: 5)
+    // CI 模拟器的本地网络栈初始化较慢（日志常见 SO_NECP_LISTENUUID 失败），
+    // 5 秒会让回环请求随机超时，放宽到 15 秒只影响失败路径的等待时长。
+    wait(for: [exp], timeout: 15)
     if let outErr { throw outErr }
     return (outData, try XCTUnwrap(outResp))
   }
