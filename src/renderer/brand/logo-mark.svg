@@ -20,7 +20,7 @@
       <stop offset="1" stop-color="#FFB25A" stop-opacity="0"/>
     </radialGradient>
     <filter id="halo" x="-60%" y="-60%" width="220%" height="220%">
-      <feGaussianBlur stdDeviation="1.9"/>
+      <feGaussianBlur stdDeviation="1.5"/>
     </filter>
   </defs>
 
@@ -32,12 +32,12 @@
   <circle cx="45" cy="32" r="13" fill="url(#vtx)"/>
 
   <g filter="url(#halo)" opacity="0.8">
-    <path d="M 17,17.5 C 27,23 36,28 45,31.7" fill="none" stroke="#FF9E4A" stroke-width="4.6" stroke-linecap="round"/>
-    <path d="M 45,32.3 C 36,36 27,41 17,46.5" fill="none" stroke="#FF9E4A" stroke-width="4.6" stroke-linecap="round"/>
+    <path d="M 17,17.5 C 27,23 36,28 45,31.7" fill="none" stroke="#FF9E4A" stroke-width="4.0" stroke-linecap="round"/>
+    <path d="M 45,32.3 C 36,36 27,41 17,46.5" fill="none" stroke="#FF9E4A" stroke-width="4.0" stroke-linecap="round"/>
   </g>
 
-  <path d="M 17,17.5 C 27,23 36,28 45,31.7" fill="none" stroke="url(#traceUp)" stroke-width="2.9" stroke-linecap="round"/>
-  <path d="M 45,32.3 C 36,36 27,41 17,46.5" fill="none" stroke="url(#traceDown)" stroke-width="2.9" stroke-linecap="round"/>
+  <path d="M 17,17.5 C 27,23 36,28 45,31.7" fill="none" stroke="url(#traceUp)" stroke-width="2.45" stroke-linecap="round"/>
+  <path d="M 45,32.3 C 36,36 27,41 17,46.5" fill="none" stroke="url(#traceDown)" stroke-width="2.45" stroke-linecap="round"/>
 
   <circle cx="45.2" cy="32" r="1.25" fill="#FFFAF0"/>
 </svg>
