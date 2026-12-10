@@ -20,7 +20,7 @@ import { AirPlayCasting, DlnaCasting } from './PlayerCasting'
 import { countBlockedDanmu } from './danmu-engine'
 import { errorText, useCatalogueRevision, useNotify, useRemote, useUser } from './state'
 import { back, episodePath, go, registerBackHandler } from './router'
-import { bufferedRanges, playbackBuffer, playbackHistory, playbackProgress, qualityLevelIndex, resolutionQuality } from './player-model'
+import { bufferedRanges, lineChoices, playbackBuffer, playbackHistory, playbackProgress, qualityLevelIndex, resolutionQuality } from './player-model'
 import { createFrameRateState, sampleFrameRate } from './playback-adaptation'
 import { playbackPreferences as sessionPreferences } from './playback-preferences'
 import { StartupWatchdog } from './startup-watchdog'
@@ -259,6 +259,8 @@ function PlayerMedia({
   const [levels, setLevels] = useState<{ quality: Quality; index: number; bitrate: number }[]>([])
   const [actualQuality, setActualQuality] = useState<Quality | undefined>()
   const hasAlternative = (lines?.list.length ?? 0) > 1
+  // Playable routes first, then the rest: the picker stays reachable when only one route carries the episode.
+  const lineItems = lineChoices(lines?.list ?? [], lines?.all)
   const bridgingActiveLine = Boolean(bridgeActive.current && sourceHealthy.current && activeSource.current && started.current && video.current)
   const upcoming = nextEpisode(item, episode)
   const hasNext = upcoming !== undefined
@@ -1278,7 +1280,7 @@ function PlayerMedia({
         {mini && <div className="player__mini-actions">
           <SelectMenu className="btn btn--ghost" label={t.player.speed} side="top" value={speed} items={SPEEDS.map(value => ({ value, label: speedLabel(value) }))} onChange={changeSpeed}>{speedButtonLabel(speed)}</SelectMenu>
           {choices.length > 1 && <SelectMenu className="btn btn--ghost" label={t.player.quality} side="top" value={actualQuality ?? currentMedia?.quality ?? quality} items={choices.map(value => ({ value, label: value }))} onChange={changeQuality}>{actualQuality ?? currentMedia?.quality ?? t.player.quality}</SelectMenu>}
-          {lines && lines.list.length > 1 && <SelectMenu className="btn btn--ghost" label={extra.line} side="top" value={lines.current ?? ''} items={lines.list.map(entry => ({ value: entry.key, label: entry.name }))} onChange={changeLine}>{extra.line}</SelectMenu>}
+          {lineItems.length > 1 && <SelectMenu className="btn btn--ghost" label={extra.line} side="top" value={lines?.current ?? ''} items={lineItems.map(entry => ({ value: entry.key, label: entry.name }))} onChange={changeLine}>{extra.line}</SelectMenu>}
         </div>}
         <div className="player__danmu-wrap">
           <IconButton name="subtitles" className={`player__danmu-btn${danmuEnabled ? ' player__danmu-btn--on' : ''}`} label={danmuEnabled ? extra.danmuOff : extra.danmuOn} shortcut="D" onClick={toggleDanmu} side="top" />
@@ -1288,7 +1290,7 @@ function PlayerMedia({
         {!mini && item.episodes && <Dialog.Trigger className="btn btn--ghost">{t.player.episodes}</Dialog.Trigger>}
         {!mini && <SelectMenu className="btn btn--ghost" label={t.player.speed} side="top" value={speed} items={SPEEDS.map(value => ({ value, label: speedLabel(value) }))} onChange={changeSpeed}>{speedButtonLabel(speed)}</SelectMenu>}
         {!mini && choices.length > 1 && <SelectMenu className="btn btn--ghost" label={t.player.quality} side="top" value={actualQuality ?? currentMedia?.quality ?? quality} items={choices.map(value => ({ value, label: value }))} onChange={changeQuality}>{actualQuality ?? currentMedia?.quality ?? t.player.quality}</SelectMenu>}
-        {!mini && lines && lines.list.length > 1 && <SelectMenu className="btn btn--ghost" label={extra.line} side="top" value={lines.current ?? ''} items={lines.list.map(entry => ({ value: entry.key, label: entry.name }))} onChange={changeLine}>{extra.line}</SelectMenu>}
+        {!mini && lineItems.length > 1 && <SelectMenu className="btn btn--ghost" label={extra.line} side="top" value={lines?.current ?? ''} items={lineItems.map(entry => ({ value: entry.key, label: entry.name }))} onChange={changeLine}>{extra.line}</SelectMenu>}
         {!embedded && document.pictureInPictureEnabled && <IconButton name="pip" label={t.player.pip} onClick={() => void pip()} disabled={!ready} side="top" />}
         {!mobileFullscreen && <IconButton name={fullscreen ? 'fullscreen-exit' : 'fullscreen'} label={fullscreen ? t.player.exitFullscreen : t.player.fullscreen} shortcut="F" onClick={toggleFullscreen} side="top" />}
       </div></div>

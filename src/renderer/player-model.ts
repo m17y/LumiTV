@@ -38,3 +38,14 @@ export function qualityLevelIndex(levels: Array<{ quality?: Quality; index: numb
   if (!matches.length) return undefined
   return matches.reduce((best, level) => (level.bitrate ?? 0) > (best.bitrate ?? 0) ? level : best).index
 }
+
+/**
+ * The entries of the line picker: every route the viewer can switch to, with the routes that
+ * carry this episode first. The picker must keep offering the other routes even when only one
+ * of them can play the current episode, otherwise choosing it strands the viewer with no way back.
+ */
+export function lineChoices(playable: { key: string; name: string }[], all?: { key: string; name: string }[]): { key: string; name: string }[] {
+  if (!all?.length) return playable
+  const known = new Set(playable.map(entry => entry.key))
+  return [...playable, ...all.filter(entry => !known.has(entry.key))]
+}

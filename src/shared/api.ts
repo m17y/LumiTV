@@ -28,7 +28,7 @@ export type Credit = Person & { id?: string; photo?: string }
 export type Detail = MediaItem & { people?: Credit[] }
 export type PersonInfo = { id: string; name: string; photo?: string }
 /** The sources that carry an episode, best first, and the one it is playing from. */
-export type PlaySources = { current?: string; list: { key: string; name: string }[] }
+export type PlaySources = { current?: string; list: { key: string; name: string }[]; all?: { key: string; name: string }[] }
 export type WindowState = { maximized: boolean; fullscreen: boolean }
 export type StateAction =
   | { type: 'favorite'; id: string }

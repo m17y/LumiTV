@@ -649,7 +649,10 @@ export class PlaybackService {
     const list = [...new Map(attempts.map(attempt => [attempt.source.key, { key: attempt.source.key, name: attempt.source.name }])).values()]
     const key = episodeKey ?? this.keyAt(result.items, episode, single)
     const current = (key ? this.selected.get(item.id + ':' + key) : undefined) ?? this.selected.get(item.id + ':' + episode)
-    return { list, ...(current && list.some(entry => entry.key === current) ? { current } : {}) }
+    // Every enabled route, whether or not it carries this episode: the picker must stay reachable
+    // even when only one route can play the episode, or switching away strands the viewer.
+    const all = enabledSources((await this.loadDefaultRules()).sources, pool).map(source => ({ key: source.key, name: source.name }))
+    return { list, all, ...(current && (list.some(entry => entry.key === current) || all.some(entry => entry.key === current)) ? { current } : {}) }
   }
 
   private episodeAttempts(candidates: Candidate[], episode: number, single: boolean, episodeKey?: string) {
