@@ -1,0 +1,155 @@
+{
+  "name": "lumitv-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LumiTV 影视桌面客户端",
+  "author": "LumiTV",
+  "main": "out/main/index.js",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "versions:sync": "node scripts/versions.mjs sync",
+    "versions:check": "node scripts/versions.mjs check",
+    "dev": "npm run versions:sync && electron-vite dev",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:release": "node --test scripts/ci-release.test.mjs",
+    "test:media": "python scripts/generate-fixture-hls.py",
+    "build": "npm run versions:sync && npm run typecheck && electron-vite build",
+    "build:bundle": "npm run versions:sync && electron-vite build",
+    "build:mobile": "npm run versions:sync && vite build --config vite.mobile.config.ts",
+    "build:tvbox": "vite build --config vite.tvbox.config.ts",
+    "preview": "electron-vite preview",
+    "pack": "npm run build && electron-builder --dir",
+    "dist": "npm run build && electron-builder --win nsis --x64",
+    "dist:win": "npm run build:bundle && electron-builder --win nsis --x64",
+    "dist:mac": "npm run build:bundle && electron-builder --mac dmg --arm64 --x64",
+    "dist:mac:arm64": "npm run build:bundle && electron-builder --mac dmg --arm64",
+    "dist:mac:x64": "npm run build:bundle && electron-builder --mac dmg --x64",
+    "dist:linux": "npm run build:bundle && electron-builder --linux AppImage deb --x64",
+    "test:e2e": "playwright test --project=desktop-live",
+    "test:e2e:fixture": "playwright test --project=desktop-fixture",
+    "test:e2e:mobile": "playwright test --config=playwright.mobile.config.ts",
+    "audit:ads": "esbuild scripts/audit-ads.ts --bundle --platform=node --format=cjs --log-level=warning --outfile=.tmp/audit-ads.cjs && node .tmp/audit-ads.cjs",
+    "probe:filters": "esbuild scripts/probe-filters.ts --bundle --platform=node --format=cjs --log-level=warning --outfile=.tmp/probe-filters.cjs && node .tmp/probe-filters.cjs",
+    "probe:start": "esbuild scripts/probe-start.ts --bundle --platform=node --format=cjs --log-level=warning --outfile=.tmp/probe-start.cjs && node .tmp/probe-start.cjs",
+    "probe:health": "esbuild scripts/probe-source-health.ts --bundle --platform=node --format=cjs --log-level=warning --outfile=.tmp/probe-source-health.cjs && node .tmp/probe-source-health.cjs",
+    "check:rules": "esbuild scripts/check-rule-literals.ts --bundle --platform=node --format=cjs --log-level=warning --outfile=.tmp/check-rule-literals.cjs && node .tmp/check-rule-literals.cjs",
+    "probe:sources": "esbuild scripts/probe-sources.ts --bundle --platform=node --format=cjs --log-level=warning --outfile=.tmp/probe-sources.cjs && node .tmp/probe-sources.cjs",
+    "probe:startup": "node scripts/probe-startup.mjs",
+    "sync:search-titles": "esbuild scripts/sync-search-titles.ts --bundle --platform=node --format=cjs --log-level=warning --outfile=.tmp/sync-search-titles.cjs && node .tmp/sync-search-titles.cjs"
+  },
+  "build": {
+    "appId": "com.liuying.desktop",
+    "productName": "LumiTV",
+    "directories": {
+      "output": "release",
+      "buildResources": "resources"
+    },
+    "files": [
+      "out/**/*",
+      "resources/**/*",
+      "package.json",
+      "LICENSE",
+      "THIRD_PARTY_NOTICES.md",
+      "!node_modules/**/*"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "resources/app-icon.png",
+      "signExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "differentialPackage": false,
+      "artifactName": "LumiTV-${version}-Setup.${ext}"
+    },
+    "mac": {
+      "category": "public.app-category.entertainment",
+      "icon": "resources/app-icon.png",
+      "identity": "-",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "LumiTV-${version}-mac-${arch}.${ext}"
+    },
+    "dmg": {
+      "title": "LumiTV ${version}",
+      "format": "ULFO",
+      "sign": false,
+      "writeUpdateInfo": false
+    },
+    "linux": {
+      "category": "AudioVideo;Video",
+      "icon": "resources/app-icon.png",
+      "maintainer": "LumiTV",
+      "desktop": {
+        "entry": {
+          "Name": "LumiTV",
+          "Comment": "LumiTV 影视桌面客户端",
+          "Categories": "AudioVideo;Video;",
+          "StartupWMClass": "LumiTV"
+        }
+      },
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "LumiTV-${version}-linux-${arch}.${ext}"
+    }
+  },
+  "dependencies": {
+    "@base-ui/react": "1.9.0",
+    "@fontsource-variable/inter": "5.3.0",
+    "@fontsource-variable/noto-sans-sc": "5.3.1",
+    "@jitl/quickjs-wasmfile-release-asyncify": "0.32.0",
+    "@jitl/quickjs-wasmfile-release-sync": "0.32.0",
+    "@xmldom/xmldom": "0.9.12",
+    "crypto-js": "4.2.0",
+    "hls.js": "1.7.4",
+    "linkedom": "0.18.12",
+    "quickjs-emscripten-core": "0.32.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@csstools/postcss-cascade-layers": "5.0.2",
+    "@playwright/test": "1.65.1",
+    "@types/node": "24.19.2",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "5.2.0",
+    "electron": "45.3.2",
+    "electron-builder": "26.18.0",
+    "electron-vite": "6.0.0",
+    "pinyin-pro": "3.29.5",
+    "typescript": "5.9.3",
+    "vite": "7.3.8",
+    "vitest": "5.1.0"
+  }
+}

@@ -1,0 +1,18 @@
+Android mobile native dependencies
+
+Apache License, Version 2.0 (Apache-2.0.txt)
+
+  AndroidX and Android Architecture Components
+  Kotlin standard library, coroutines and JetBrains Annotations
+  Gson and Error Prone annotations
+  OkHttp and Okio
+
+Other licenses:
+
+  OkHttp includes data compiled from the Public Suffix List, under the Mozilla
+  Public License 2.0. See OkHttp-Public-Suffix-NOTICE.txt and MPL-2.0.txt.
+
+  The Brotli decoder is distributed under the MIT license. See Brotli-MIT.txt.
+
+  jsoup and SLF4J use their respective MIT licenses. See jsoup-MIT.txt
+  and SLF4J-MIT.txt.

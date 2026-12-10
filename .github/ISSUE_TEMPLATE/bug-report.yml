@@ -1,0 +1,85 @@
+name: 问题反馈
+description: 反馈闪退、播放异常、界面或操作问题。
+title: "[问题] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提交前请先搜索已有 Issues，有相同问题时可在原 Issue 补充信息。
+
+        内置第三方源仅用于测试播放器框架。作者无法保证片源稳定或无广告，请勿轻信片源中的广告或弹窗。
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 问题发生的平台
+      description: 请选择能复现问题的平台。多个平台出现同一问题时可以多选。
+      multiple: true
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - Android 手机或平板
+        - iPhone（iOS）
+        - iPad（iPadOS）
+        - Android TV 或机顶盒
+        - 其他（请在设备信息中注明）
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: 设备型号和系统版本
+      placeholder: 例如小米 14，Android 15
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: PandaTv 版本
+      description: 请填写应用设置中显示的版本号。若使用开发构建，可填写提交号。
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 从打开应用开始写清如何触发，并说明是必现还是偶发。
+      placeholder: |
+        1. 打开……
+        2. 选择……
+        3. 点击……
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual-result
+    attributes:
+      label: 实际结果
+      description: 写出实际发生的情况。有报错时请附上报错文字。
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected-result
+    attributes:
+      label: 预期结果
+      description: 说明同样操作下你预期会发生什么。
+    validations:
+      required: true
+
+  - type: textarea
+    id: playback
+    attributes:
+      label: 播放信息（选填）
+      description: 如与播放有关，请填写片名、集数、线路名称、出问题时的播放进度和切换线路后的结果。
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 截图、录屏或日志（选填）
+      description: Issue 是公开的。上传前请遮盖账号、令牌、Cookie 及含登录信息的源地址。

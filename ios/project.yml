@@ -1,0 +1,75 @@
+name: Panda
+options:
+  deploymentTarget:
+    iOS: "15.0"
+    macOS: "13.0"
+  developmentLanguage: zh-Hans
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Panda:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes:
+          - WebBundle
+          - WebBundle/**
+      - path: App/WebBundle
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.panda.ios
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MACCATALYST: NO
+        INFOPLIST_FILE: Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES: YES
+  PandaTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: Panda
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.panda.ios.tests
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MACCATALYST: NO
+        GENERATE_INFOPLIST_FILE: YES
+  PandaCoreTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: App/LocalProxyServer.swift
+        group: App
+      - path: App/PublicRouteProxy.swift
+        group: App
+      - path: Tests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.panda.ios.core-tests
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGNING_REQUIRED: NO
+schemes:
+  Panda:
+    build:
+      targets:
+        Panda: all
+    test:
+      language: zh-Hans
+      region: CN
+      targets: [PandaTests]
+  PandaCoreTests:
+    build:
+      targets:
+        PandaCoreTests: [test]
+    test:
+      language: zh-Hans
+      region: CN
+      targets: [PandaCoreTests]

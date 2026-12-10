@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "target": "ES2023", "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext", "moduleResolution": "Bundler", "jsx": "react-jsx",
+    "strict": true, "esModuleInterop": true, "skipLibCheck": true,
+    "resolveJsonModule": true, "allowImportingTsExtensions": true,
+    "noEmit": true, "types": ["node", "vite/client"]
+  },
+  "include": ["src", "tests", "e2e", "electron.vite.config.ts", "vite.mobile.config.ts", "vite.tvbox.config.ts", "vitest.config.ts", "playwright.config.ts", "playwright.mobile.config.ts"],
+  "exclude": ["node_modules", "e2e/fixtures"]
+}

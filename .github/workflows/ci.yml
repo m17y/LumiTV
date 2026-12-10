@@ -1,0 +1,126 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      run-desktop:
+        description: Build and verify Windows, Linux, and macOS desktop packages
+        type: boolean
+        default: true
+      run-tv:
+        description: Build and verify Android TV APK
+        type: boolean
+        default: true
+      run-android:
+        description: Build and verify Android Phone & Tablet APK
+        type: boolean
+        default: true
+      run-ios:
+        description: Build and verify Universal iOS & iPadOS IPA and unit tests
+        type: boolean
+        default: true
+      all-mac-archs:
+        description: Build both macOS arm64 and x64 DMGs (CI defaults to arm64 only)
+        type: boolean
+        default: false
+      ios-test-mode:
+        description: iOS unit test mode (unit = fast native PandaCoreTests, simulator = iOS Simulator, none = IPA only)
+        type: choice
+        default: unit
+        options:
+          - unit
+          - simulator
+          - none
+      signed-tv:
+        description: Sign the TV APK with the existing release key
+        type: boolean
+        default: false
+      signed-android:
+        description: Sign the Android mobile APK with the release key
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Detect changed targets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      desktop: ${{ steps.filter.outputs.desktop }}
+      tv: ${{ steps.filter.outputs.tv }}
+      android: ${{ steps.filter.outputs.android }}
+      ios: ${{ steps.filter.outputs.ios }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name != 'workflow_dispatch'
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: scripts/changed-targets.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: github.event_name != 'workflow_dispatch'
+        with:
+          node-version: '24'
+      - name: Classify changed paths
+        id: filter
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            echo "desktop=${{ inputs.run-desktop }}" >> "$GITHUB_OUTPUT"
+            echo "tv=${{ inputs.run-tv }}" >> "$GITHUB_OUTPUT"
+            echo "android=${{ inputs.run-android }}" >> "$GITHUB_OUTPUT"
+            echo "ios=${{ inputs.run-ios }}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            git fetch --no-tags --filter=blob:none origin "${{ github.base_ref }}" || true
+            CHANGED=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" || git diff --name-only HEAD~1 HEAD || true)
+          else
+            BEFORE="${{ github.event.before }}"
+            if [[ -n "$BEFORE" && "$BEFORE" != "0000000000000000000000000000000000000000" ]] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+              CHANGED=$(git diff --name-only "$BEFORE..HEAD" 2>/dev/null || true)
+            else
+              CHANGED=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || true)
+            fi
+          fi
+
+          echo "Changed files:"
+          echo "$CHANGED"
+
+          printf '%s\n' "$CHANGED" | node scripts/changed-targets.mjs >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true' || needs.changes.outputs.tv == 'true' || needs.changes.outputs.android == 'true' || needs.changes.outputs.ios == 'true'
+    uses: ./.github/workflows/build.yml
+    with:
+      run-desktop: ${{ needs.changes.outputs.desktop == 'true' }}
+      run-tv: ${{ needs.changes.outputs.tv == 'true' }}
+      run-android: ${{ needs.changes.outputs.android == 'true' }}
+      run-ios: ${{ needs.changes.outputs.ios == 'true' }}
+      mac-arch: ${{ github.event_name == 'workflow_dispatch' && inputs.all-mac-archs && 'all' || 'arm64' }}
+      ios-test-mode: ${{ github.event_name == 'workflow_dispatch' && inputs.ios-test-mode || 'simulator' }}
+      signed-tv: ${{ github.event_name == 'workflow_dispatch' && inputs.signed-tv }}
+      signed-android: ${{ github.event_name == 'workflow_dispatch' && inputs.signed-android }}
+    secrets:
+      TV_KEYSTORE_BASE64: ${{ secrets.TV_KEYSTORE_BASE64 }}
+      TV_STORE_PASSWORD: ${{ secrets.TV_STORE_PASSWORD }}
+      TV_KEY_ALIAS: ${{ secrets.TV_KEY_ALIAS }}
+      TV_KEY_PASSWORD: ${{ secrets.TV_KEY_PASSWORD }}
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}

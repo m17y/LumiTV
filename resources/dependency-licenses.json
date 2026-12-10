@@ -1,0 +1,314 @@
+[
+  {
+    "name": "@babel/runtime",
+    "version": "8.1.2",
+    "license": "MIT",
+    "files": [
+      "licenses/_babel_runtime/LICENSE"
+    ]
+  },
+  {
+    "name": "@base-ui/react",
+    "version": "1.9.0",
+    "license": "MIT",
+    "files": [
+      "licenses/_base-ui_react/LICENSE"
+    ]
+  },
+  {
+    "name": "@base-ui/utils",
+    "version": "0.5.0",
+    "license": "MIT",
+    "files": [
+      "licenses/_base-ui_utils/LICENSE"
+    ]
+  },
+  {
+    "name": "@floating-ui/core",
+    "version": "1.8.0",
+    "license": "MIT",
+    "files": [
+      "licenses/_floating-ui_core/LICENSE"
+    ]
+  },
+  {
+    "name": "@floating-ui/dom",
+    "version": "1.8.0",
+    "license": "MIT",
+    "files": [
+      "licenses/_floating-ui_dom/LICENSE"
+    ]
+  },
+  {
+    "name": "@floating-ui/react-dom",
+    "version": "2.1.9",
+    "license": "MIT",
+    "files": [
+      "licenses/_floating-ui_react-dom/LICENSE"
+    ]
+  },
+  {
+    "name": "@floating-ui/utils",
+    "version": "0.2.12",
+    "license": "MIT",
+    "files": [
+      "licenses/_floating-ui_utils/LICENSE"
+    ]
+  },
+  {
+    "name": "@fontsource-variable/inter",
+    "version": "5.3.0",
+    "license": "OFL-1.1",
+    "files": [
+      "licenses/_fontsource-variable_inter/LICENSE"
+    ]
+  },
+  {
+    "name": "@fontsource-variable/noto-sans-sc",
+    "version": "5.3.1",
+    "license": "OFL-1.1",
+    "files": [
+      "licenses/_fontsource-variable_noto-sans-sc/LICENSE"
+    ]
+  },
+  {
+    "name": "@jitl/quickjs-ffi-types",
+    "version": "0.32.0",
+    "license": "MIT",
+    "files": [
+      "licenses/_jitl_quickjs-ffi-types/LICENSE"
+    ]
+  },
+  {
+    "name": "@jitl/quickjs-wasmfile-release-asyncify",
+    "version": "0.32.0",
+    "license": "MIT",
+    "files": [
+      "licenses/_jitl_quickjs-wasmfile-release-asyncify/LICENSE"
+    ]
+  },
+  {
+    "name": "@jitl/quickjs-wasmfile-release-sync",
+    "version": "0.32.0",
+    "license": "MIT",
+    "files": [
+      "licenses/_jitl_quickjs-wasmfile-release-sync/LICENSE"
+    ]
+  },
+  {
+    "name": "@types/react",
+    "version": "19.3.0",
+    "license": "MIT",
+    "files": [
+      "licenses/_types_react/LICENSE"
+    ]
+  },
+  {
+    "name": "@xmldom/xmldom",
+    "version": "0.9.12",
+    "license": "MIT",
+    "files": [
+      "licenses/_xmldom_xmldom/LICENSE"
+    ]
+  },
+  {
+    "name": "boolbase",
+    "version": "1.0.0",
+    "license": "ISC",
+    "files": [
+      "licenses/boolbase/LICENSE"
+    ]
+  },
+  {
+    "name": "crypto-js",
+    "version": "4.2.0",
+    "license": "MIT",
+    "files": [
+      "licenses/crypto-js/LICENSE"
+    ]
+  },
+  {
+    "name": "css-select",
+    "version": "5.2.2",
+    "license": "BSD-2-Clause",
+    "files": [
+      "licenses/css-select/LICENSE"
+    ]
+  },
+  {
+    "name": "css-what",
+    "version": "6.2.2",
+    "license": "BSD-2-Clause",
+    "files": [
+      "licenses/css-what/LICENSE"
+    ]
+  },
+  {
+    "name": "cssom",
+    "version": "0.5.0",
+    "license": "MIT",
+    "files": [
+      "licenses/cssom/LICENSE.txt"
+    ]
+  },
+  {
+    "name": "csstype",
+    "version": "3.2.3",
+    "license": "MIT",
+    "files": [
+      "licenses/csstype/LICENSE"
+    ]
+  },
+  {
+    "name": "dom-serializer",
+    "version": "2.0.0",
+    "license": "MIT",
+    "files": [
+      "licenses/dom-serializer/LICENSE"
+    ]
+  },
+  {
+    "name": "domelementtype",
+    "version": "2.3.0",
+    "license": "BSD-2-Clause",
+    "files": [
+      "licenses/domelementtype/LICENSE"
+    ]
+  },
+  {
+    "name": "domhandler",
+    "version": "5.0.3",
+    "license": "BSD-2-Clause",
+    "files": [
+      "licenses/domhandler/LICENSE"
+    ]
+  },
+  {
+    "name": "domutils",
+    "version": "3.2.2",
+    "license": "BSD-2-Clause",
+    "files": [
+      "licenses/domutils/LICENSE"
+    ]
+  },
+  {
+    "name": "entities",
+    "version": "4.5.0",
+    "license": "BSD-2-Clause",
+    "files": [
+      "licenses/entities/LICENSE"
+    ]
+  },
+  {
+    "name": "hls.js",
+    "version": "1.7.4",
+    "license": "Apache-2.0",
+    "files": [
+      "licenses/hls.js/LICENSE"
+    ]
+  },
+  {
+    "name": "html-escaper",
+    "version": "3.0.3",
+    "license": "MIT",
+    "files": [
+      "licenses/html-escaper/LICENSE.txt"
+    ]
+  },
+  {
+    "name": "htmlparser2",
+    "version": "10.1.0",
+    "license": "MIT",
+    "files": [
+      "licenses/htmlparser2/LICENSE"
+    ]
+  },
+  {
+    "name": "entities",
+    "version": "7.0.1",
+    "license": "BSD-2-Clause",
+    "files": [
+      "licenses/entities/LICENSE"
+    ]
+  },
+  {
+    "name": "linkedom",
+    "version": "0.18.12",
+    "license": "ISC",
+    "files": [
+      "licenses/linkedom/LICENSE"
+    ]
+  },
+  {
+    "name": "nth-check",
+    "version": "2.1.1",
+    "license": "BSD-2-Clause",
+    "files": [
+      "licenses/nth-check/LICENSE"
+    ]
+  },
+  {
+    "name": "quickjs-emscripten-core",
+    "version": "0.32.0",
+    "license": "MIT",
+    "files": [
+      "licenses/quickjs-emscripten-core/LICENSE"
+    ]
+  },
+  {
+    "name": "react",
+    "version": "19.3.1",
+    "license": "MIT",
+    "files": [
+      "licenses/react/LICENSE"
+    ]
+  },
+  {
+    "name": "react-dom",
+    "version": "19.3.1",
+    "license": "MIT",
+    "files": [
+      "licenses/react-dom/LICENSE"
+    ]
+  },
+  {
+    "name": "reselect",
+    "version": "5.3.0",
+    "license": "MIT",
+    "files": [
+      "licenses/reselect/LICENSE"
+    ]
+  },
+  {
+    "name": "scheduler",
+    "version": "0.28.0",
+    "license": "MIT",
+    "files": [
+      "licenses/scheduler/LICENSE"
+    ]
+  },
+  {
+    "name": "uhyphen",
+    "version": "0.2.0",
+    "license": "ISC",
+    "files": [
+      "licenses/uhyphen/LICENSE"
+    ]
+  },
+  {
+    "name": "use-sync-external-store",
+    "version": "1.7.0",
+    "license": "MIT",
+    "files": [
+      "licenses/use-sync-external-store/LICENSE"
+    ]
+  },
+  {
+    "name": "electron",
+    "version": "45.3.2",
+    "license": "MIT",
+    "files": [
+      "licenses/electron/LICENSE"
+    ]
+  }
+]

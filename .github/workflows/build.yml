@@ -1,0 +1,644 @@
+name: Build packages
+
+on:
+  workflow_call:
+    inputs:
+      release-tag:
+        description: Expected desktop version tag; empty for CI builds
+        type: string
+        default: ''
+      run-desktop:
+        type: boolean
+        default: true
+      run-tv:
+        type: boolean
+        default: true
+      run-android:
+        type: boolean
+        default: true
+      run-ios:
+        type: boolean
+        default: false
+      mac-arch:
+        description: "macOS architectures to build: 'arm64' (fast CI) or 'all' (arm64 + x64 for release)"
+        type: string
+        default: 'arm64'
+      ios-test-mode:
+        description: "iOS test scope: 'unit' (fast native PandaCoreTests, default), 'simulator' (iOS Simulator PandaTests), or 'none'"
+        type: string
+        default: 'unit'
+      test-profile:
+        description: "Desktop verification profile: 'ci' (full Windows E2E) or 'release' (fast packaging smoke E2E)"
+        type: string
+        default: 'ci'
+      signed-tv:
+        type: boolean
+        default: false
+      signed-android:
+        type: boolean
+        default: false
+    secrets:
+      TV_KEYSTORE_BASE64:
+        required: false
+      TV_STORE_PASSWORD:
+        required: false
+      TV_KEY_ALIAS:
+        required: false
+      TV_KEY_PASSWORD:
+        required: false
+      ANDROID_KEYSTORE_BASE64:
+        required: false
+      ANDROID_STORE_PASSWORD:
+        required: false
+      ANDROID_KEY_ALIAS:
+        required: false
+      ANDROID_KEY_PASSWORD:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: inputs.run-desktop || inputs.run-android || inputs.run-ios
+    name: TypeScript and Web Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PANDA_RELEASE_TAG: ${{ inputs.release-tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            /*
+            !/docs/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Check versions and use public registries
+        run: node scripts/ci-release.mjs prepare
+      - run: npm ci --ignore-scripts --no-audit --no-fund --prefer-offline
+      - run: npm run typecheck
+      - run: npm run check:rules
+      - run: npm run build:mobile
+      - name: Test the production mobile bundle
+        if: inputs.run-android || inputs.run-ios
+        run: |
+          npx playwright install --with-deps chromium webkit
+          npm run test:e2e:mobile
+      - run: npm test
+      - run: npm run test:release
+
+  windows:
+    if: inputs.run-desktop
+    name: Windows x64
+    runs-on: windows-2025
+    timeout-minutes: 25
+    env:
+      PANDA_RELEASE_TAG: ${{ inputs.release-tag }}
+      PANDA_E2E_EVIDENCE_DIR: .tmp/ci-evidence
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            /*
+            !/docs/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Check versions and use public registries
+        id: metadata
+        run: node scripts/ci-release.mjs prepare
+      - name: Cache Electron and builder artifacts
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/AppData/Local/electron/Cache
+            ~/AppData/Local/electron-builder/Cache
+          key: electron-win-v1-${{ steps.metadata.outputs.electron_version }}-${{ steps.metadata.outputs.electron_builder_version }}
+          restore-keys: electron-win-v1-
+      - run: npm ci --ignore-scripts --no-audit --no-fund --prefer-offline
+      - name: Build installer without implicit publishing
+        run: npm run dist:win -- --publish never
+      - name: Inspect packaged application
+        run: node scripts/asar-check.cjs release/win-unpacked/resources/app.asar
+      - name: Cache offline playback media
+        id: fixture-media
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .tmp/quality-fixtures/media
+          key: fixture-media-v1-${{ hashFiles('scripts/generate-fixture-hls.py') }}
+      - name: Generate moving AV transport inputs
+        if: steps.fixture-media.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $fixtureTools = Join-Path $env:RUNNER_TEMP 'fixture-tools'
+          python -m venv $fixtureTools
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $fixturePython = Join-Path $fixtureTools 'Scripts/python.exe'
+          & $fixturePython -m pip --disable-pip-version-check -q install imageio-ffmpeg==0.6.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $fixturePython scripts/generate-fixture-hls.py
+      - name: Offline UI, playback and danmu regression (CI gate, parallel)
+        if: inputs.test-profile != 'release'
+        run: npx playwright test --project=desktop-fixture --workers=2
+        env:
+          PANDA_E2E_SILENT_OUTPUT: '2'
+      - name: Verify native Windows Electron launch, danmu playback and updates (release smoke)
+        if: inputs.test-profile == 'release'
+        run: npx playwright test --project=desktop-fixture -g "desktop player loads danmu|settings checks and downloads"
+        env:
+          PANDA_E2E_SILENT_OUTPUT: '2'
+      - name: Collect Windows installer
+        run: node scripts/ci-release.mjs collect-windows
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-dist
+          path: .tmp/ci-dist/*
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+      - name: Upload test diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-diagnostics
+          include-hidden-files: true
+          path: |
+            .tmp/playwright-report/
+            .tmp/e2e-results/
+            .tmp/e2e-reports/
+            .tmp/quality-fixtures/runs/
+            .tmp/quality-fixtures/media/manifest.json
+            .tmp/ci-evidence/
+          retention-days: 7
+
+  linux:
+    if: inputs.run-desktop
+    name: Linux x64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PANDA_RELEASE_TAG: ${{ inputs.release-tag }}
+      PANDA_E2E_EVIDENCE_DIR: .tmp/ci-evidence
+      XZ_DEFAULTS: '-T0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            /*
+            !/docs/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Check versions and use public registries
+        id: metadata
+        run: node scripts/ci-release.mjs prepare
+      - name: Cache Electron and builder artifacts
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/electron
+            ~/.cache/electron-builder
+          key: electron-linux-v1-${{ steps.metadata.outputs.electron_version }}-${{ steps.metadata.outputs.electron_builder_version }}
+          restore-keys: electron-linux-v1-
+      - run: npm ci --ignore-scripts --no-audit --no-fund --prefer-offline
+      - name: Build Linux AppImage and deb packages
+        run: npm run dist:linux -- --publish never
+      - name: Inspect packaged application
+        run: node scripts/asar-check.cjs release/linux-unpacked/resources/app.asar
+      - name: Cache offline playback media
+        id: fixture-media
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .tmp/quality-fixtures/media
+          key: fixture-media-v1-${{ hashFiles('scripts/generate-fixture-hls.py') }}
+      - name: Generate moving AV transport inputs
+        if: steps.fixture-media.outputs.cache-hit != 'true'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/fixture-tools"
+          "$RUNNER_TEMP/fixture-tools/bin/pip" --disable-pip-version-check -q install imageio-ffmpeg==0.6.0
+          "$RUNNER_TEMP/fixture-tools/bin/python" scripts/generate-fixture-hls.py
+      - name: Verify native Linux Electron launch, danmu playback and updates
+        run: xvfb-run -a npx playwright test --project=desktop-fixture -g "desktop player loads danmu|settings checks and downloads"
+        env:
+          PANDA_E2E_SILENT_OUTPUT: '2'
+          PANDA_E2E_EXTRA_ARGS: '--no-sandbox --disable-gpu --disable-gpu-sandbox'
+          PANDA_UI_SHOTS_DIR: .tmp/ui-screenshots/linux
+      - name: Upload Linux UI screenshots
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-ui-screenshots
+          path: .tmp/ui-screenshots/linux/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Collect Linux packages
+        run: node scripts/ci-release.mjs collect-linux
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-dist
+          path: .tmp/ci-dist/*
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+      - name: Upload test diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-diagnostics
+          include-hidden-files: true
+          path: |
+            .tmp/playwright-report/
+            .tmp/e2e-results/
+            .tmp/quality-fixtures/runs/
+          retention-days: 7
+
+  apple:
+    if: inputs.run-desktop || inputs.run-ios
+    name: Apple (macOS & iOS)
+    # arm64 hosted jobs were cancelled before runner acquisition during this release.
+    # Intel still cross-builds both DMGs and the universal arm64 iOS IPA.
+    runs-on: macos-26-intel
+    timeout-minutes: 35
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_CLEANUP: '1'
+      HOMEBREW_NO_ENV_HINTS: '1'
+      PANDA_RELEASE_TAG: ${{ inputs.release-tag }}
+      PANDA_E2E_EVIDENCE_DIR: .tmp/ci-evidence
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      # PR builds also need the ad-hoc signature. This job receives no signing certificate.
+      CSC_FOR_PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            /*
+            !/docs/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Check versions and use public registries
+        id: metadata
+        run: node scripts/ci-release.mjs prepare
+      - name: Cache Electron and builder artifacts
+        if: inputs.run-desktop
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/Library/Caches/electron
+            ~/Library/Caches/electron-builder
+          key: electron-mac-v1-${{ (inputs.mac-arch == 'all' || inputs.test-profile == 'release') && 'all' || inputs.mac-arch }}-${{ steps.metadata.outputs.electron_version }}-${{ steps.metadata.outputs.electron_builder_version }}
+          restore-keys: |
+            electron-mac-v1-all-
+            electron-mac-v1-
+      - run: npm ci --ignore-scripts --no-audit --no-fund --prefer-offline
+
+      # --- iOS & iPadOS (fail-fast tests before IPA packaging & upload) ---
+      - name: '[iOS] Build shared mobile web bundle'
+        if: inputs.run-ios
+        run: |
+          npm run build:mobile
+          rm -rf ios/App/WebBundle
+          cp -R dist-mobile ios/App/WebBundle
+      - name: '[iOS] Install verified XcodeGen binary'
+        if: inputs.run-ios
+        run: bash scripts/install-xcodegen.sh
+      - name: '[iOS] Generate Xcode project'
+        if: inputs.run-ios
+        run: xcodegen generate --spec ios/project.yml
+      - name: '[iOS] Run native proxy unit tests (PandaCoreTests)'
+        if: inputs.run-ios && format('{0}', inputs.ios-test-mode) == 'unit'
+        run: |
+          xcodebuild test \
+            -project ios/Panda.xcodeproj \
+            -scheme PandaCoreTests \
+            -configuration Debug \
+            -destination 'platform=macOS' \
+            -derivedDataPath "$RUNNER_TEMP/ios-core-tests" \
+            -parallel-testing-enabled NO \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_REQUIRED=NO \
+            COMPILER_INDEX_STORE_ENABLE=NO
+      - name: '[iOS] Build and verify unsigned universal arm64 IPA (iPhone + iPad, iOS 15.0+)'
+        if: inputs.run-ios
+        run: bash ios/ci/package.sh "$RUNNER_TEMP/ios-dist"
+      - name: '[iOS] Select an available iPhone simulator'
+        if: inputs.run-ios && format('{0}', inputs.ios-test-mode) == 'simulator'
+        run: |
+          device=$(xcrun simctl list devices available -j | jq -er '
+            ([.devices | to_entries[] | select(.key | contains("SimRuntime.iOS")) | .value[] | select(.name | startswith("iPhone"))][0].udid)
+            // ([.devices | to_entries[] | select(.key | contains("SimRuntime.iOS")) | .value[]][0].udid)
+          ')
+          echo "Using preinstalled iOS simulator: $device"
+          echo "IOS_SIMULATOR=$device" >> "$GITHUB_ENV"
+      - name: '[iOS] Run native iOS simulator unit tests (PandaTests)'
+        if: inputs.run-ios && format('{0}', inputs.ios-test-mode) == 'simulator'
+        run: |
+          xcodebuild test \
+            -project ios/Panda.xcodeproj \
+            -scheme Panda \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,id=$IOS_SIMULATOR" \
+            -derivedDataPath "$RUNNER_TEMP/ios-sim-build" \
+            -parallel-testing-enabled NO \
+            -only-testing:PandaTests \
+            COMPILER_INDEX_STORE_ENABLE=NO
+      - name: '[iOS] Upload verified universal device IPA'
+        if: inputs.run-ios
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: LumiTV-iOS-unsigned
+          path: ${{ runner.temp }}/ios-dist/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      # --- macOS Desktop ---
+      - name: '[macOS] Build arm64 and x64 DMGs'
+        if: inputs.run-desktop && (inputs.mac-arch == 'all' || inputs.test-profile == 'release')
+        run: npm run dist:mac -- --publish never
+      - name: '[macOS] Build arm64 DMG (CI fast path)'
+        if: inputs.run-desktop && inputs.mac-arch != 'all' && inputs.test-profile != 'release'
+        run: npm run dist:mac:arm64 -- --publish never
+      - name: '[macOS] Verify ad-hoc code signatures'
+        if: inputs.run-desktop
+        run: |
+          apps=(release/mac-arm64/Panda.app)
+          if [[ "${{ inputs.mac-arch }}" == "all" || "${{ inputs.test-profile }}" == "release" ]]; then
+            apps+=(release/mac/Panda.app)
+          fi
+          for app in "${apps[@]}"; do
+            test -f "$app/Contents/_CodeSignature/CodeResources"
+            codesign --verify --deep --strict --verbose=2 "$app"
+            codesign --display --verbose=2 "$app" 2>&1 | grep -q 'Signature=adhoc'
+          done
+      - name: '[macOS] Inspect packaged applications'
+        if: inputs.run-desktop
+        run: |
+          node scripts/asar-check.cjs release/mac-arm64/Panda.app/Contents/Resources/app.asar
+          if [[ "${{ inputs.mac-arch }}" == "all" || "${{ inputs.test-profile }}" == "release" ]]; then
+            node scripts/asar-check.cjs release/mac/Panda.app/Contents/Resources/app.asar
+          fi
+      - name: '[macOS] Cache offline playback media'
+        if: inputs.run-desktop
+        id: fixture-media
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .tmp/quality-fixtures/media
+          key: fixture-media-v1-${{ hashFiles('scripts/generate-fixture-hls.py') }}
+      - name: '[macOS] Generate moving AV transport inputs'
+        if: inputs.run-desktop && steps.fixture-media.outputs.cache-hit != 'true'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/fixture-tools"
+          "$RUNNER_TEMP/fixture-tools/bin/pip" --disable-pip-version-check -q install imageio-ffmpeg==0.6.0
+          "$RUNNER_TEMP/fixture-tools/bin/python" scripts/generate-fixture-hls.py
+      - name: '[macOS] Verify native Electron launch, danmu playback and updates'
+        if: inputs.run-desktop
+        run: npx playwright test --project=desktop-fixture -g "desktop player loads danmu|settings checks and downloads"
+        env:
+          PANDA_E2E_SILENT_OUTPUT: '2'
+          PANDA_UI_SHOTS_DIR: .tmp/ui-screenshots/macos
+      - name: '[macOS] Upload UI screenshots'
+        if: inputs.run-desktop
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-ui-screenshots
+          path: .tmp/ui-screenshots/macos/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: '[macOS] Collect DMGs'
+        if: inputs.run-desktop
+        run: |
+          if [[ "${{ inputs.mac-arch }}" == "all" || "${{ inputs.test-profile }}" == "release" ]]; then
+            node scripts/ci-release.mjs collect-macos
+          else
+            PANDA_MAC_ARCH="${{ inputs.mac-arch }}" node scripts/ci-release.mjs collect-macos
+          fi
+      - name: '[macOS] Upload DMGs'
+        if: inputs.run-desktop
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-dist
+          path: .tmp/ci-dist/*
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+      - name: '[macOS] Upload test diagnostics'
+        if: failure() && inputs.run-desktop
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-diagnostics
+          include-hidden-files: true
+          path: |
+            .tmp/playwright-report/
+            .tmp/e2e-results/
+            .tmp/quality-fixtures/runs/
+          retention-days: 7
+
+  tv:
+    if: inputs.run-tv
+    name: Android TV (API 22+)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      PANDA_RELEASE_TAG: ${{ inputs.release-tag }}
+      PANDA_SIGNED_TV: ${{ inputs.signed-tv }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            /*
+            !/docs/*
+            /docs/evidence/
+            !/docs/evidence/*
+            /docs/evidence/manifest-*.m3u8
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Read build versions and use public registries
+        id: metadata
+        run: node scripts/ci-release.mjs prepare
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platforms;${{ steps.metadata.outputs.sdk_platform }} build-tools;${{ steps.metadata.outputs.build_tools }}
+          log-accepted-android-sdk-licenses: false
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          gradle-version: ${{ steps.metadata.outputs.gradle_version }}
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+      - name: Check desktop / TV golden vectors
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund --prefer-offline
+          node scripts/export-tv-vectors.mjs
+          git diff --exit-code -- tv/app/src/test/resources/golden-vectors.json tv/app/src/main/assets
+      - name: Build the TVBox JavaScript runtime
+        run: npm run build:tvbox
+      - name: Restore existing release key
+        if: inputs.signed-tv
+        run: node scripts/ci-release.mjs prepare-signing
+        env:
+          TV_KEYSTORE_BASE64: ${{ secrets.TV_KEYSTORE_BASE64 }}
+          TV_STORE_PASSWORD: ${{ secrets.TV_STORE_PASSWORD }}
+          TV_KEY_ALIAS: ${{ secrets.TV_KEY_ALIAS }}
+          TV_KEY_PASSWORD: ${{ secrets.TV_KEY_PASSWORD }}
+      - name: Unit tests, API compatibility lint and release APK
+        run: gradle -p tv --no-daemon --parallel --build-cache testDebugUnitTest lintRelease assembleRelease
+      - name: Verify TV APK assets
+        run: |
+          apk="tv/app/build/outputs/apk/release/$([ "$PANDA_SIGNED_TV" = "true" ] && echo app-release.apk || echo app-release-unsigned.apk)"
+          entries="$(unzip -Z1 "$apk")"
+          grep -Fx 'assets/play-sources.json' <<< "$entries"
+          unzip -p "$apk" assets/play-sources.json | cmp - resources/play-sources.json
+      - name: Verify release signature (including Android 5.1 v1 signing)
+        if: inputs.signed-tv
+        shell: bash
+        env:
+          BUILD_TOOLS: ${{ steps.metadata.outputs.build_tools }}
+        run: |
+          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose --print-certs tv/app/build/outputs/apk/release/app-release.apk > .tmp/apk-signature.txt
+          cat .tmp/apk-signature.txt
+          grep -F 'Verified using v1 scheme (JAR signing): true' .tmp/apk-signature.txt
+          grep -F 'Verified using v2 scheme (APK Signature Scheme v2): true' .tmp/apk-signature.txt
+          grep -Fi 'certificate SHA-256 digest: d49e8eaee47712b2dac54444ef627d53fd2bf302ddc67ecdcbd3d8d695073fcd' .tmp/apk-signature.txt
+      - name: Collect TV APK
+        run: node scripts/ci-release.mjs collect-tv
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tv-dist
+          path: .tmp/ci-dist/*
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+      - name: Remove signing material
+        if: always() && inputs.signed-tv
+        run: node scripts/ci-release.mjs clean-signing
+      - name: Upload test diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tv-diagnostics
+          path: |
+            tv/app/build/reports/
+            tv/app/build/test-results/
+          retention-days: 7
+
+  android:
+    if: inputs.run-android
+    name: Android Phone & Tablet (API 24+)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      PANDA_RELEASE_TAG: ${{ inputs.release-tag }}
+      PANDA_SIGNED_ANDROID: ${{ inputs.signed-android }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            /*
+            !/docs/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Read build versions and use public registries
+        id: metadata
+        run: node scripts/ci-release.mjs prepare
+      - run: npm ci --ignore-scripts --no-audit --no-fund --prefer-offline
+      - name: Build shared mobile web bundle into Android assets
+        run: |
+          npm run build:mobile
+          rm -rf android/app/src/main/assets/web
+          mkdir -p android/app/src/main/assets/web
+          cp -R dist-mobile/. android/app/src/main/assets/web/
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platforms;${{ steps.metadata.outputs.sdk_platform }} build-tools;${{ steps.metadata.outputs.build_tools }}
+          log-accepted-android-sdk-licenses: false
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          gradle-version: ${{ steps.metadata.outputs.gradle_version }}
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+      - name: Restore Android release signing key
+        if: inputs.signed-android
+        run: node scripts/ci-release.mjs prepare-signing-android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          TV_KEYSTORE_BASE64: ${{ secrets.TV_KEYSTORE_BASE64 }}
+          TV_STORE_PASSWORD: ${{ secrets.TV_STORE_PASSWORD }}
+          TV_KEY_ALIAS: ${{ secrets.TV_KEY_ALIAS }}
+          TV_KEY_PASSWORD: ${{ secrets.TV_KEY_PASSWORD }}
+      - name: Unit tests, API compatibility lint and release APK
+        run: gradle -p android --no-daemon --parallel --build-cache testDebugUnitTest lintRelease assembleRelease
+      - name: Verify embedded mobile web bundle inside APK
+        shell: bash
+        run: |
+          apk="android/app/build/outputs/apk/release/$([ "$PANDA_SIGNED_ANDROID" = "true" ] && echo app-release.apk || echo app-release-unsigned.apk)"
+          test -f "$apk"
+          entries="$(unzip -Z1 "$apk")"
+          grep -Fx 'assets/web/index.html' <<< "$entries"
+          grep -Fx 'assets/web/resources/play-sources.json' <<< "$entries"
+          unzip -p "$apk" assets/web/resources/play-sources.json | cmp - resources/play-sources.json
+      - name: Verify release signature
+        if: inputs.signed-android
+        shell: bash
+        env:
+          BUILD_TOOLS: ${{ steps.metadata.outputs.build_tools }}
+        run: |
+          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose --print-certs android/app/build/outputs/apk/release/app-release.apk > .tmp/android-apk-signature.txt
+          cat .tmp/android-apk-signature.txt
+          grep -F 'Verified using v2 scheme (APK Signature Scheme v2): true' .tmp/android-apk-signature.txt
+      - name: Collect Android Mobile APK
+        run: node scripts/ci-release.mjs collect-android
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-dist
+          path: .tmp/ci-dist/*
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+      - name: Remove signing material
+        if: always() && inputs.signed-android
+        run: node scripts/ci-release.mjs clean-signing-android
+      - name: Upload test diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-diagnostics
+          path: |
+            android/app/build/reports/
+            android/app/build/test-results/
+          retention-days: 7

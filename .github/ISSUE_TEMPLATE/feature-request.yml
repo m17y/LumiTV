@@ -1,0 +1,49 @@
+name: 功能建议
+description: 建议新增功能、改进已有功能或适配更多设备。
+title: "[建议] "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: 提交前请先搜索已有 Issues，有相同建议时可在原 Issue 补充你的使用场景。
+
+  - type: dropdown
+    id: platforms
+    attributes:
+      label: 适用平台
+      description: 可以多选。若建议适用于所有端，选择「全平台」即可。
+      multiple: true
+      options:
+        - 全平台
+        - Windows
+        - macOS
+        - Linux
+        - Android 手机或平板
+        - iPhone（iOS）
+        - iPad（iPadOS）
+        - Android TV 或机顶盒
+        - 其他或不确定
+    validations:
+      required: true
+
+  - type: textarea
+    id: use-case
+    attributes:
+      label: 使用场景和要解决的问题
+      description: 说明你在什么情况下需要这个功能，以及目前遇到的困难。
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 希望新增或改进的功能
+      description: 写清你希望增加或调整什么，以及使用时应如何操作或有什么效果。
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: 补充信息（选填）
+      description: 可附参考截图或示例。如果建议和特定设备有关，请补充设备型号和系统版本。上传前请遮盖个人信息。

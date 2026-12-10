@@ -1,0 +1,163 @@
+/* Electron window integration and desktop layout adjustments. */
+@layer base {
+  #root { height: 100%; }
+}
+
+@layer components {
+  .topbar, .player__top { -webkit-app-region: drag; }
+  .topbar a, .topbar button, .topbar input, .topbar .search,
+  .player__top button, .winctl, .menu, .dialog, .toast, .danmu-pop { -webkit-app-region: no-drag; }
+  /* macOS native traffic-light inset (hidden in fullscreen). */
+  .app[data-platform='darwin']:not([data-fullscreen]) .topbar {
+    padding-left: calc(var(--gutter) + 56px);
+    padding-right: var(--gutter);
+  }
+  .app[data-platform='darwin'][data-fullscreen] .topbar {
+    padding-right: var(--gutter);
+  }
+  .app[data-platform='darwin'] .scroll--page > .scroll__bar {
+    margin-top: var(--sp-05);
+  }
+  .search__panel .empty { padding: var(--sp-6) var(--sp-3); }
+  .search__panel .empty > .icon { width: var(--sp-6); height: var(--sp-6); }
+  .search__panel .list-loading { padding: var(--sp-4); }
+  .search__panel .empty__text { font-size: var(--fs-13); }
+  @media (max-width: 1160px) {
+    .topbar .search { flex: 0 1 auto; min-width: 0; transition: none; }
+    .topbar .search:focus-within, .topbar .search[data-open] { width: 300px; }
+    .topbar .search__panel { width: min(400px, calc(100vw - var(--gutter) * 2)); }
+  }
+  .toast[data-limited] { pointer-events: none; }
+  .player__handoff { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; opacity: 0; transition: opacity var(--dur-2) var(--ease-out); }
+  .player__handoff[data-visible] { opacity: 1; transition: none; }
+  .filters__expand { height: var(--control-sm); padding-inline: var(--sp-3); }
+  .icon-btn:disabled { pointer-events: none; opacity: .4; }
+  .dialog-shell { position: fixed; inset: 0; display: grid; place-items: center; padding: var(--sp-8); pointer-events: none; }
+  .dialog-shell > .dialog, .dialog-shell .winctl { pointer-events: auto; }
+  /* The window-control host must not take a grid row, or the panel is centred in the upper half. */
+  .dialog-shell > :not(.dialog) { display: contents; }
+  /* People. The design draws the avatar's ring under its content, where a photo covers it:
+     with a photo the ring is drawn over it, as the poster's is. The row takes the frame's height,
+     so that the photo has the frame's size and is fitted by the rule below; left to its content,
+     the row grows to a tall photo's height. */
+  .cast__avatar:has(> .img) { position: relative; grid-template-rows: 100%; }
+  /* Portraits are taller than the frame and the head is in their upper part: the photo is held by its top
+     (measured 2026-11-17 on 1121 portraits of 170 titles: held so, nine tenths of the head show in 93 % of
+     them; held by the middle, in 20 %). */
+  .cast__avatar > .img { object-position: 50% 0; }
+  .cast__avatar:has(> .img)::after { position: absolute; inset: 0; pointer-events: none; content: ''; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--c-line); }
+  /* Someone who leads to their works behaves as a card does. */
+  a.cast__item:focus-visible { outline: none; }
+  a.cast__item:focus-visible .cast__avatar { outline: 2px solid var(--c-accent); outline-offset: 2px; }
+  a.cast__item:hover .img { scale: 1.04; }
+  a.cast__item:hover .cast__avatar::after { box-shadow: inset 0 0 0 1px var(--c-line-2); }
+  .page__head--person { gap: var(--sp-5); align-items: center; justify-content: flex-start; }
+  .page__head--person > .cast__avatar { flex: none; margin-bottom: 0; }
+
+  .nav__item { padding-inline: var(--sp-3); }
+  .search__head { padding-inline: var(--sp-2); }
+  .search__chips { padding: var(--sp-1) var(--sp-2); }
+  .hotlist__item, .suggest__item { padding-inline: var(--sp-2); }
+  .field { padding-left: var(--sp-3); }
+  .field__hint { margin-right: var(--sp-1); }
+  .select { padding-left: var(--sp-3); }
+  .btn { padding-inline: var(--sp-4); }
+  .btn--lg { gap: var(--sp-2); padding-inline: var(--sp-6); }
+  .btn--sm { gap: var(--sp-1); padding-inline: var(--sp-3); }
+  .chip { padding-inline: var(--sp-3); }
+  .tag { padding-inline: var(--sp-1); }
+  .kbd { padding-inline: var(--sp-1); }
+  .tooltip { padding-inline: var(--sp-2); }
+  .menu { padding: var(--sp-1); }
+  .dialog { padding: var(--sp-6); }
+  .dialog__actions { gap: var(--sp-3); margin-top: var(--sp-6); }
+
+  .hero__kicker { gap: var(--sp-2); margin-bottom: var(--sp-3); }
+  .hero__pager { gap: var(--sp-2); }
+  .hero__thumb { width: clamp(64px, 6.4vw, 92px); }
+  .hero__actions { margin-top: var(--sp-6); }
+  .card__status { left: var(--sp-2); bottom: var(--sp-1); max-width: calc(100% - var(--sp-16)); }
+  .card__score { right: var(--sp-2); bottom: var(--sp-1); }
+  .card__title { margin-top: var(--sp-2); }
+  .card__play { right: var(--sp-2); bottom: var(--sp-2); }
+  .rank__item { gap: var(--sp-3); }
+  .eps { gap: var(--sp-2); }
+  .cast__avatar { margin-bottom: var(--sp-3); }
+  .feature { grid-template-columns: clamp(148px, 8vw, 200px) minmax(0, 1fr); }
+  .filters { gap: var(--sp-1); }
+  .detail__orig { margin-top: var(--sp-1); }
+  .detail__meta { margin-top: var(--sp-3); }
+  .detail__more { margin-top: var(--sp-1); }
+  .credits { gap: var(--sp-1); }
+  .seek:focus-visible { outline: none; }
+  .seek:focus-visible .seek__track { box-shadow: 0 0 0 2px var(--c-accent); }
+
+  @media (max-width: 1240px) {
+    .hero__body { max-width: 560px; }
+    .topbar .search__panel { width: min(360px, calc(100vw - var(--gutter) * 2)); }
+    .player__bar { gap: var(--sp-2); }
+    .player__bar .btn--ghost { padding-inline: var(--sp-2); }
+    .player__bar .icon-btn { width: 40px; height: 40px; }
+    .player__time { margin-left: var(--sp-2); font-size: var(--fs-12); }
+  }
+  @media (max-height: 720px) {
+    .hero__title { font-size: clamp(32px, 3.6vw, 44px); line-height: 1.2; }
+    .hero__kicker { margin-bottom: var(--sp-2); }
+    .hero__tagline { margin-top: var(--sp-2); font-size: var(--fs-14); }
+    .hero__actions { margin-top: var(--sp-4); }
+    .hero { padding-bottom: calc(var(--hero-overlap) + var(--sp-10)); }
+  }
+  @media (max-width: 900px) {
+    .hero { grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); }
+    .hero__pager { justify-self: start; }
+    .rank { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-6); }
+    .nav { margin-left: var(--sp-2); }
+    .nav__item { padding-inline: var(--sp-2); }
+    .topbar__spacer { min-width: var(--sp-2); }
+    .field__hint { display: none; }
+  }
+  @media (max-width: 1200px) {
+    .detail__head { grid-template-columns: clamp(168px, 18vw, 220px) minmax(0, 1fr); gap: var(--sp-8); padding-top: calc(var(--bar-h) + var(--sp-8)); }
+    .detail__title { font-size: clamp(28px, 4vw, 40px); }
+    .detail__meta { margin-top: var(--sp-2); }
+    .detail__actions { margin-top: var(--sp-4); }
+    .detail__synopsis { margin-top: var(--sp-4); }
+    .detail__synopsis[data-clamped] { -webkit-line-clamp: 2; line-clamp: 2; }
+    .credits { margin-top: var(--sp-2); }
+  }
+  @media (min-width: 2000px) {
+    .eplist--cols { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .cast__item { width: 88px; }
+    .cast__avatar { width: 72px; height: 72px; }
+  }
+  @media (min-width: 2400px) {
+    .eplist--cols { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  }
+}
+
+@layer pages {
+  .app[data-platform='darwin']:not([data-fullscreen]) .player__top {
+    padding-left: calc(var(--gutter) + 56px);
+    padding-right: var(--gutter);
+  }
+  .app[data-platform='darwin'][data-fullscreen] .player__top {
+    padding-right: var(--gutter);
+  }
+  .player .player__panel-scrim {
+    position: absolute;
+    inset: 0;
+    z-index: calc(var(--z-panel) - 1);
+    background: rgb(0 0 0 / .42);
+    transition: opacity var(--dur-2) var(--ease-out);
+  }
+  .player .player__panel-scrim:is([data-starting-style], [data-ending-style]) { opacity: 0; }
+  .player .player__panel--dialog {
+    width: min(380px, 100%);
+    visibility: visible;
+    background: var(--c-raised);
+    backdrop-filter: none;
+    transition: translate var(--dur-3) var(--ease-out);
+  }
+  .player .player__panel--dialog:is([data-starting-style], [data-ending-style]) { translate: 100% 0; }
+  .player .player__panel-body { scroll-padding-block: var(--sp-2); }
+}

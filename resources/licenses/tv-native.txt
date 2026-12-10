@@ -1,0 +1,21 @@
+Android TV native dependencies
+
+Apache License, Version 2.0 (Apache-2.0.txt)
+
+  AndroidX, including Media3, Leanback and RecyclerView
+  Kotlin standard library, coroutines and JetBrains Annotations
+  Gson and Error Prone annotations
+  OkHttp and Okio
+  Guava and FailureAccess
+  JSpecify annotations
+  ZXing Core
+
+Other licenses:
+
+  OkHttp includes data compiled from the Public Suffix List, under the Mozilla
+  Public License 2.0. See OkHttp-Public-Suffix-NOTICE.txt and MPL-2.0.txt.
+
+  jsoup and SLF4J use their respective MIT licenses. See jsoup-MIT.txt
+  and SLF4J-MIT.txt.
+
+  Noto Sans CJK SC uses the SIL Open Font License. See fonts/OFL.txt.

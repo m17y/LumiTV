@@ -1,0 +1,271 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      rebuild-tv:
+        description: Force rebuilding and signing the Android TV APK even if TV sources did not change since the last release
+        type: boolean
+        default: false
+      rebuild-android:
+        description: Force rebuilding and signing the Android Mobile APK even if mobile sources did not change since the last release
+        type: boolean
+        default: false
+      rebuild-ios:
+        description: Force rebuilding and unit-testing the Universal iOS/iPadOS IPA even if iOS/mobile sources did not change since the last release
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run-tv: ${{ steps.scope.outputs.run_tv }}
+      run-android: ${{ steps.scope.outputs.run_android }}
+      run-ios: ${{ steps.scope.outputs.run_ios }}
+      reuse-tag: ${{ steps.scope.outputs.reuse_tag }}
+      tv-asset: ${{ steps.scope.outputs.tv_asset }}
+      android-asset: ${{ steps.scope.outputs.android_asset }}
+      ios-asset: ${{ steps.scope.outputs.ios_asset }}
+    steps:
+      - name: Require an existing version tag
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+        run: test "$REF_TYPE" = tag
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          filter: blob:none
+          sparse-checkout: |
+            scripts/ci-release.mjs
+            scripts/changed-targets.mjs
+            scripts/versions.mjs
+            versions.json
+            package.json
+            package-lock.json
+            tv/app/build.gradle.kts
+            android/app/build.gradle.kts
+            tv/gradle/wrapper/gradle-wrapper.properties
+            ios/project.yml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - name: Validate release tag, lockfile and version metadata (fail fast)
+        id: metadata
+        env:
+          PANDA_RELEASE_TAG: ${{ github.ref_name }}
+        run: node scripts/ci-release.mjs check-metadata
+      - name: Decide which unchanged platform packages can be reused from the previous release
+        id: scope
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TV_VERSION: ${{ steps.metadata.outputs.tv_version }}
+          ANDROID_VERSION: ${{ steps.metadata.outputs.android_version }}
+          IOS_VERSION: ${{ steps.metadata.outputs.ios_version }}
+          FORCE_REBUILD_TV: ${{ inputs.rebuild-tv }}
+          FORCE_REBUILD_ANDROID: ${{ inputs.rebuild-android }}
+          FORCE_REBUILD_IOS: ${{ inputs.rebuild-ios }}
+        run: |
+          TV_NAME="LumiTV-TV-${TV_VERSION}.apk"
+          ANDROID_NAME="LumiTV-Android-${ANDROID_VERSION}.apk"
+          IPA_NAME="LumiTV-iOS-${IOS_VERSION}-unsigned.ipa"
+          echo "tv_asset=${TV_NAME}" >> "$GITHUB_OUTPUT"
+          echo "android_asset=${ANDROID_NAME}" >> "$GITHUB_OUTPUT"
+          echo "ios_asset=${IPA_NAME}" >> "$GITHUB_OUTPUT"
+
+          RELEASE_JSON=$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" 2>/dev/null || true)
+          PREV_TAG=$(printf '%s' "$RELEASE_JSON" | jq -r '.tag_name // empty')
+          HAS_SUMS=$(printf '%s' "$RELEASE_JSON" | jq -r '[.assets[]?.name] | index("SHA256SUMS.txt") != null')
+          HAS_TV=$(printf '%s' "$RELEASE_JSON" | jq -r --arg name "$TV_NAME" '[.assets[]?.name] | index($name) != null')
+          HAS_ANDROID=$(printf '%s' "$RELEASE_JSON" | jq -r --arg name "$ANDROID_NAME" '[.assets[]?.name] | index($name) != null')
+          HAS_IPA=$(printf '%s' "$RELEASE_JSON" | jq -r --arg name "$IPA_NAME" '[.assets[]?.name] | index($name) != null')
+          echo "Latest published release: ${PREV_TAG:-<none>} (SHA256SUMS.txt=${HAS_SUMS}, ${TV_NAME}=${HAS_TV}, ${ANDROID_NAME}=${HAS_ANDROID}, ${IPA_NAME}=${HAS_IPA})"
+
+          CAN_DIFF=false
+          TARGETS=''
+          if [[ -n "$PREV_TAG" && "$PREV_TAG" != "$GITHUB_REF_NAME" && "$HAS_SUMS" == "true" ]] &&
+             CHANGED=$(git diff --name-only "refs/tags/$PREV_TAG..HEAD"); then
+            CAN_DIFF=true
+            echo "Files changed since $PREV_TAG:"
+            echo "$CHANGED"
+            TARGETS=$(printf '%s\n' "$CHANGED" | node scripts/changed-targets.mjs --allow-empty)
+          fi
+
+          run_tv=true
+          if [[ "$FORCE_REBUILD_TV" != "true" && "$CAN_DIFF" == "true" && -n "$TV_VERSION" && "$HAS_TV" == "true" ]]; then
+            if grep -qx 'tv=false' <<< "$TARGETS"; then
+              run_tv=false
+            fi
+          fi
+
+          run_android=true
+          if [[ "$FORCE_REBUILD_ANDROID" != "true" && "$CAN_DIFF" == "true" && -n "$ANDROID_VERSION" && "$HAS_ANDROID" == "true" ]]; then
+            if grep -qx 'android=false' <<< "$TARGETS"; then
+              run_android=false
+            fi
+          fi
+
+          run_ios=true
+          if [[ "$FORCE_REBUILD_IOS" != "true" && "$CAN_DIFF" == "true" && -n "$IOS_VERSION" && "$HAS_IPA" == "true" ]]; then
+            if grep -qx 'ios=false' <<< "$TARGETS"; then
+              run_ios=false
+            fi
+          fi
+
+          echo "run_tv=${run_tv}" >> "$GITHUB_OUTPUT"
+          echo "run_android=${run_android}" >> "$GITHUB_OUTPUT"
+          echo "run_ios=${run_ios}" >> "$GITHUB_OUTPUT"
+          if [[ "$run_tv" == "false" || "$run_android" == "false" || "$run_ios" == "false" ]]; then
+            echo "reuse_tag=${PREV_TAG}" >> "$GITHUB_OUTPUT"
+          else
+            echo "reuse_tag=" >> "$GITHUB_OUTPUT"
+          fi
+          echo "Decision -> run_tv=${run_tv}, run_android=${run_android}, run_ios=${run_ios}, reuse_tag=${PREV_TAG:-<none>}"
+
+  build:
+    needs: validate
+    uses: ./.github/workflows/build.yml
+    with:
+      release-tag: ${{ github.ref_name }}
+      test-profile: release
+      run-desktop: true
+      run-tv: ${{ needs.validate.outputs.run-tv == 'true' }}
+      run-android: ${{ needs.validate.outputs.run-android == 'true' }}
+      run-ios: ${{ needs.validate.outputs.run-ios == 'true' }}
+      mac-arch: all
+      ios-test-mode: simulator
+      signed-tv: true
+      signed-android: true
+    secrets:
+      TV_KEYSTORE_BASE64: ${{ secrets.TV_KEYSTORE_BASE64 }}
+      TV_STORE_PASSWORD: ${{ secrets.TV_STORE_PASSWORD }}
+      TV_KEY_ALIAS: ${{ secrets.TV_KEY_ALIAS }}
+      TV_KEY_PASSWORD: ${{ secrets.TV_KEY_PASSWORD }}
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+  publish:
+    needs: [validate, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          filter: blob:none
+          sparse-checkout: |
+            scripts/ci-release.mjs
+            scripts/versions.mjs
+            versions.json
+            package.json
+            package-lock.json
+            tv/app/build.gradle.kts
+            android/app/build.gradle.kts
+            tv/gradle/wrapper/gradle-wrapper.properties
+            ios/project.yml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-dist
+          path: .tmp/ci-dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-dist
+          path: .tmp/ci-dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: macos-dist
+          path: .tmp/ci-dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.validate.outputs.run-tv == 'true'
+        with:
+          name: tv-dist
+          path: .tmp/ci-dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.validate.outputs.run-android == 'true'
+        with:
+          name: android-dist
+          path: .tmp/ci-dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.validate.outputs.run-ios == 'true'
+        with:
+          name: LumiTV-iOS-unsigned
+          path: .tmp/ci-ios
+      - name: Verify and stage freshly built iOS IPA
+        if: needs.validate.outputs.run-ios == 'true'
+        working-directory: .tmp/ci-ios
+        run: |
+          sha256sum --check --strict -- *.ipa.sha256
+          cp -- *.ipa ../ci-dist/
+      - name: Reuse and verify unchanged platform packages from previous release
+        if: needs.validate.outputs.run-tv != 'true' || needs.validate.outputs.run-android != 'true' || needs.validate.outputs.run-ios != 'true'
+        env:
+          REUSE_TAG: ${{ needs.validate.outputs.reuse-tag }}
+          RUN_TV: ${{ needs.validate.outputs.run-tv }}
+          RUN_ANDROID: ${{ needs.validate.outputs.run-android }}
+          RUN_IOS: ${{ needs.validate.outputs.run-ios }}
+          TV_NAME: ${{ needs.validate.outputs.tv-asset }}
+          ANDROID_NAME: ${{ needs.validate.outputs.android-asset }}
+          IPA_NAME: ${{ needs.validate.outputs.ios-asset }}
+        run: |
+          mkdir -p .tmp/ci-reuse
+          gh release download "$REUSE_TAG" -p "SHA256SUMS.txt" -D .tmp/ci-reuse
+          reuse_one() {
+            local asset="$1"
+            gh release download "$REUSE_TAG" -p "$asset" -D .tmp/ci-reuse
+            (
+              cd .tmp/ci-reuse
+              awk -v target="$asset" '$2 == target && $1 ~ /^[0-9a-f]{64}$/ { print $1 "  " $2 }' SHA256SUMS.txt > "${asset}.sha256"
+              test "$(wc -l < "${asset}.sha256")" -eq 1
+              sha256sum --check --strict -- "${asset}.sha256"
+              cp -- "$asset" ../ci-dist/
+            )
+          }
+          if [[ "$RUN_TV" != "true" ]]; then
+            reuse_one "$TV_NAME"
+          fi
+          if [[ "$RUN_ANDROID" != "true" ]]; then
+            reuse_one "$ANDROID_NAME"
+          fi
+          if [[ "$RUN_IOS" != "true" ]]; then
+            reuse_one "$IPA_NAME"
+          fi
+      - name: Verify all packages and create SHA256SUMS
+        run: node scripts/ci-release.mjs checksums
+        env:
+          PANDA_RELEASE_TAG: ${{ github.ref_name }}
+      - name: Publish complete release
+        shell: bash
+        run: |
+          if gh release view "$RELEASE_TAG" --json isDraft > .tmp/release.json 2>/dev/null; then
+            node -e "if (!JSON.parse(require('fs').readFileSync('.tmp/release.json')).isDraft) { console.error('Refusing to overwrite an already published release'); process.exit(1); }"
+          else
+            gh release create "$RELEASE_TAG" --verify-tag --draft --title "Panda $RELEASE_TAG" --generate-notes
+          fi
+          gh release upload "$RELEASE_TAG" .tmp/ci-dist/* --clobber
+          gh release edit "$RELEASE_TAG" --draft=false

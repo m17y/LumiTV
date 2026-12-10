@@ -1,0 +1,114 @@
+# LumiTV
+
+跨平台影音聚合客户端：Windows / macOS / Linux 桌面、Android TV、Android 手机 / 平板、iOS / iPadOS。
+
+> 基于 [PandaTv](https://github.com/7788dev/PandaTv)（MIT License）二次开发，原始版权声明见 [LICENSE](LICENSE) 与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+
+## 特性
+
+- **影视聚合**：首页、剧集、电影、综艺、动漫、纪录片六个频道，支持分类浏览、搜索、收藏、观看记录
+- **直播**：支持电视直播源
+- **多片源**：同一部影片多线路自动切换，支持影片级 / 资源级优先级与失效降级
+- **播放器**：内置播放器，支持 HLS、倍速、选集、章节、跳过片头片尾
+- **弹幕**：可从 B 站 / 腾讯 / 爱奇艺 / 优酷 / 芒果 拉取弹幕并叠加
+- **TV 遥控器适配**：Leanback 启动器、焦点导航、Android TV 原生界面
+- **局域网投送**：手机扫电视上的二维码即可推送片源配置
+
+## 下载
+
+前往 [Releases](https://github.com/m17y/LumiTV/releases/latest) 下载对应平台的安装包。
+
+| 平台 | 安装包 |
+|---|---|
+| Windows | `LumiTV-<版本>-Setup.exe` |
+| macOS | `LumiTV-<版本>-mac-arm64.dmg` / `-mac-x64.dmg` |
+| Linux | `LumiTV-<版本>-linux-x86_64.AppImage` / `-linux-amd64.deb` |
+| Android TV | `LumiTV-TV-<版本>.apk` |
+| Android 手机 | `LumiTV-Android-<版本>.apk` |
+| iOS / iPadOS | `LumiTV-iOS-<版本>-unsigned.ipa` |
+
+应用内「设置 → 关于 → 检查更新」可直接升级到最新版。
+
+## 数据来源
+
+应用的数据分三层，互相独立：
+
+| 层 | 来源 | 说明 |
+|---|---|---|
+| 元数据（介绍 / 海报 / 榜单） | 豆瓣公开接口 | 决定「看什么」 |
+| 播放源（视频流） | 仓库内 `resources/play-sources.json` 中的苹果 CMS 采集站 | 决定「能放什么」 |
+| 弹幕 | B 站 / 腾讯 / 爱奇艺 / 优酷 / 芒果 | 仅弹幕，不含视频流 |
+
+**默认线路清单是动态下发的**，不需要发版即可全网生效：
+
+```
+启动 → ① raw.githubusercontent.com/<repo>/<branch>/resources/play-sources.json
+      → ② cdn.jsdelivr.net/gh/<repo>@<branch>/resources/play-sources.json
+      → ③ 安装包内置的 resources/play-sources.json（离线兜底）
+```
+
+改清单只需编辑 `resources/play-sources.json` 并推送到 `main` 分支。
+
+### 自定义源
+
+「设置 → 线路设置」支持添加自己的接口（TVBox 接口格式），支持多线路：
+
+```json
+{
+  "sites": [
+    { "key": "mysite", "name": "我的线路", "type": 3, "api": "https://example.com/api.php/provide/vod/" }
+  ]
+}
+```
+
+## 从源码构建
+
+需要 Node.js 24；Android 端另需 JDK 21 + Android SDK 37；iOS 端需 macOS + Xcode 16。
+
+```bash
+npm ci
+
+npm run dev          # 桌面开发模式
+npm run build        # 构建桌面产物到 out/
+npm run pack         # 打成免安装 .app / 目录
+npm run dist:mac:arm64   # macOS 安装包
+npm run dist:win         # Windows 安装包
+
+cd tv && ./gradlew assembleRelease       # Android TV
+cd android && ./gradlew assembleRelease  # Android 手机
+```
+
+校验：
+
+```bash
+npm run typecheck
+npm run check:rules
+npm test
+```
+
+> macOS 上如果 shell 里带 `ELECTRON_RUN_AS_NODE=1`，需先 `unset ELECTRON_RUN_AS_NODE` 再 `npm run dev`，否则 Electron 会退化为纯 Node 启动并崩溃。
+
+发版规范与品牌资源清单见 [RELEASING.md](RELEASING.md)。
+
+## 免责声明
+
+本项目是**播放器框架**，不提供、不存储、不托管任何音视频内容。
+
+- 默认线路清单中的第三方片源由各自的第三方服务方提供和运营，与本项目及作者无合作、维护或利益关系。作者无法保证其可用性、稳定性或无广告。
+- 元数据来自豆瓣公开接口，弹幕来自各视频平台公开接口，版权归各自权利人所有。
+- 使用第三方接口、扩展或媒体内容时，请遵守适用法律和相应的使用条件。权利人可通过 [Issues](https://github.com/m17y/LumiTV/issues) 提交权益问题。
+- 在适用法律允许的范围内，本项目及作者对第三方片源的内容、广告、外部跳转及使用产生的问题或损失不承担责任。
+
+**请勿轻信片源中的广告或弹窗，勿点击广告链接、扫码、付款或填写个人信息。**
+
+如果你要商用分发，请自行取得片源授权，或将产品改为「用户自带源」的纯播放器形态。
+
+## 致谢
+
+- [PandaTv](https://github.com/7788dev/PandaTv) —— 本项目的基础
+- [TVBox](https://github.com/o0HalfLife0o/TVBoxOSC) 及其生态 —— 接口格式与解析思路
+- [libmpv](https://github.com/mpv-player/mpv)、[Media3](https://github.com/androidx/media)、[hls.js](https://github.com/video-dev/hls.js) —— 播放内核
+
+## License
+
+[MIT](LICENSE)

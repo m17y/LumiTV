@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Panda TV 手机管理</title>
+<style>
+  :root{color-scheme:dark;--bg:#100f0d;--surface:#191814;--line:#302e28;--text:#f0ece5;--muted:#a7a39b;--accent:#80d7aa;--danger:#f28b7d}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-size:15px;line-height:1.5}
+  button,input,textarea,select{font:inherit}
+  button{min-height:44px;padding:9px 14px;border:0;border-radius:8px;background:var(--surface);color:var(--text);cursor:pointer;touch-action:manipulation}
+  button:disabled{opacity:.45;cursor:default}
+  button:focus-visible,input:focus,textarea:focus,select:focus{outline:2px solid var(--accent);outline-offset:2px}
+  .quiet{background:transparent;color:var(--muted)}
+  .primary{background:var(--accent);color:#10251a;font-weight:600}
+  .danger{color:var(--danger)}
+  .wrap{max-width:600px;margin:auto;padding:26px 22px max(28px,env(safe-area-inset-bottom))}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  h1{margin:0;font-size:24px;font-weight:650;letter-spacing:-.5px}
+  h2{margin:0;font-size:20px;font-weight:600}
+  h3{margin:0;font-size:15px;font-weight:600}
+  .muted,.meta{color:var(--muted);font-size:13px}
+  .connection{font-size:12px;color:var(--muted)}
+  nav{display:flex;gap:12px;margin:24px 0 8px;border-bottom:1px solid var(--line)}
+  nav button{flex:1;padding:12px 0;background:transparent;border-radius:0;color:var(--muted);border-bottom:2px solid transparent}
+  nav button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+  .section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 0 8px}
+  .item{display:flex;align-items:center;gap:12px;padding:18px 0;border-bottom:1px solid var(--line)}
+  .item-info{flex:1;min-width:0}
+  .item-name{font-size:16px;overflow-wrap:anywhere}
+  .item-actions{display:flex;align-items:center;gap:4px;flex-shrink:0}
+  .meta{margin-top:5px}
+  .empty{padding:24px 0;color:var(--muted);font-size:14px}
+  .hidden,[hidden]{display:none!important}
+  .overlay{position:fixed;inset:0;z-index:5;overflow-y:auto;background:var(--bg)}
+  .sheet{max-width:600px;min-height:100%;margin:auto;padding:18px 22px max(22px,env(safe-area-inset-bottom));display:flex;flex-direction:column}
+  .sheet-head{display:flex;align-items:center;gap:12px;padding-bottom:20px}
+  .sheet-head h2{flex:1}
+  .sheet-body{flex:1;padding-bottom:22px}
+  .sheet-footer{display:flex;gap:10px;position:sticky;bottom:0;padding:14px 0 max(12px,env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
+  .sheet-footer button{flex:1}
+  label{display:block;margin:18px 0 7px;font-size:14px;color:var(--muted)}
+  input,textarea,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font-size:16px;min-height:46px}
+  textarea{resize:vertical;min-height:150px;max-height:45vh;line-height:1.65;overflow-y:auto}
+  .modes{display:flex;gap:8px;margin:20px 0 12px}
+  .modes button{flex:1;color:var(--muted)}
+  .modes button[aria-pressed="true"]{color:var(--accent);background:#203429}
+  pre{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;font:13px/1.7 ui-monospace,monospace;background:var(--surface);padding:14px;border-radius:8px;max-height:260px;overflow:auto;margin:8px 0 20px}
+  .detail-label{margin:20px 0 8px;color:var(--muted);font-size:13px}
+  .source{padding:10px 0;border-bottom:1px solid var(--line)}
+  .error{font-size:14px;color:var(--danger);margin:14px 0 0}
+  .toast{position:fixed;z-index:10;left:50%;bottom:28px;transform:translateX(-50%);max-width:calc(100% - 40px);background:#2c302a;padding:11px 18px;border-radius:10px;font-size:14px;text-align:center}
+  .check{display:flex;gap:10px;align-items:center;color:var(--text)}
+  .check input{width:20px;min-height:20px;margin:0}
+  @media(max-width:360px){.wrap,.sheet{padding-left:16px;padding-right:16px}.item-actions{gap:0}.item-actions button{padding:8px 10px}}
+</style>
+</head>
+<body>
+<main class="wrap" id="main">
+  <header><h1>Panda TV</h1><span id="connection" class="connection" role="status">正在连接</span></header>
+  <nav aria-label="管理分类" role="tablist">
+    <button id="tab-route" role="tab" aria-selected="true" data-tab="route">线路</button>
+    <button id="tab-live" role="tab" aria-selected="false" data-tab="live">直播源</button>
+    <button id="tab-cloud" role="tab" aria-selected="false" data-tab="cloud">网盘</button>
+    <button id="tab-search" role="tab" aria-selected="false" data-tab="search">搜索</button>
+  </nav>
+  <section id="pane-route" role="tabpanel">
+    <div class="section-head"><h3>点播线路</h3><button class="quiet" id="add-route">添加</button></div>
+    <div id="routeList"></div>
+  </section>
+  <section id="pane-live" role="tabpanel" hidden>
+    <div class="section-head"><h3>直播源</h3><button class="quiet" id="add-live">添加</button></div>
+    <div id="liveList"></div>
+  </section>
+  <section id="pane-cloud" role="tabpanel" hidden><div id="cloudList"></div></section>
+  <section id="pane-search" role="tabpanel" hidden>
+    <form id="search-form"><label for="searchQuery">搜索影片</label><input id="searchQuery" placeholder="片名或演员名" maxlength="160" required>
+    <div class="section-head"><button class="primary" type="submit">在电视上搜索</button></div></form>
+  </section>
+</main>
+<div id="overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+  <div class="sheet"><div class="sheet-head"><button id="closeSheet" class="quiet">返回</button><h2 id="sheetTitle"></h2></div>
+    <div class="sheet-body" id="sheetBody"></div><div id="sheetError" class="error" role="alert" hidden></div><div class="sheet-footer" id="sheetFooter"></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+<script>
+'use strict';
+const params = new URLSearchParams(location.hash.slice(1));
+const scannedToken = params.get('pair');
+const pairingStorageKey = 'panda-tv-phone-management';
+function savedPairing() {
+  try { return localStorage.getItem(pairingStorageKey); } catch { return null; }
+}
+const pairToken = scannedToken || savedPairing();
+let statusData = null;
+let sheetRevision = 0;
+let busy = false;
+let returnFocus = null;
+const $ = id => document.getElementById(id);
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+function button(text, handler, className) {
+  const node = element('button', text, className);
+  node.type = 'button';
+  node.disabled = busy;
+  node.addEventListener('click', handler);
+  return node;
+}
+function setBusy(value) {
+  busy = value;
+  for (const control of document.querySelectorAll('button,input,textarea,select')) control.disabled = value;
+}
+function toast(message) {
+  $('toast').textContent = message;
+  $('toast').hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { $('toast').hidden = true; }, 2400);
+}
+async function request(path, body) {
+  if (!pairToken) throw new Error('请扫描电视上的二维码');
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30000);
+  try {
+    const options = {headers:{'X-Panda-Pairing':pairToken},cache:'no-store',redirect:'error',signal:controller.signal};
+    if (body !== undefined) {
+      options.method = 'POST';
+      options.headers['Content-Type'] = 'application/json';
+      options.body = JSON.stringify(body);
+    }
+    const response = await fetch(path, options);
+    const result = await response.json();
+    if (!response.ok || !result.ok) {
+      const error = new Error(result.error || '操作未完成，请重试');
+      error.status = response.status;
+      throw error;
+    }
+    return result;
+  } catch (error) {
+    if (error instanceof TypeError || error.name === 'AbortError') throw new Error('连接未完成，请检查电视和手机的网络');
+    throw error;
+  } finally { clearTimeout(timeout); }
+}
+function showError(error) {
+  const message = /[\u3400-\u9fff]/.test(error.message) ? error.message : '操作未完成，请稍后重试';
+  if (!$('overlay').hidden) {
+    $('sheetError').textContent = message;
+    $('sheetError').hidden = false;
+  } else toast(message);
+}
+async function loadStatus() {
+  try {
+    statusData = await request('/api/status');
+    if (statusData.rememberPairing && scannedToken && location.hash) {
+      try {
+        localStorage.setItem(pairingStorageKey, scannedToken);
+        history.replaceState(null, '', location.pathname + location.search);
+      } catch { /* Keep the QR link usable when the browser blocks storage. */ }
+    }
+    $('connection').textContent = '已连接';
+    renderRoutes(); renderLives(); renderClouds();
+  } catch (error) {
+    $('connection').textContent = !pairToken || error.status === 401 || error.status === 403 ? '请扫码授权' : '连接失败';
+    if (!statusData) $('routeList').replaceChildren(element('p', error.message, 'empty'));
+    throw error;
+  }
+}
+function switchTab(tab) {
+  for (const name of ['route','live','cloud','search']) {
+    $('pane-' + name).hidden = tab !== name;
+    $('tab-' + name).setAttribute('aria-selected', String(tab === name));
+  }
+}
+function item(name, meta, actions) {
+  const row = element('div', undefined, 'item');
+  const info = element('div', undefined, 'item-info');
+  info.append(element('div', name, 'item-name'), element('div', meta, 'meta'));
+  const controls = element('div', undefined, 'item-actions');
+  controls.append(...actions);
+  row.append(info, controls);
+  return row;
+}
+async function change(path, data, message = '已保存') {
+  if (busy) return false;
+  setBusy(true);
+  try {
+    const result = await request(path, data);
+    await loadStatus();
+    toast(result.warning ? message + '。' + result.warning : message);
+    return true;
+  } catch (error) { showError(error); return false; }
+  finally { setBusy(false); }
+}
+function toggle(kind, entry) {
+  const node = button(entry.enabled ? '禁用' : '启用', () => change('/api/' + kind + '/enabled', {id:entry.id,enabled:!entry.enabled}), 'quiet');
+  node.setAttribute('aria-label', (entry.enabled ? '禁用 ' : '启用 ') + entry.name);
+  return node;
+}
+function viewButton(kind, entry) {
+  const node = button('查看', () => openDetail(kind, entry.id), 'quiet');
+  node.setAttribute('aria-label', '查看 ' + entry.name);
+  return node;
+}
+function renderRoutes() {
+  const builtIn = {id:null,name:'默认线路',enabled:statusData.builtInEnabled};
+  const order = statusData.enabledRouteOrder || [];
+  function stateLabel(entry) {
+    if (!entry.enabled) return '已禁用';
+    const position = order.indexOf(entry.id);
+    if (position === 0) return '已启用 · 首选';
+    return position > 0 ? '已启用 · 第 ' + (position + 1) + ' 顺位' : '已启用';
+  }
+  const rows = [item(builtIn.name, stateLabel(builtIn), [button('查看', openBuiltIn, 'quiet'), toggle('route',builtIn)])];
+  for (const entry of statusData.routes || []) {
+    const count = entry.isMultiRepo ? entry.subRoutes.length + ' 个子仓' : entry.siteCount + ' 个片源';
+    rows.push(item(entry.name, stateLabel(entry) + ' · ' + count, [viewButton('route',entry),toggle('route',entry)]));
+  }
+  $('routeList').replaceChildren(...rows);
+}
+function renderLives() {
+  const rows = (statusData.liveSources || []).map(entry => item(entry.name,
+    (entry.enabled ? '已启用' : '已禁用') + ' · ' + entry.channelCount + ' 个频道', [viewButton('live',entry),toggle('live',entry)]));
+  $('liveList').replaceChildren(...(rows.length ? rows : [element('p','添加直播源后，即可在电视上观看','empty')]));
+}
+function openSheet(title) {
+  sheetRevision++;
+  if ($('overlay').hidden) returnFocus = document.activeElement;
+  $('sheetTitle').textContent = title;
+  $('sheetBody').replaceChildren();
+  $('sheetFooter').replaceChildren();
+  $('sheetError').hidden = true;
+  $('overlay').hidden = false;
+  document.body.style.overflow = 'hidden';
+  $('main').setAttribute('aria-hidden','true');
+  $('closeSheet').focus();
+  return sheetRevision;
+}
+function closeSheet() {
+  if (busy) return;
+  sheetRevision++;
+  $('overlay').hidden = true;
+  $('main').removeAttribute('aria-hidden');
+  document.body.style.overflow = '';
+  returnFocus?.focus();
+}
+function detail(label, value) {
+  $('sheetBody').append(element('div',label,'detail-label'),element('pre',value));
+}
+async function openBuiltIn() {
+  const revision = openSheet('默认线路');
+  $('sheetBody').append(element('p','正在加载','muted'));
+  try {
+    const { sources } = await request('/api/route/default-sources');
+    if (sheetRevision !== revision) return;
+    $('sheetBody').replaceChildren(...(sources.length
+      ? sources.map(name => element('div', name, 'source'))
+      : [element('p','暂无默认片源','muted')]));
+  } catch (error) {
+    if (sheetRevision !== revision) return;
+    $('sheetBody').replaceChildren(button('重试', openBuiltIn, 'quiet'));
+    showError(error);
+  }
+}
+async function openDetail(kind, id) {
+  const revision = openSheet('正在加载');
+  try {
+    const data = await request('/api/' + kind + '/detail?id=' + encodeURIComponent(id));
+    if (sheetRevision !== revision) return;
+    const entry = data.detail;
+    $('sheetTitle').textContent = entry.name;
+    $('sheetBody').append(element('p', entry.enabled ? '已启用' : '已禁用', 'muted'));
+    detail(entry.url ? '地址' : '配置内容', entry.url || entry.rawJson || '');
+    if (entry.subRoutes?.length) {
+      const label = element('label','子仓');
+      const select = element('select');
+      select.setAttribute('aria-label','子仓');
+      for (const child of entry.subRoutes) {
+        const option = element('option',child.name);
+        option.value = child.url;
+        select.append(option);
+      }
+      select.value = entry.activeSubRouteUrl || entry.subRoutes[0].url;
+      select.addEventListener('change', async () => {
+        const previous = entry.activeSubRouteUrl;
+        await change('/api/route/child',{id:entry.id,url:select.value});
+        const saved = statusData.routes.find(route => route.id === entry.id);
+        select.value = saved?.activeSubRouteUrl || previous;
+        entry.activeSubRouteUrl = select.value;
+      });
+      $('sheetBody').append(label,select);
+    }
+    if (entry.sites?.length) {
+      $('sheetBody').append(element('div','片源','detail-label'));
+      for (const site of entry.sites) $('sheetBody').append(element('div',site.name,'source'));
+    }
+    if (kind === 'live') $('sheetBody').append(element('p',entry.channelCount + ' 个频道 · ' + entry.groupCount + ' 个分组','muted'));
+    for (const plugin of entry.plugins || []) {
+      const host = new URL(plugin.url).hostname;
+      const state = plugin.approval === null ? '待授权' : plugin.approval ? '已允许执行和访问网盘' : '已允许执行';
+      $('sheetBody').append(item(host,state,[button(plugin.approval === null ? '授权' : '管理', () => openPlugin(entry,plugin),'quiet')]));
+    }
+    $('sheetFooter').append(button('编辑',() => openForm(kind,entry),'primary'));
+    if (entry.url) $('sheetFooter').append(button('刷新',async () => {
+      if (await change('/api/' + kind + '/refresh',{id:entry.id},'已刷新')) openDetail(kind,entry.id);
+    }));
+    $('sheetFooter').append(button('删除',async () => {
+      if (!confirm('删除「' + entry.name + '」？')) return;
+      if (busy) return;
+      setBusy(true);
+      try { await request('/api/' + kind + '/delete',{id:entry.id}); await loadStatus(); setBusy(false); closeSheet(); toast('已删除'); }
+      catch (error) { showError(error); }
+      finally { setBusy(false); }
+    },'danger'));
+  } catch (error) { if (sheetRevision === revision) showError(error); }
+}
+function openForm(kind, entry = {}) {
+  openSheet((entry.id ? '编辑' : '添加') + (kind === 'route' ? '线路' : '直播源'));
+  const name = element('input');
+  name.id = 'entryName'; name.value = entry.name || ''; name.placeholder = '名称（可选）'; name.maxLength = 80;
+  const nameLabel = element('label','名称'); nameLabel.htmlFor = name.id;
+  const input = element('textarea'); input.id = 'entryInput'; input.rows = 6; input.maxLength = 2 * 1024 * 1024;
+  input.spellcheck = false; input.autocapitalize = 'off';
+  let address = entry.url || '';
+  let content = entry.rawJson || '';
+  let paste = Boolean(content);
+  const modes = element('div',undefined,'modes');
+  const addressButton = button('输入地址',() => setMode(false));
+  const contentButton = button('粘贴内容',() => setMode(true));
+  const inputLabel = element('label'); inputLabel.htmlFor = input.id;
+  function renderMode() {
+    addressButton.setAttribute('aria-pressed',String(!paste));
+    contentButton.setAttribute('aria-pressed',String(paste));
+    inputLabel.textContent = paste ? '配置内容' : kind === 'route' ? '线路地址' : '直播源地址';
+    input.placeholder = paste ? (kind === 'route' ? 'TVBox JSON 内容' : 'M3U、TXT 或 TVBox JSON 内容')
+      : kind === 'route' ? 'TVBox 或 CMS 地址，每行一个' : 'M3U、TXT 或 TVBox 地址';
+    input.value = paste ? content : address;
+  }
+  function setMode(next) {
+    if (paste === next) return;
+    if (paste) content = input.value; else address = input.value;
+    paste = next; renderMode();
+  }
+  modes.append(addressButton,contentButton);
+  $('sheetBody').append(nameLabel,name,modes,inputLabel,input);
+  renderMode();
+  const save = button('保存',async () => {
+    if (busy) return;
+    const value = input.value.trim();
+    if (!value) { showError(new Error(paste ? '请粘贴配置内容' : '请输入地址')); input.focus(); return; }
+    setBusy(true);
+    $('sheetError').hidden = true;
+    save.textContent = '正在保存';
+    try {
+      const result = await request('/api/' + kind + '/save',{id:entry.id,name:name.value.trim(),url:paste ? '' : value,rawJson:paste ? value : null});
+      await loadStatus();
+      setBusy(false);
+      if (result.liveId) { switchTab('live'); await openDetail('live',result.liveId); }
+      else await openDetail(kind,result.id);
+      toast(result.warning ? '点播线路已保存。' + result.warning : '已保存');
+    } catch (error) { showError(error); }
+    finally { setBusy(false); save.textContent = '保存'; }
+  },'primary');
+  $('sheetFooter').append(button('取消',closeSheet),save);
+}
+async function openPlugin(entry, plugin) {
+  const revision = openSheet('插件授权');
+  detail('来源',plugin.url);
+  const body = {id:entry.id,url:plugin.url,md5:plugin.md5};
+  try {
+    const review = await request('/api/route/plugin',{...body,action:'review'});
+    if (revision !== sheetRevision) return;
+    detail('SHA-256',review.sha256);
+    $('sheetBody').append(element('p','仅允许信任的插件运行','muted'));
+    const share = element('input'); share.type = 'checkbox'; share.checked = plugin.approval === true;
+    const label = element('label',undefined,'check'); label.append(share,document.createTextNode('允许访问已登录的网盘'));
+    $('sheetBody').append(label);
+    $('sheetFooter').append(button('确认授权',async () => {
+      if (await change('/api/route/plugin',{...body,action:'approve',sha256:review.sha256,scope:review.scope,shareCloud:share.checked})) openDetail('route',entry.id);
+    },'primary'));
+    if (plugin.approval !== null) $('sheetFooter').append(button('撤销',async () => {
+      if (await change('/api/route/plugin',{...body,action:'revoke'})) openDetail('route',entry.id);
+    },'danger'));
+  } catch (error) { if (revision === sheetRevision) showError(error); }
+}
+function renderClouds() {
+  $('cloudList').replaceChildren(...(statusData.clouds || []).map(account => item(account.name,
+    account.loggedIn ? (account.userName || '已登录') : '未登录', [button('管理',() => openCloud(account),'quiet')])));
+}
+function openCloud(account) {
+  openSheet(account.name);
+  const user = element('input'); user.id = 'cloudUser'; user.value = account.userName || '';
+  const credential = element('textarea'); credential.id = 'cloudCred'; credential.placeholder = '粘贴 ' + account.kind;
+  credential.autocapitalize = 'off'; credential.spellcheck = false;
+  const userLabel = element('label','账号名称（可选）'); userLabel.htmlFor = user.id;
+  const credentialLabel = element('label',account.kind); credentialLabel.htmlFor = credential.id;
+  $('sheetBody').append(userLabel,user,credentialLabel,credential);
+  $('sheetFooter').append(button('保存',async () => {
+    if (!credential.value.trim()) { showError(new Error('请填写网盘凭证')); return; }
+    if (await change('/api/cloud/save',{provider:account.id,userName:user.value.trim(),credential:credential.value.trim()})) {
+      credential.value = '';
+      closeSheet();
+    }
+  },'primary'));
+  if (account.loggedIn) $('sheetFooter').append(button('退出登录',async () => {
+    if (confirm('退出 ' + account.name + '？') && await change('/api/cloud/delete',{provider:account.id})) closeSheet();
+  },'danger'));
+}
+for (const tab of document.querySelectorAll('[data-tab]')) tab.addEventListener('click',() => switchTab(tab.dataset.tab));
+$('add-route').addEventListener('click',() => openForm('route'));
+$('add-live').addEventListener('click',() => openForm('live'));
+$('closeSheet').addEventListener('click',closeSheet);
+$('search-form').addEventListener('submit',async event => {
+  event.preventDefault();
+  const query = $('searchQuery').value.trim();
+  if (query) {
+    try { await request('/api/search/push',{query}); toast('已发送到电视'); }
+    catch (error) { showError(error); }
+  }
+});
+document.addEventListener('keydown',event => {
+  if (event.key === 'Escape') closeSheet();
+  if (event.key === 'Tab' && !$('overlay').hidden) {
+    const controls = [...$('overlay').querySelectorAll('button,input,textarea,select')].filter(node => !node.disabled && node.offsetParent !== null);
+    const first = controls[0], last = controls[controls.length - 1];
+    if (event.shiftKey && document.activeElement === first) { last?.focus(); event.preventDefault(); }
+    else if (!event.shiftKey && document.activeElement === last) { first?.focus(); event.preventDefault(); }
+  }
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && pairToken && !busy) loadStatus().catch(showError);
+});
+loadStatus().then(() => {
+  if (params.get('cloud')) {
+    switchTab('cloud');
+    const account = statusData.clouds.find(item => item.id === params.get('cloud'));
+    if (account) openCloud(account);
+  }
+}).catch(showError);
+</script>
+</body>
+</html>

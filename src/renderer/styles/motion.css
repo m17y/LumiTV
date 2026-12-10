@@ -1,0 +1,97 @@
+/* ════════════════════════════════════════════════════════════════════
+   动效：关键帧、页面切换、减弱动效
+   整个项目不使用任何 JS 动画库。动效只做一件事：告诉用户东西从哪来、到哪去。
+   ════════════════════════════════════════════════════════════════════ */
+
+@layer motion {
+  /* 入场：自下而上 12px + 淡入。主推文字、页面内容用 */
+  @keyframes rise {
+    from {
+      opacity: 0;
+      translate: 0 12px;
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes spin {
+    to {
+      rotate: 360deg;
+    }
+  }
+
+  @keyframes shimmer {
+    from {
+      background-position: 100% 0;
+    }
+
+    to {
+      background-position: 0 0;
+    }
+  }
+
+  /* 主推的自动轮播计时线：动画播完（animationend）就切到下一张 */
+  @keyframes hero-timer {
+    to {
+      scale: 1 1;
+    }
+  }
+
+  /* 「收藏」打勾时的小回弹 */
+  @keyframes pop {
+    0% {
+      scale: 0.4;
+    }
+
+    60% {
+      scale: 1.18;
+    }
+
+    100% {
+      scale: 1;
+    }
+  }
+
+  /* ── 页面切换 ──
+     每次路由变化，新页面的 .page 是一个新挂载的元素，入场动画自动播放一次；
+     旧页面直接消失，不做离场动画。顶栏和窗口按钮不参与。
+     （不使用 View Transitions API，也不需要任何 JS。） */
+  .page {
+    animation: rise var(--dur-3) var(--ease-out) both;
+  }
+
+  .player {
+    animation: fade-in var(--dur-3) var(--ease-out) both;
+  }
+
+  /* 就地替换的内容（切换筛选、标签页、选集分段）：淡入。
+     React 里给容器换一个 key，让它重新挂载，动画就会重播。 */
+  .fade-in {
+    animation: fade-in var(--dur-3) var(--ease-out) both;
+  }
+
+  /* 系统开启"减弱动态效果"时：全部瞬间完成 */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+      transition-delay: 0s !important;
+      animation-duration: 0.01ms !important;
+      animation-delay: 0s !important;
+      animation-iteration-count: 1 !important;
+    }
+
+    /* 用户要求减少动效时不做自动轮播；画面只随手动选择变化 */
+    .hero__thumb[data-active] .hero__timer {
+      animation: none !important;
+    }
+
+    .hero__autoplay { display: none; }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "desktop": {
+    "version": "1.0.0"
+  },
+  "android": {
+    "version": "1.0.0",
+    "versionCode": 1
+  },
+  "tv": {
+    "version": "1.0.0",
+    "versionCode": 1
+  },
+  "ios": {
+    "version": "1.0.0",
+    "buildNumber": 1
+  }
+}

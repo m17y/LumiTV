@@ -1,0 +1,92 @@
+name: macOS install smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      release-tag:
+        description: Published release tag to install
+        required: true
+        default: v1.2.5
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: Install ${{ matrix.arch }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            os: macos-26
+          - arch: x64
+            os: macos-26-intel
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_TAG: ${{ inputs.release-tag }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - name: Download and verify published DMG
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/panda-install"
+          mkdir -p "$root"
+          gh release download "$RELEASE_TAG" -R "$GH_REPO" --pattern "LumiTV-*-mac-${ARCH}.dmg" --dir "$root"
+          dmg=$(find "$root" -maxdepth 1 -name '*.dmg' | head -1)
+          test -n "$dmg"
+          name=$(basename "$dmg")
+          expected=$(gh release view "$RELEASE_TAG" -R "$GH_REPO" --json assets --jq ".assets[] | select(.name == \"$name\") | .digest | sub(\"^sha256:\"; \"\")")
+          actual=$(shasum -a 256 "$dmg" | awk '{print $1}')
+          test "$actual" = "$expected"
+          echo "Verified $name SHA-256: $actual"
+          echo "DMG=$dmg" >> "$GITHUB_ENV"
+
+      - name: Install into Applications and verify signature
+        run: |
+          set -euo pipefail
+          mount="$RUNNER_TEMP/panda-mount"
+          mkdir -p "$mount"
+          hdiutil attach "$DMG" -nobrowse -readonly -mountpoint "$mount"
+          test -d "$mount/Panda.app"
+          sudo rm -rf /Applications/Panda.app
+          ditto "$mount/Panda.app" /Applications/Panda.app
+          xattr -w com.apple.quarantine "0081;$(printf '%x' "$(date +%s)");Safari;" /Applications/Panda.app
+          xattr -p com.apple.quarantine /Applications/Panda.app
+          xattr -cr /Applications/Panda.app
+          codesign --verify --deep --strict --verbose=2 /Applications/Panda.app
+          codesign --display --verbose=2 /Applications/Panda.app 2>&1 | grep -q 'Signature=adhoc'
+          test -f /Applications/Panda.app/Contents/_CodeSignature/CodeResources
+          hdiutil detach "$mount"
+
+      - name: Launch installed app
+        run: |
+          set -euo pipefail
+          open /Applications/Panda.app
+          sleep 5
+          for attempt in $(seq 1 30); do
+            if pgrep -f '/Applications/Panda.app/Contents/MacOS/Panda' >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          pgrep -fl '/Applications/Panda.app/Contents/MacOS/Panda'
+          sleep 8
+          pgrep -fl '/Applications/Panda.app/Contents/MacOS/Panda'
+          test -n "$(pgrep -f '/Applications/Panda.app/Contents/Frameworks/.*Helper' || true)"
+          open -a /Applications/Panda.app
+          sleep 3
+          screencapture -x "$RUNNER_TEMP/panda-installed-${ARCH}.png"
+          test -s "$RUNNER_TEMP/panda-installed-${ARCH}.png"
+
+      - name: Upload installed-app screenshot
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-installed-${{ matrix.arch }}
+          path: ${{ runner.temp }}/panda-installed-${{ matrix.arch }}.png
+          if-no-files-found: warn
+          retention-days: 7

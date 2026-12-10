@@ -1,0 +1,83 @@
+node_modules
+dist
+dist-ssr
+*.local
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Local credentials and machine configuration
+.env
+.env.*
+!.env.example
+**/*credentials*
+**/*secrets*
+**/keystore.properties
+**/local.properties
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+logs/
+**/logs/
+**/*token*
+!src/renderer/styles/tokens.css
+**/*cookie*
+**/*secret*
+**/*api-key*
+**/*apikey*
+**/*private-config*
+**/*private_config*
+configs/customer_config.json
+configs/vm_config.json
+
+# Tauri
+src-tauri/target
+src-tauri/gen
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+
+# Production outputs
+out/
+dist-mobile/
+dist-tvbox/
+release/
+test-results/
+coverage/
+playwright-report/
+.playwright/
+.cache/
+.tmp/
+.vitest/
+__pycache__/
+*.py[cod]
+
+# Android TV
+tv/.gradle/
+tv/.kotlin/
+tv/build/
+tv/app/build/
+tv/.keystore/
+
+# Android Phone / Tablet
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/.keystore/
+android/app/src/main/assets/web/
+
+# Generated iOS / iPadOS project and local Xcode state
+ios/Panda.xcodeproj/
+ios/DerivedData/
+ios/App/WebBundle/
+*.xcuserstate
+

@@ -1,0 +1,2144 @@
+/* ════════════════════════════════════════════════════════════════════
+   LumiTV · Mobile & Tablet Layout Adaptations (iOS / iPadOS / Android)
+   Scoped strictly to .app[data-mobile] so Desktop (win32/darwin/linux)
+   remains 100% unchanged.
+   ════════════════════════════════════════════════════════════════════ */
+
+@layer tokens {
+  .app[data-mobile] {
+    --sat: max(env(safe-area-inset-top, 0px), var(--android-sat, 0px));
+    --sab: max(env(safe-area-inset-bottom, 0px), var(--android-sab, 0px));
+    --sal: max(env(safe-area-inset-left, 0px), var(--android-sal, 0px));
+    --sar: max(env(safe-area-inset-right, 0px), var(--android-sar, 0px));
+    --winctl-w: 0px;
+    --bottom-nav-h: 0px;
+  }
+
+  /* ── Tablet (iPad / Android Tablet) ── */
+  .app[data-mobile][data-form-factor='tablet'] {
+    --font-serif: var(--font-ui);
+    --tablet-rail-w: calc(64px + var(--sal));
+    --bar-h: calc(56px + var(--sat));
+    --gutter: clamp(18px, 2vw, 26px);
+    --gap: 12px;
+    --shelf-gap: 28px;
+    --hero-overlap: 0px;
+    --cols-poster: 5;
+    --cols-wide: 3;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'][data-topbar='tabs'] {
+    --bar-h: calc(92px + var(--sat));
+  }
+
+  @media (max-width: 960px) {
+    .app[data-mobile][data-form-factor='tablet'] {
+      --gutter: 18px;
+      --cols-poster: 4;
+      --cols-wide: 2;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .app[data-mobile][data-form-factor='tablet'] {
+      --cols-poster: 6;
+      --cols-wide: 3;
+    }
+  }
+
+  @media (min-width: 1280px) {
+    .app[data-mobile][data-form-factor='tablet'] {
+      --cols-poster: 7;
+      --cols-wide: 4;
+    }
+  }
+
+  @media (min-width: 1560px) {
+    .app[data-mobile][data-form-factor='tablet'] {
+      --cols-poster: 8;
+      --cols-wide: 5;
+    }
+  }
+
+  /* ── Phone (iPhone / Android Phone) ── */
+  .app[data-mobile][data-form-factor='phone'] {
+    --font-serif: var(--font-ui);
+    --bar-h: calc(52px + var(--sat));
+    --bottom-nav-h: calc(54px + var(--sab));
+    --gutter: 14px;
+    --gap: 9px;
+    --shelf-gap: 24px;
+    --hero-overlap: 0px;
+    --cols-poster: 3;
+    --cols-wide: 2;
+    --fs-display-1: clamp(24px, 6.4vw, 32px);
+    --fs-display-2: clamp(20px, 5.4vw, 26px);
+  }
+
+  .app[data-mobile][data-form-factor='phone'][data-topbar='tabs'] {
+    --bar-h: calc(92px + var(--sat));
+  }
+
+  .app[data-mobile][data-form-factor='phone'][data-topbar='none'] {
+    --bar-h: var(--sat);
+  }
+
+  @media (orientation: landscape) and (max-height: 500px) {
+    .app[data-mobile][data-form-factor='phone'] {
+      --bar-h: calc(46px + var(--sat));
+      --bottom-nav-h: calc(46px + var(--sab));
+      --cols-poster: 5;
+      --cols-wide: 3;
+    }
+
+    .app[data-mobile][data-form-factor='phone'][data-topbar='tabs'] {
+      --bar-h: calc(82px + var(--sat));
+    }
+  }
+}
+
+@layer layout {
+  .app[data-mobile] {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+
+  /* Hide custom desktop scrollbar track on touch devices; use native momentum scrolling. */
+  .app[data-mobile] .scroll--page > .scroll__bar {
+    display: none;
+  }
+
+  .app[data-mobile] .scroll__viewport {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .app[data-mobile] .topbar,
+  .app[data-mobile] .player__top {
+    -webkit-app-region: no-drag;
+  }
+
+  .app[data-mobile] .page {
+    padding-left: var(--sal);
+    padding-right: var(--sar);
+    padding-bottom: calc(var(--sp-10) + var(--bottom-nav-h) + var(--sab));
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .page {
+    padding-top: calc(var(--bar-h) + var(--sp-2));
+  }
+
+  .app[data-mobile][data-form-factor='phone'][data-topbar='none'] .page {
+    padding-top: calc(var(--sat) + var(--sp-4));
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .page--bleed {
+    padding-top: 0;
+  }
+
+  /* Touch devices: hide hover-only shelf arrows and let users swipe smoothly. */
+  .app[data-mobile] .shelf__nav {
+    display: none;
+  }
+
+  .app[data-mobile] .shelf__track {
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Phone Continue Watching horizontal shelf: compact 16:9 cards with smooth swipe peek. */
+  .app[data-mobile][data-form-factor='phone'] .shelf {
+    --card-w: clamp(110px, 31vw, 134px);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .shelf--wide {
+    --card-w: clamp(188px, 52vw, 224px);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .grid {
+    gap: var(--sp-3) var(--gap);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .section {
+    margin-top: var(--shelf-gap);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .section__head {
+    margin-bottom: var(--sp-2);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .section__title {
+    font-size: var(--fs-16);
+    font-weight: var(--fw-semibold);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .page__head {
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+    min-height: 36px;
+    margin-bottom: var(--sp-3);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .page__title {
+    font-size: var(--fs-20);
+  }
+}
+
+@layer components {
+  /* ── Shared Mobile & Tablet Topbar ── */
+  .app[data-mobile] .topbar {
+    height: var(--bar-h);
+    padding-top: var(--sat);
+    padding-left: max(var(--gutter), var(--sal));
+    padding-right: max(var(--gutter), var(--sar));
+    gap: var(--sp-2);
+    transition:
+      translate var(--dur-3) var(--ease-out),
+      opacity var(--dur-2) var(--ease-out);
+  }
+
+  .app[data-mobile] .topbar[data-topbar-hidden] {
+    pointer-events: none;
+    opacity: 0;
+    translate: 0 -100%;
+  }
+
+  .app[data-mobile] .topbar .search__panel {
+    z-index: 2;
+  }
+
+  /* Touch cards: don't trap remove button behind hover; avoid hover play overlapping score on tap. */
+  .app[data-mobile] .card__play {
+    display: none;
+  }
+
+  .app[data-mobile] .card__play--center {
+    display: grid;
+    opacity: 0.9;
+    scale: 0.92;
+  }
+
+  .app[data-mobile] .card__remove {
+    opacity: 0.88;
+    width: 30px;
+    height: 30px;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .card__play--center {
+    width: 38px;
+    height: 38px;
+    scale: 1;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .card__play--center .icon {
+    --icon: 18px;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .card__remove {
+    top: 6px;
+    right: 6px;
+    width: 26px;
+    height: 26px;
+  }
+
+  .app[data-mobile] .card:hover .card__img {
+    scale: none;
+  }
+
+  /* Tablet navigation is a persistent touch rail with a separate category row. */
+  .app[data-mobile][data-form-factor='tablet'] .tablet-rail {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: var(--z-sticky);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: var(--tablet-rail-w);
+    padding: calc(var(--sat) + 10px) 6px calc(var(--sab) + 10px) calc(var(--sal) + 6px);
+    overflow-y: auto;
+    background: var(--c-surface);
+    border-right: 1px solid var(--c-line);
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .tablet-rail__brand {
+    display: grid;
+    min-height: 36px;
+    margin-bottom: 4px;
+    place-items: center;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .tablet-rail__brand img {
+    width: 32px;
+    height: 32px;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .tablet-rail__item {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 3px;
+    align-items: center;
+    justify-content: center;
+    min-height: 56px;
+    font-size: 10.5px;
+    color: var(--c-text-2);
+    border-radius: 12px;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .tablet-rail__item[aria-current] {
+    font-weight: var(--fw-semibold);
+    color: var(--c-accent);
+    background: var(--c-accent-soft);
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .tablet-rail__item .icon {
+    --icon: 22px;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .tablet-rail__item:last-child {
+    margin-top: auto;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .scroll--page {
+    left: var(--tablet-rail-w);
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .page {
+    padding-top: calc(var(--bar-h) + 12px);
+    padding-left: 0;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .tablet-topbar {
+    left: var(--tablet-rail-w);
+    flex-direction: column;
+    gap: 0;
+    align-items: stretch;
+    padding: var(--sat) max(var(--gutter), var(--sar)) 0 var(--gutter);
+    background: var(--c-bg);
+    border-bottom: 1px solid var(--c-line);
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .tablet-topbar__row {
+    display: flex;
+    flex: none;
+    gap: 10px;
+    align-items: center;
+    height: 56px;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .tablet-topbar__title {
+    flex: 1;
+    font-size: 20px;
+    font-weight: var(--fw-bold);
+    white-space: nowrap;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .tablet-categories {
+    display: flex;
+    flex: none;
+    gap: 4px;
+    height: 36px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .tablet-categories a {
+    display: grid;
+    flex: none;
+    min-width: 60px;
+    height: 36px;
+    padding-inline: 12px;
+    font-size: 14px;
+    color: var(--c-text-2);
+    border-bottom: 2px solid transparent;
+    place-items: center;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .tablet-categories a[aria-current] {
+    font-weight: var(--fw-semibold);
+    color: var(--c-accent);
+    border-bottom-color: var(--c-accent);
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .topbar .search {
+    width: clamp(200px, 30vw, 360px);
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .topbar .search:focus-within,
+  .app[data-mobile][data-form-factor='tablet'] .topbar .search[data-open] {
+    width: clamp(200px, 30vw, 360px);
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .topbar .search__panel {
+    width: min(420px, calc(100vw - var(--tablet-rail-w) - var(--gutter) * 2));
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .topbar .field {
+    min-height: 38px;
+  }
+
+  /* ── Phone Sticky Topbar (Search Row + Channel Tabs Row) ── */
+  .app[data-mobile][data-form-factor='phone'] .topbar {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 0;
+    padding: var(--sat) 0 0;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .topbar::before {
+    background: rgb(var(--ink-rgb) / 0.94);
+    border-bottom: 1px solid var(--c-line);
+    opacity: 1;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .topbar__row {
+    display: flex;
+    align-items: center;
+    height: 52px;
+    padding-left: max(var(--gutter), var(--sal));
+    padding-right: max(var(--gutter), var(--sar));
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .topbar__logo {
+    width: 34px;
+    height: 34px;
+    margin-left: -2px;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .topbar__logo img {
+    width: 24px;
+    height: 24px;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .topbar__back {
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    margin-left: -6px;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .topbar .search {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    transition: none;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .topbar .search:focus-within,
+  .app[data-mobile][data-form-factor='phone'] .topbar .search[data-open] {
+    width: auto;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .topbar .field {
+    flex: 1;
+    min-width: 0;
+    height: 36px;
+    background: var(--c-surface);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .topbar .field__input {
+    font-size: 16px;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .topbar__tabs {
+    display: flex;
+    gap: 2px;
+    align-items: center;
+    height: 40px;
+    padding-left: max(calc(var(--gutter) - 8px), var(--sal));
+    padding-right: max(var(--gutter), var(--sar));
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .topbar__tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .topbar__tab {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    height: 40px;
+    padding-inline: 10px;
+    font-size: var(--fs-14);
+    font-weight: var(--fw-medium);
+    color: var(--c-text-2);
+    white-space: nowrap;
+    transition: color var(--dur-1);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .topbar__tab[aria-current='page'] {
+    font-size: var(--fs-16);
+    font-weight: var(--fw-bold);
+    color: var(--c-text);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .topbar__tab[aria-current='page']::after {
+    position: absolute;
+    bottom: 4px;
+    left: 50%;
+    width: 18px;
+    height: 3px;
+    content: '';
+    background: var(--c-accent);
+    border-radius: var(--r-full);
+    translate: -50% 0;
+  }
+
+  /* Phone Full-Screen Search Sheet */
+  .app[data-mobile][data-form-factor='phone'][data-search-active] {
+    --bottom-nav-h: 0px;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .topbar .search__panel {
+    position: fixed;
+    top: calc(52px + var(--sat));
+    right: 0;
+    bottom: var(--bottom-nav-h);
+    left: 0;
+    width: 100%;
+    max-height: none;
+    padding: var(--sp-3) max(var(--gutter), var(--sar)) calc(var(--sp-5) + var(--sab)) max(var(--gutter), var(--sal));
+    background: var(--c-bg);
+    border-top: 1px solid var(--c-line);
+    border-radius: 0;
+    box-shadow: none;
+    transform-origin: top center;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .hotlist {
+    grid-template-rows: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row;
+  }
+
+  .app[data-mobile] .search__chips .chip {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .hotlist__item,
+  .app[data-mobile][data-form-factor='phone'] .suggest__item {
+    height: 42px;
+  }
+
+  /* ── Phone Bottom Tab Bar ── */
+  .app[data-mobile] .bottom-nav {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: var(--z-topbar);
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: center;
+    height: var(--bottom-nav-h);
+    padding: 0 var(--sar) var(--sab) var(--sal);
+    background: rgb(var(--ink-rgb) / 0.95);
+    border-top: 1px solid var(--c-line);
+    backdrop-filter: var(--blur-glass);
+  }
+
+  .app[data-mobile] .bottom-nav__item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    min-height: 46px;
+    color: var(--c-text-3);
+    transition: color var(--dur-1);
+  }
+
+  .app[data-mobile] .bottom-nav__item .icon {
+    --icon: 20px;
+  }
+
+  .app[data-mobile] .bottom-nav__label {
+    font-size: 11px;
+    font-weight: var(--fw-medium);
+    line-height: 1.1;
+  }
+
+  .app[data-mobile] .bottom-nav__item[aria-current='page'] {
+    color: var(--c-accent);
+  }
+
+  /* ── Phone 16:9 Rounded Hero Carousel Banner ── */
+  .app[data-mobile] .m-hero {
+    position: relative;
+    margin: var(--sp-1) var(--gutter) 0;
+  }
+
+  .app[data-mobile] .m-hero.skel {
+    aspect-ratio: 16 / 9;
+    border-radius: var(--r-md);
+  }
+
+  .app[data-mobile] .m-hero__card {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    background: var(--c-surface);
+    border-radius: var(--r-md);
+  }
+
+  .app[data-mobile] .m-hero__card::after {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    content: '';
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px var(--c-line);
+  }
+
+  .app[data-mobile] .m-hero__shade {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(
+      to top,
+      rgb(var(--ink-rgb) / 0.88) 0%,
+      rgb(var(--ink-rgb) / 0.45) 36%,
+      rgb(var(--ink-rgb) / 0) 70%
+    );
+  }
+
+  .app[data-mobile] .m-hero__caption {
+    position: absolute;
+    right: 76px;
+    bottom: 11px;
+    left: 12px;
+    z-index: 2;
+    min-width: 0;
+  }
+
+  .app[data-mobile] .m-hero__title {
+    overflow: hidden;
+    font-size: var(--fs-16);
+    font-weight: var(--fw-bold);
+    line-height: 1.3;
+    color: var(--paper-50);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-shadow: 0 1px 6px rgb(0 0 0 / 0.52);
+  }
+
+  .app[data-mobile] .m-hero__sub {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    min-width: 0;
+    margin-top: 2px;
+    font-size: 11.5px;
+    color: rgb(var(--paper-rgb) / 0.8);
+  }
+
+  .app[data-mobile] .m-hero__meta {
+    flex: none;
+    font-size: 11.5px;
+  }
+
+  .app[data-mobile] .m-hero__tag {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .app[data-mobile] .m-hero__dots {
+    position: absolute;
+    right: 10px;
+    bottom: 13px;
+    z-index: 4;
+    display: flex;
+    gap: 5px;
+    align-items: center;
+  }
+
+  .app[data-mobile] .m-hero__dot {
+    position: relative;
+    width: 6px;
+    height: 6px;
+    overflow: hidden;
+    background: rgb(var(--paper-rgb) / 0.36);
+    border-radius: var(--r-full);
+    transition: width var(--dur-2) var(--ease-out);
+  }
+
+  .app[data-mobile] .m-hero__dot[data-active] {
+    width: 18px;
+    background: rgb(var(--paper-rgb) / 0.3);
+  }
+
+  .app[data-mobile] .m-hero__dot[data-active] .hero__timer {
+    inset: 0;
+    height: 100%;
+    border-radius: var(--r-full);
+    animation: hero-timer var(--hero-interval) linear forwards;
+  }
+
+  .app[data-mobile] .m-hero[data-paused] .hero__timer {
+    animation-play-state: paused;
+  }
+
+  /* Contained, swipeable tablet feature; shelves remain visible below it. */
+  .app[data-mobile][data-form-factor='tablet'] .m-hero__card,
+  .app[data-mobile][data-form-factor='tablet'] .m-hero.skel {
+    height: clamp(180px, 30vh, 280px);
+    height: clamp(180px, 30svh, 280px);
+    aspect-ratio: auto;
+    border-radius: var(--r-lg);
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .m-hero__caption {
+    right: 22px;
+    bottom: 18px;
+    left: 22px;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .m-hero__title {
+    font-size: 22px;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .m-hero__sub,
+  .app[data-mobile][data-form-factor='tablet'] .m-hero__meta {
+    margin-top: 4px;
+    font-size: 12.5px;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .m-hero-layout {
+    display: block;
+    margin: 0;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .m-hero-layout .m-hero {
+    margin: var(--sp-1) var(--gutter) 0;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .m-hero-side {
+    display: none;
+  }
+
+  @media (min-width: 901px) and (orientation: landscape) {
+    .app[data-mobile][data-form-factor='tablet'] .m-hero-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) clamp(240px, 25vw, 300px);
+      gap: 16px;
+      align-items: stretch;
+      margin: var(--sp-1) var(--gutter) 0;
+    }
+
+    .app[data-mobile][data-form-factor='tablet'] .m-hero-layout .m-hero {
+      min-width: 0;
+      height: 100%;
+      margin: 0;
+    }
+
+    .app[data-mobile][data-form-factor='tablet'] .m-hero-layout .m-hero__card,
+    .app[data-mobile][data-form-factor='tablet'] .m-hero-layout .m-hero.skel {
+      height: 100%;
+      min-height: 240px;
+      box-shadow: 0 24px 58px -36px rgb(0 0 0 / 0.9);
+    }
+
+    .app[data-mobile][data-form-factor='tablet'] .m-hero-side {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      padding: 10px 12px;
+      overflow: hidden;
+      background:
+        linear-gradient(180deg, rgb(var(--paper-rgb) / 0.025), transparent 45%),
+        var(--c-surface);
+      border: 1px solid var(--c-line);
+      border-radius: var(--r-lg);
+      box-shadow: 0 24px 58px -36px rgb(0 0 0 / 0.9);
+    }
+
+    .app[data-mobile][data-form-factor='tablet'] .m-hero-side__head {
+      display: flex;
+      flex: none;
+      gap: var(--sp-2);
+      align-items: center;
+      justify-content: space-between;
+      min-height: 28px;
+      padding-bottom: var(--sp-2);
+      font-size: var(--fs-14);
+      font-weight: var(--fw-semibold);
+      border-bottom: 1px solid var(--c-line);
+    }
+
+    .app[data-mobile][data-form-factor='tablet'] .m-hero-side__head .text-btn {
+      font-size: var(--fs-12);
+      font-weight: var(--fw-medium);
+      color: var(--c-text-3);
+    }
+
+    .app[data-mobile][data-form-factor='tablet'] .m-hero-side__list {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      justify-content: center;
+      min-height: 0;
+    }
+
+    .app[data-mobile][data-form-factor='tablet'] .m-hero-side__item {
+      display: grid;
+      grid-template-columns: 18px 24px minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: center;
+      min-height: 38px;
+      padding: 3px 4px;
+      border-radius: var(--r-sm);
+      transition: background var(--dur-1);
+    }
+
+    .app[data-mobile][data-form-factor='tablet'] .m-hero-side__item:hover {
+      background: var(--c-fill);
+    }
+
+    .app[data-mobile][data-form-factor='tablet'] .m-hero-side__num {
+      font-size: var(--fs-12);
+      font-weight: var(--fw-semibold);
+      font-variant-numeric: tabular-nums;
+      color: var(--c-text-4);
+      text-align: center;
+    }
+
+    .app[data-mobile][data-form-factor='tablet'] .m-hero-side__num[data-top='1'] {
+      color: var(--amber-400);
+    }
+
+    .app[data-mobile][data-form-factor='tablet'] .m-hero-side__num[data-top='2'] {
+      color: #d9d4cb;
+    }
+
+    .app[data-mobile][data-form-factor='tablet'] .m-hero-side__num[data-top='3'] {
+      color: #cf9c74;
+    }
+
+    .app[data-mobile][data-form-factor='tablet'] .m-hero-side__poster {
+      width: 24px;
+      border-radius: var(--r-xs);
+    }
+
+    .app[data-mobile][data-form-factor='tablet'] .m-hero-side__text {
+      display: grid;
+      gap: 1px;
+      min-width: 0;
+    }
+
+    .app[data-mobile][data-form-factor='tablet'] .m-hero-side__title {
+      overflow: hidden;
+      font-size: var(--fs-12);
+      font-weight: var(--fw-medium);
+      line-height: var(--lh-snug);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .app[data-mobile][data-form-factor='tablet'] .m-hero-side__sub {
+      overflow: hidden;
+      font-size: 11.5px;
+      line-height: var(--lh-snug);
+      color: var(--c-text-3);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .app[data-mobile][data-form-factor='tablet'] .m-hero-side__score {
+      font-size: var(--fs-12);
+      font-weight: var(--fw-semibold);
+      font-variant-numeric: tabular-nums;
+      color: var(--c-score);
+    }
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .m-hero__dots {
+    right: 20px;
+    bottom: 8px;
+    gap: 0;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .m-hero__dot {
+    width: 36px;
+    height: 44px;
+    background: none;
+    border-radius: 0;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .m-hero__dot::after {
+    position: absolute;
+    inset: 20px 8px;
+    content: '';
+    background: rgb(var(--paper-rgb) / 0.4);
+    border-radius: 4px;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .m-hero__dot[data-active]::after {
+    background: var(--c-accent);
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .m-hero__dot .hero__timer {
+    opacity: 0;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] :is(.chip, .ep, .text-btn, .eps-ranges__tab) {
+    min-height: 44px;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .shelf--wide {
+    --card-w: 260px;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .section__title {
+    font-size: var(--fs-18);
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .section__head {
+    min-height: 24px;
+    margin-bottom: var(--sp-3);
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .card__title {
+    margin-top: var(--sp-2);
+    font-size: var(--fs-13);
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .card__sub {
+    font-size: 11.5px;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .rank {
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  }
+
+  /* ── Phone Tabbed Rank Board ── */
+  .app[data-mobile][data-form-factor='phone'] .m-rank__card {
+    margin-inline: var(--gutter);
+    padding: var(--sp-3) var(--sp-3) var(--sp-2);
+    background: var(--c-surface);
+    border: 1px solid var(--c-line);
+    border-radius: var(--r-lg);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .m-rank__head {
+    display: flex;
+    gap: var(--sp-2);
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: var(--sp-2);
+    margin-bottom: var(--sp-1);
+    border-bottom: 1px solid var(--c-line);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .m-rank__tabs {
+    display: flex;
+    gap: var(--sp-1);
+    min-width: 0;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .m-rank__tab {
+    height: 30px;
+    padding-inline: 10px;
+    font-size: var(--fs-14);
+    font-weight: var(--fw-medium);
+    color: var(--c-text-3);
+    border-radius: var(--r-full);
+    transition:
+      color var(--dur-1),
+      background var(--dur-1);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .m-rank__tab[data-active] {
+    font-weight: var(--fw-semibold);
+    color: var(--c-text);
+    background: var(--c-fill-2);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .m-rank__more {
+    flex: none;
+    font-size: var(--fs-12);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .m-rank .rank__item {
+    grid-template-columns: 22px 38px minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 7px 2px;
+    margin-inline: 0;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .m-rank .rank__num {
+    font-size: var(--fs-16);
+    font-weight: var(--fw-bold);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .m-rank .rank__num[data-top='1'] {
+    color: var(--amber-400);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .m-rank .rank__num[data-top='2'] {
+    color: #d9d4cb;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .m-rank .rank__num[data-top='3'] {
+    color: #cf9c74;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .m-rank .rank__name {
+    font-size: var(--fs-14);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .m-rank .rank__sub {
+    font-size: 11.5px;
+  }
+
+  /* ── Phone Card Typography & Tight Radius ── */
+  .app[data-mobile][data-form-factor='phone'] .card__media,
+  .app[data-mobile][data-form-factor='phone'] .poster {
+    border-radius: var(--r-sm);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .card__title {
+    margin-top: 6px;
+    font-size: var(--fs-13);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .card__sub {
+    font-size: 11px;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .card__score {
+    right: 5px;
+    bottom: 5px;
+    padding: 1px 5px;
+    font-size: 11.5px;
+    line-height: 1.3;
+    background: rgb(14 13 11 / 0.68);
+    border-radius: 4px;
+    text-shadow: none;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .card__status {
+    bottom: 5px;
+    left: 5px;
+    max-width: calc(100% - 46px);
+    font-size: 10.5px;
+    text-shadow: 0 1px 3px rgb(0 0 0 / 0.85);
+  }
+
+  /* ── Phone Cast Strip: horizontal scroll ── */
+  .app[data-mobile][data-form-factor='phone'] .cast {
+    flex-wrap: nowrap;
+    gap: var(--sp-3);
+    padding-inline: var(--gutter);
+    margin-inline: calc(var(--gutter) * -1);
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .cast::-webkit-scrollbar {
+    display: none;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .cast__item {
+    flex: none;
+    width: 64px;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .cast__avatar {
+    width: 54px;
+    height: 54px;
+    margin-bottom: 6px;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .cast__name {
+    font-size: var(--fs-12);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .cast__role {
+    font-size: 11px;
+  }
+
+  /* ── Phone Best Match Feature Banner (Search) ── */
+  .app[data-mobile][data-form-factor='phone'] .feature {
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: var(--sp-3);
+    align-items: start;
+    padding-bottom: var(--sp-4);
+    margin-bottom: var(--sp-4);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .feature__title {
+    font-size: var(--fs-18);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .feature__meta {
+    margin-top: 4px;
+    font-size: var(--fs-12);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .feature__tagline {
+    margin-top: 6px;
+    font-size: var(--fs-12);
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .feature__actions {
+    gap: var(--sp-2);
+    margin-top: var(--sp-3);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .feature__actions .btn {
+    height: 36px;
+    padding-inline: var(--sp-4);
+    font-size: var(--fs-13);
+  }
+
+  /* ── Phone Dialogs, Menus & Toasts ── */
+  .app[data-mobile][data-form-factor='phone'] .dialog-shell,
+  :root[data-mobile][data-form-factor='phone'] .dialog-shell {
+    padding: var(--sp-4);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .dialog,
+  :root[data-mobile][data-form-factor='phone'] .dialog {
+    width: min(360px, 100%);
+    padding: var(--sp-5);
+  }
+
+  :root[data-mobile][data-form-factor='phone'] .toast-viewport {
+    bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--android-sab, 0px)) + var(--sp-6));
+    max-width: calc(100vw - var(--sp-8));
+  }
+
+  :root[data-mobile][data-form-factor='phone'][data-bottom-nav] .toast-viewport {
+    bottom: calc(54px + max(env(safe-area-inset-bottom, 0px), var(--android-sab, 0px)) + var(--sp-4));
+  }
+
+  :root[data-mobile][data-form-factor='phone'] .toast {
+    height: auto;
+    min-height: 40px;
+    max-width: 100%;
+    padding: 10px var(--sp-4);
+    font-size: var(--fs-13);
+    line-height: 1.4;
+    text-align: center;
+    white-space: normal;
+  }
+}
+
+@layer pages {
+  /* ── Phone Channel Filters: sleek compact horizontal rows ── */
+  .app[data-mobile][data-form-factor='phone'] .filters {
+    gap: 4px;
+    padding-inline: 0;
+    margin-bottom: var(--sp-3);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .filters__row {
+    gap: var(--sp-1);
+    align-items: center;
+    min-width: 0;
+    padding-left: var(--gutter);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .filters__label {
+    width: auto;
+    min-width: 28px;
+    font-size: var(--fs-12);
+    line-height: 28px;
+    color: var(--c-text-3);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .filters__chips {
+    flex: 1;
+    min-width: 0;
+    flex-wrap: nowrap;
+    gap: 2px;
+    padding-right: calc(var(--gutter) + 8px);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    touch-action: manipulation;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .filters__chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .filters__chips .chip {
+    flex: none;
+    height: 28px;
+    padding-inline: 10px;
+    font-size: var(--fs-13);
+    color: var(--c-text-2);
+    background: transparent;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .filters__chips .chip[aria-pressed='true'] {
+    font-weight: var(--fw-semibold);
+    color: var(--c-accent);
+    background: var(--c-accent-soft);
+  }
+
+  /* ── Phone Search Tabs ── */
+  .app[data-mobile][data-form-factor='phone'] .m-search-tabs {
+    padding: 0 var(--gutter) var(--sp-3);
+  }
+
+  /* ── Tablet Detail Page ── */
+  .app[data-mobile][data-form-factor='tablet'] .detail__head {
+    grid-template-columns: clamp(164px, 21vw, 232px) minmax(0, 1fr);
+    gap: var(--sp-8);
+    padding-top: calc(var(--bar-h) + var(--sp-6));
+  }
+
+  /* ── Phone Library (Me) Page ── */
+  .app[data-mobile][data-form-factor='phone'] .tabs--title .tabs__tab {
+    font-size: var(--fs-20);
+  }
+
+  /* ── Phone Settings Page: native grouped surface cards ── */
+  .app[data-mobile][data-form-factor='phone'] .settings__body {
+    max-width: none;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .setgroup {
+    padding: var(--sp-2) var(--sp-4) 0;
+    background: var(--c-surface);
+    border: 1px solid var(--c-line);
+    border-radius: var(--r-lg);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .setgroup + .setgroup {
+    margin-top: var(--sp-4);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .setgroup__label {
+    padding: var(--sp-1) 0;
+    margin-bottom: 0;
+    font-size: var(--fs-12);
+    color: var(--c-text-3);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .setrow {
+    gap: var(--sp-3);
+    min-height: 50px;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .setrow__label {
+    font-size: var(--fs-14);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .about {
+    min-height: 68px;
+    padding-bottom: var(--sp-2);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .about__mark {
+    width: 34px;
+    height: 34px;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .about__name {
+    font-size: var(--fs-18);
+  }
+
+  /* ── Mobile & Tablet Settings Update Row + Progress Bar ── */
+  .app[data-mobile] .setrow--update {
+    padding-block: var(--sp-3);
+    border-top: 1px solid var(--c-line);
+  }
+
+  .app[data-mobile] .setrow__info {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .app[data-mobile] .setrow__hint {
+    font-size: var(--fs-12);
+    line-height: 1.45;
+    color: var(--c-text-3);
+  }
+
+  .app[data-mobile] .update-progress {
+    position: relative;
+    width: 100%;
+    max-width: 260px;
+    height: 4px;
+    margin-top: 4px;
+    overflow: hidden;
+    background: var(--c-fill-2);
+    border-radius: var(--r-full);
+  }
+
+  .app[data-mobile] .update-progress__fill {
+    display: block;
+    height: 100%;
+    background: var(--c-accent);
+    border-radius: var(--r-full);
+    transition: width 160ms ease-out;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .setrow--update {
+    flex-direction: column;
+    gap: var(--sp-3);
+    align-items: stretch;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .update-progress {
+    max-width: none;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .setrow--update .setrow__side {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+    justify-content: flex-end;
+  }
+
+  /* ══════════════════════════════════════════════════════════════════
+     Phone Unified Watch + Detail Page (Top 16:9 Player + Detail Below)
+     ══════════════════════════════════════════════════════════════════ */
+  .app[data-mobile][data-form-factor='phone'] .mobile-watch {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-raised);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--c-bg);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .mobile-watch__stage {
+    flex: none;
+    width: 100%;
+    padding-top: var(--sat);
+    background: #000;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .mobile-watch__player {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: #000;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .mobile-watch[data-fullscreen] .mobile-watch__stage {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-panel);
+    padding-top: 0;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .mobile-watch[data-fullscreen] .mobile-watch__player {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .mobile-watch__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding-right: var(--sar);
+    padding-bottom: calc(var(--sp-8) + var(--sab));
+    padding-left: var(--sal);
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .app[data-mobile] .mobile-watch__body {
+    overflow-x: hidden;
+  }
+
+  .app[data-mobile] .watch-head {
+    padding: var(--sp-4) var(--gutter) var(--sp-3);
+    border-bottom: 1px solid var(--c-line);
+    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
+  }
+
+  .app[data-mobile] .watch-head--loading {
+    display: grid;
+    gap: var(--sp-2);
+  }
+
+  .app[data-mobile] .watch-head__row {
+    display: flex;
+    gap: var(--sp-3);
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+
+  .app[data-mobile] .watch-head__title {
+    flex: 1;
+    min-width: 0;
+    font-size: var(--fs-20);
+    font-weight: var(--fw-bold);
+    line-height: 1.3;
+    color: var(--c-text);
+  }
+
+  .app[data-mobile] .watch-fav {
+    flex: none;
+    height: 32px;
+    padding-inline: 12px;
+    font-size: var(--fs-12);
+    border-radius: var(--r-full);
+  }
+
+  .app[data-mobile] .watch-fav[data-favorited] {
+    color: var(--c-accent);
+    background: var(--c-accent-soft);
+    box-shadow: inset 0 0 0 1px rgb(var(--bamboo-rgb) / 0.3);
+  }
+
+  .app[data-mobile] .watch-head__meta {
+    margin-top: 6px;
+    font-size: var(--fs-13);
+  }
+
+  .app[data-mobile] .watch-head__meta > * {
+    min-width: 0;
+  }
+
+  .app[data-mobile] .watch-head .detail__synopsis {
+    margin-top: var(--sp-2);
+    font-size: var(--fs-13);
+    line-height: 1.55;
+    color: var(--c-text-2);
+  }
+
+  .app[data-mobile] .watch-head .detail__synopsis[data-clamped] {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  .app[data-mobile] .watch-head .detail__more {
+    margin-top: 4px;
+    font-size: var(--fs-12);
+  }
+
+  .app[data-mobile] .watch-head .credits {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    margin-top: var(--sp-2);
+    font-size: var(--fs-12);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .mobile-watch__body .section {
+    margin-top: var(--sp-5);
+  }
+
+  .app[data-mobile] .section__title-row {
+    display: flex;
+    gap: var(--sp-2);
+    align-items: baseline;
+  }
+
+  .app[data-mobile] .watch-eps__count {
+    font-size: var(--fs-12);
+    color: var(--c-text-3);
+  }
+
+  .app[data-mobile] .eps-ranges {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    padding: 2px var(--gutter) var(--sp-3);
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
+  }
+
+  .app[data-mobile] .eps-ranges::-webkit-scrollbar {
+    display: none;
+  }
+
+  .app[data-mobile] .eps-ranges__tab {
+    flex: none;
+    height: 30px;
+    padding-inline: 12px;
+    font-size: var(--fs-12);
+    font-weight: var(--fw-medium);
+    font-variant-numeric: tabular-nums;
+    color: var(--c-text-3);
+    white-space: nowrap;
+    background: transparent;
+    border-radius: var(--r-sm);
+    box-shadow: inset 0 0 0 1px var(--c-line);
+    transition:
+      color var(--dur-1),
+      background var(--dur-1),
+      box-shadow var(--dur-1),
+      transform var(--dur-1);
+  }
+
+  .app[data-mobile] .eps-ranges__tab:hover {
+    color: var(--c-text-2);
+    background: var(--c-fill);
+  }
+
+  .app[data-mobile] .eps-ranges__tab:active {
+    transform: scale(0.95);
+  }
+
+  .app[data-mobile] .eps-ranges__tab[data-active] {
+    font-weight: var(--fw-semibold);
+    color: var(--c-accent);
+    background: var(--c-accent-soft);
+    box-shadow: inset 0 0 0 1px rgb(var(--bamboo-rgb) / 0.28);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .mobile-watch__body .eps {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .mobile-watch__body .ep {
+    height: 40px;
+    font-size: var(--fs-14);
+    border-radius: var(--r-sm);
+    transition:
+      background var(--dur-1),
+      color var(--dur-1),
+      transform var(--dur-1);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .mobile-watch__body .ep:active {
+    transform: scale(0.95);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .mobile-watch__body .eplist--cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  @media (orientation: landscape) and (max-height: 500px) {
+    .app[data-mobile][data-form-factor='phone'] .mobile-watch {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 280px;
+      gap: 12px;
+      padding: calc(var(--sat) + 8px) max(10px, var(--sar)) calc(var(--sab) + 8px) max(10px, var(--sal));
+    }
+
+    .app[data-mobile][data-form-factor='phone'] .mobile-watch__stage {
+      display: flex;
+      align-items: center;
+      min-width: 0;
+      width: auto;
+      padding-top: 0;
+      overflow: hidden;
+      border-radius: var(--r-md);
+    }
+
+    .app[data-mobile][data-form-factor='phone'] .mobile-watch__player {
+      width: 100%;
+      height: 100%;
+      aspect-ratio: auto;
+    }
+
+    .app[data-mobile][data-form-factor='phone'] .mobile-watch__body {
+      flex: none;
+      min-width: 0;
+      min-height: 0;
+      overflow-y: auto;
+      background: var(--c-surface);
+      border: 1px solid var(--c-line);
+      border-radius: var(--r-md);
+    }
+  }
+
+  /* Tablet watching keeps the video fixed while details and episodes scroll. */
+  .app[data-mobile][data-form-factor='tablet'] .mobile-watch {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-raised);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 22px;
+    padding: calc(var(--sat) + 22px) max(22px, var(--sar)) calc(var(--sab) + 22px) max(22px, var(--sal));
+    overflow: hidden;
+    background: var(--c-bg);
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .mobile-watch__stage {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    background: #000;
+    border-radius: var(--r-lg);
+    box-shadow: inset 0 0 0 1px var(--c-line);
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .mobile-watch__player {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .mobile-watch__body {
+    --gutter: 16px;
+    --cols-poster: 3;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--c-surface);
+    border: 1px solid var(--c-line);
+    border-radius: var(--r-lg);
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .mobile-watch__body .section {
+    margin-block: var(--sp-5);
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .mobile-watch__body .eps {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .mobile-watch__body .eplist--cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .watch-fav {
+    height: 38px;
+    min-height: 38px;
+    padding-inline: 13px;
+    border-radius: var(--r-sm);
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .eps-ranges {
+    gap: 8px;
+    padding-bottom: 14px;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .eps-ranges__tab {
+    height: 36px;
+    min-height: 36px;
+    padding-inline: 14px;
+    font-size: var(--fs-13);
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .player__volume {
+    display: none;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .player[data-mini] {
+    border-radius: 12px;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .mobile-watch[data-fullscreen] .mobile-watch__stage {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-panel);
+    aspect-ratio: auto;
+    align-self: stretch;
+    border-radius: 0;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .mobile-watch[data-fullscreen] .mobile-watch__player {
+    height: 100%;
+    aspect-ratio: auto;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .danmu-pop[data-embedded] {
+    position: fixed;
+    top: max(24px, var(--sat));
+    right: max(24px, var(--sar));
+    bottom: auto;
+    width: min(360px, calc(100vw - 48px));
+    max-height: calc(100vh - 48px - var(--sat) - var(--sab));
+    max-height: calc(100svh - 48px - var(--sat) - var(--sab));
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .danmu-sheet__scrim {
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--z-popover) - 1);
+    background: rgb(0 0 0 / 0.36);
+  }
+
+  @media (max-width: 900px), (orientation: portrait) {
+    .app[data-mobile][data-form-factor='tablet'] .mobile-watch {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      padding: var(--sat) var(--sar) var(--sab) var(--sal);
+    }
+
+    .app[data-mobile][data-form-factor='tablet'] .mobile-watch__stage {
+      flex: none;
+      border-radius: 0;
+    }
+
+    .app[data-mobile][data-form-factor='tablet'] .mobile-watch__player {
+      height: auto;
+      aspect-ratio: 16 / 9;
+    }
+
+    .app[data-mobile][data-form-factor='tablet'] .mobile-watch__body {
+      --gutter: 24px;
+      --cols-poster: 4;
+      flex: 1;
+      border: none;
+      border-radius: 0;
+    }
+
+    .app[data-mobile][data-form-factor='tablet'] .mobile-watch__body .eps {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+  }
+
+  /* ══════════════════════════════════════════════════════════════════
+     Mobile & Tablet Player
+     ══════════════════════════════════════════════════════════════════ */
+  .app[data-mobile] .player {
+    /* clip prevents browsers from programmatically scrolling .player off-axis on focus/popover */
+    overflow: clip;
+  }
+
+  .app[data-mobile] .player__danmu {
+    margin: auto;
+  }
+
+  .app[data-mobile] .player__top {
+    height: calc(56px + var(--sat));
+    padding-top: var(--sat);
+    padding-right: max(var(--sp-4), var(--sar));
+    padding-left: max(var(--sp-3), var(--sal));
+  }
+
+  .app[data-mobile] .player__cast-label {
+    display: none;
+  }
+
+  .app[data-mobile] .player__bottom {
+    padding: 0 max(var(--sp-3), var(--sar)) max(var(--sp-3), var(--sab)) max(var(--sp-3), var(--sal));
+  }
+
+  .app[data-mobile] .player[data-error] .player__center {
+    z-index: 1;
+  }
+
+  .app[data-mobile] .player__error {
+    gap: var(--sp-2);
+    max-width: 100%;
+    max-height: 100%;
+    padding: var(--sp-3) var(--sp-4);
+    overflow-y: auto;
+  }
+
+  .app[data-mobile] .player[data-idle] {
+    cursor: default;
+  }
+
+  /* Larger touch hit target & always-visible thumb on touch seek bar */
+  .app[data-mobile] .seek {
+    height: 32px;
+    margin-inline: var(--sp-2);
+  }
+
+  .app[data-mobile] .seek__track {
+    top: 14px;
+    height: 4px;
+  }
+
+  .app[data-mobile] .seek__thumb {
+    top: 9px;
+    scale: 1;
+  }
+
+  .app[data-mobile] .player__skip {
+    right: max(var(--gutter), var(--sar));
+    bottom: calc(104px + var(--sab));
+  }
+
+  .app[data-mobile] .upnext {
+    right: max(var(--gutter), var(--sar));
+    bottom: calc(104px + var(--sab));
+    width: min(290px, calc(100vw - var(--sp-6)));
+  }
+
+  .app[data-mobile] .player__bar .player__danmu-btn--on {
+    color: var(--c-accent);
+  }
+
+  .app[data-mobile] .player__panel-heading {
+    display: flex;
+    gap: var(--sp-2);
+    align-items: baseline;
+    min-width: 0;
+  }
+
+  .app[data-mobile] .player__panel-count {
+    font-size: var(--fs-12);
+    color: var(--c-text-3);
+  }
+
+  .app[data-mobile] .player__panel-head {
+    padding-bottom: var(--sp-3);
+  }
+
+  .app[data-mobile] .player__panel .eps-ranges {
+    flex: none;
+    padding: 0 var(--sp-6) var(--sp-3);
+  }
+
+  .app[data-mobile] .player__panel--dialog {
+    width: min(360px, 86vw);
+    padding-top: calc(var(--sat) + var(--sp-4));
+    padding-right: var(--sar);
+    padding-bottom: var(--sab);
+  }
+
+  .app[data-mobile] .danmu-pop {
+    width: min(364px, calc(100vw - var(--sp-6)));
+    max-height: min(520px, calc(100vh - 116px - var(--sat) - var(--sab)));
+    max-height: min(520px, calc(100svh - 116px - var(--sat) - var(--sab)));
+  }
+
+  .app[data-mobile] .danmu-pop__close {
+    flex: none;
+    width: 30px;
+    height: 30px;
+    margin-left: auto;
+    color: var(--c-text-2);
+  }
+
+  /* Dark-mode range input track visibility on Android WebView & iOS WKWebView */
+  .app[data-mobile] .danmu-pop__range {
+    height: 24px;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .app[data-mobile] .danmu-pop__range::-webkit-slider-runnable-track {
+    height: 4px;
+    background: rgb(var(--paper-rgb) / 0.24);
+    border-radius: var(--r-full);
+  }
+
+  .app[data-mobile] .danmu-pop__range::-webkit-slider-thumb {
+    width: 16px;
+    height: 16px;
+    margin-top: -6px;
+    appearance: none;
+    background: var(--c-accent);
+    border: 2px solid var(--ink-950);
+    border-radius: var(--r-full);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.45);
+  }
+
+  .app[data-mobile] .danmu-pop__range::-moz-range-track {
+    height: 4px;
+    background: rgb(var(--paper-rgb) / 0.24);
+    border-radius: var(--r-full);
+  }
+
+  .app[data-mobile] .danmu-pop__range::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    background: var(--c-accent);
+    border: 2px solid var(--ink-950);
+    border-radius: var(--r-full);
+  }
+
+  /* ── Phone Player: Portrait 16:9 Embedded Mini-Player ── */
+  .app[data-mobile][data-form-factor='phone'] .player__volume {
+    display: none;
+  }
+
+  .app[data-mobile] .player[data-mini] .player__top {
+    gap: 4px;
+    height: 44px;
+    padding: 0 var(--sp-2) 0 var(--sp-1);
+  }
+
+  .app[data-mobile] .player[data-mini] .player__top .icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .app[data-mobile] .player[data-mini] .player__heading {
+    flex: 1;
+    gap: 6px;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .app[data-mobile] .player[data-mini] .player__title {
+    min-width: 0;
+    overflow: hidden;
+    font-size: var(--fs-13);
+    font-weight: var(--fw-medium);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .app[data-mobile] .player[data-mini] .player__ep {
+    flex: none;
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+
+  .app[data-mobile] .player__mini-actions {
+    display: flex;
+    flex: none;
+    gap: 2px;
+    align-items: center;
+  }
+
+  .app[data-mobile] .player__mini-actions .btn--ghost {
+    color: var(--c-text);
+  }
+
+  .app[data-mobile] .player[data-mini] .player__bottom {
+    padding: 0 var(--sp-2) var(--sp-1);
+  }
+
+  .app[data-mobile] .player[data-mini] .seek {
+    height: 22px;
+    margin-inline: var(--sp-1);
+  }
+
+  .app[data-mobile] .player[data-mini] .seek__track {
+    top: 9.5px;
+    height: 3px;
+  }
+
+  .app[data-mobile] .player[data-mini] .seek__thumb {
+    top: 5px;
+    width: 12px;
+    height: 12px;
+    scale: 1;
+  }
+
+  .app[data-mobile] .player[data-mini] .player__bar {
+    gap: 2px;
+    height: 34px;
+    margin-top: 0;
+  }
+
+  .app[data-mobile] .player[data-mini] .player__bar .icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .app[data-mobile] .player[data-mini] .player__play .icon {
+    --icon: 20px;
+  }
+
+  .app[data-mobile] .player[data-mini] .player__bar .btn--ghost {
+    height: 28px;
+    padding-inline: 6px;
+    font-size: var(--fs-12);
+  }
+
+  .app[data-mobile] .player[data-mini] .player__time {
+    margin-left: 2px;
+    font-size: 11px;
+  }
+
+  .app[data-mobile] .player[data-mini] .player__bigplay {
+    width: 52px;
+    height: 52px;
+  }
+
+  .app[data-mobile] .player[data-mini] .player__bigplay .icon {
+    --icon: 22px;
+  }
+
+  .app[data-mobile] .player[data-mini] .spinner {
+    width: 32px;
+    height: 32px;
+  }
+
+  .app[data-mobile] .player[data-mini] .osd {
+    top: 42px;
+    height: 32px;
+    padding-inline: var(--sp-3);
+    font-size: var(--fs-12);
+  }
+
+  .app[data-mobile] .player[data-mini] .player__skip {
+    right: var(--sp-2);
+    bottom: 60px;
+    height: 28px;
+    padding-inline: 10px;
+    font-size: var(--fs-12);
+  }
+
+  .app[data-mobile] .player[data-mini] .upnext {
+    right: var(--sp-2);
+    bottom: 60px;
+    width: min(230px, calc(100% - 16px));
+    padding: var(--sp-2) var(--sp-3);
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .player[data-mini] .player__top {
+    height: 52px;
+    padding-inline: 8px;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .player[data-mini] .player__bar {
+    height: 48px;
+    gap: 6px;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .player[data-mini] :is(.player__top, .player__bar) :is(.icon-btn, .btn--ghost) {
+    min-width: 44px;
+    height: 44px;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .player__top .icon-btn.player__cast {
+    grid-auto-flow: column;
+    gap: var(--sp-2);
+    width: auto;
+    padding-inline: var(--sp-3);
+    font-size: var(--fs-13);
+    font-weight: var(--fw-medium);
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .player__cast-label {
+    display: block;
+  }
+
+  .app[data-mobile][data-form-factor='tablet'] .player[data-mini] .player__time {
+    font-size: 13px;
+  }
+
+  /* ── Phone Player: Landscape Fullscreen Player ── */
+  .app[data-mobile][data-form-factor='phone'] .player[data-embedded] .player__shade {
+    background:
+      linear-gradient(to bottom, rgb(0 0 0 / 0.84) 0%, rgb(0 0 0 / 0.56) 20%, rgb(0 0 0 / 0) 40%),
+      linear-gradient(to top, rgb(0 0 0 / 0.86) 0%, rgb(0 0 0 / 0.52) 20%, rgb(0 0 0 / 0) 42%);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .player[data-embedded]:not([data-mini]) .player__top {
+    height: calc(50px + var(--sat));
+    padding: var(--sat) max(var(--sp-4), var(--sar)) 0 max(var(--sp-3), var(--sal));
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .player[data-embedded]:not([data-mini]) .player__bottom {
+    padding: 0 max(var(--sp-4), var(--sar)) max(var(--sp-2), var(--sab)) max(var(--sp-4), var(--sal));
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .player[data-embedded]:not([data-mini]) .seek {
+    height: 28px;
+    margin-inline: var(--sp-2);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .player[data-embedded]:not([data-mini]) .seek__track {
+    top: 12px;
+    height: 4px;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .player[data-embedded]:not([data-mini]) .seek__thumb {
+    top: 7px;
+    scale: 1;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .player[data-embedded]:not([data-mini]) .player__bar {
+    gap: 4px;
+    height: 42px;
+    margin-top: 0;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .player[data-embedded]:not([data-mini]) .player__bar .icon-btn {
+    width: 38px;
+    height: 38px;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .player[data-embedded]:not([data-mini]) .player__bar .btn--ghost {
+    height: 34px;
+    padding-inline: 9px;
+    font-size: var(--fs-13);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .player[data-embedded]:not([data-mini]) .player__time {
+    margin-left: var(--sp-2);
+    font-size: var(--fs-12);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .player[data-embedded]:not([data-mini]) .player__panel--dialog {
+    width: min(340px, 50vw);
+    padding-top: max(var(--sp-4), var(--sat));
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .player__panel .eps {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  /* ── Phone Portaled Danmu Settings: Bottom Sheet (Portrait) / Right Drawer (Landscape) ── */
+  .app[data-mobile][data-form-factor='phone'] .danmu-sheet__scrim {
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--z-popover) - 1);
+    background: rgb(0 0 0 / 0.36);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .danmu-pop[data-embedded]:not([data-fullscreen]) {
+    position: fixed;
+    top: calc(var(--sat) + 56.25vw);
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: var(--z-popover);
+    width: auto;
+    max-height: none;
+    padding: var(--sp-3) max(var(--gutter), var(--sar)) calc(var(--sp-5) + var(--sab)) max(var(--gutter), var(--sal));
+    background: var(--c-bg);
+    border: none;
+    border-top: 1px solid var(--c-line-2);
+    border-radius: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .danmu-pop[data-embedded][data-fullscreen] {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: auto;
+    z-index: var(--z-popover);
+    width: min(360px, 54vw);
+    max-height: none;
+    padding: max(var(--sp-3), var(--sat)) max(var(--sp-4), var(--sar)) max(22px, calc(var(--sab) + 14px)) var(--sp-4);
+    background: var(--c-glass-strong);
+    border: none;
+    border-left: 1px solid var(--c-line-2);
+    border-radius: var(--r-lg) 0 0 var(--r-lg);
+  }
+}

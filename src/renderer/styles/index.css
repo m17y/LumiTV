@@ -1,0 +1,19 @@
+/* ════════════════════════════════════════════════════════════════════
+   LumiTV · 视觉层入口（桌面 renderer 实际使用的样式）
+   应用里只需要一行：import './styles/index.css'
+   层的顺序决定优先级（越靠后越优先），不要改。
+   ════════════════════════════════════════════════════════════════════ */
+
+@layer reset, tokens, base, layout, components, pages, motion, utilities;
+
+@import './tokens.css';
+@import './base.css';
+@import './layout.css';
+@import './topbar.css';
+@import './controls.css';
+@import './overlays.css';
+@import './media.css';
+@import './pages.css';
+@import './player.css';
+@import './motion.css';
+@import './mobile.css';
