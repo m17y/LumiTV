@@ -83,6 +83,12 @@ const TRANSIENT = /网络请求失败|请求已取消|片源响应超时|（5\d\
 const SOURCE_GONE_AFTER = 2 * 60000
 // Leave capacity for the last fallback source even when several catalogues are slow.
 const CATALOGUE_CONCURRENCY = 12
+/**
+ * How many result pages of one catalogue are searched. Apple CMS sorts by heat and time, so the
+ * wanted work often sits behind the same-name spin-offs: 《狂飙》 is on page 2 of 360zy, page 3 of
+ * guangsu and wujin and page 4 of hongniu, while page 1 only holds the spin-offs.
+ */
+const CATALOGUE_MAX_PAGES = 3
 const SEARCH_GRACE_MS = 1_200
 const catalogueLifetime = ({ items, defaultRulesError }: CatalogueResult) => defaultRulesError ? 5_000 : items.length ? 5 * 60_000 : 20_000
 
@@ -1127,7 +1133,7 @@ export class PlaybackService {
         const found: Candidate[] = []
         const seen = new Set<string>()
         search: for (const term of workTerms(item.title, hints.aliases)) {
-          for (let page = 1; page <= 2; page++) {
+          for (let page = 1; page <= CATALOGUE_MAX_PAGES; page++) {
             const payload = isCustomSource(source) ? await readCustomCatalogue(source, readRoute, { wd: term, pg: String(page) }, signal, this.options.spiders ?? this.options.routes?.spiders)
               : await (async () => {
                 const url = new URL(source.api); url.searchParams.set('ac', 'videolist'); url.searchParams.set('wd', term); url.searchParams.set('pg', String(page))

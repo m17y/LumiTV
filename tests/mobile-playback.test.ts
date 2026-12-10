@@ -188,6 +188,28 @@ describe('MobilePlaybackService regressions', () => {
     } finally { vi.useRealTimers() }
   })
 
+  it('finds a work that its catalogue only lists on a later result page', async () => {
+    const pages: string[] = []
+    mocks.proxyFetch.mockImplementation(async (url: string) => {
+      if (url === SOURCE_RULES_URL) return { status: 200, url, text: rulesManifest }
+      const api = new URL(url)
+      pages.push(api.searchParams.get('pg')!)
+      expect(api.searchParams.get('ac')).toBe('videolist')
+      // 第一页只有同名的衍生剧，目标剧集在第二页——只查第一页会报「未找到可用片源」。
+      if (api.searchParams.get('pg') !== '2') {
+        return { status: 200, url, headers: {}, text: JSON.stringify({ pagecount: 3, list: [] }) }
+      }
+      return { status: 200, url, headers: {}, text: JSON.stringify({ pagecount: 3, list: [{
+        vod_id: 7, vod_name: show.title, vod_year: '2025', vod_play_from: 'main',
+        vod_play_url: '第1集$https://media.example.org/late.mp4#第2集$https://media.example.org/late2.mp4',
+      }] }) }
+    })
+    const service = makeService()
+    expect((await service.availability(show.id)).episodes).toBe(2)
+    expect(pages).toContain('2')
+    expect((await service.playbackFrom(show.id, 1, 'mixed')).url).toContain('late.mp4')
+  })
+
   it('retains an accepted source after the catalogue expires and is rebuilt', async () => {
     const config = JSON.parse(rulesManifest)
     config.sources[1].priority = 95

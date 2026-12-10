@@ -2056,7 +2056,7 @@ class PlaybackService(
                 val seen = HashSet<String>()
                 withTimeout(catalogueTimeoutMs.toLong()) {
                     searchLoop@ for (term in PlaybackMatchers.workTerms(item.title, hints.aliases ?: emptyList())) {
-                        for (page in 1..2) {
+                        for (page in 1..CATALOGUE_MAX_PAGES) {
                             val url = apiUrl(source.api, mapOf("ac" to "videolist", "wd" to term, "pg" to page.toString()))
                             val payload = getCatalogueJson(url, catalogueTimeoutMs)
                             val listRaw = payload["list"] as? List<*> ?: throw IllegalStateException("片源数据格式无效")
@@ -2208,6 +2208,11 @@ class PlaybackService(
         private const val PICTURE_BYTES = 64 * 1024L
         private const val RESOLVED_MS = 3 * 60_000L
         private const val SOURCE_GONE_AFTER = 2 * 60_000L
+        /**
+         * 一个目录要翻多少页。苹果 CMS 按热度与时间排序，目标剧集常被同名的衍生剧挤到后面：
+         * 《狂飙》在 360zy 第 2 页、guangsu/wujin 第 3 页、hongniu 第 4 页，第 1 页只有衍生剧。
+         */
+        private const val CATALOGUE_MAX_PAGES = 3
         private val TRANSIENT_RE = Regex("网络请求失败|请求已取消|片源响应超时|（5\\d\\d）|媒体分片不完整|媒体分片为空")
     }
 }

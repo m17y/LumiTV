@@ -98,8 +98,14 @@ interface CalibrationFile {
 
 const CATALOGUE_TTL = 5 * 60_000
 const CATALOGUE_GRACE_MS = 1_200
-const CATALOGUE_TIMEOUT_MS = 9_000
+const CATALOGUE_TIMEOUT_MS = 14_000
 const CATALOGUE_CONCURRENCY = 6
+/**
+ * 苹果 CMS 的搜索结果按热度/时间排序：同名的衍生剧、预告、AI 短片会挤在前面，目标剧集常常
+ * 落在第 2、3 页（实测《狂飙》在 360zy 第 2 页、guangsu/wujin 第 3 页、hongniu 第 4 页）。
+ * 只查第 1 页会把整部剧漏掉，桌面端与 TV 端都按 pg 翻页，这里对齐同样的深度。
+ */
+const CATALOGUE_MAX_PAGES = 3
 const STARTUP_PROBE_MS = 9_000
 const CANDIDATE_PROBE_MS = 3_500
 const NATIVE_STARTUP_PROBE_MS = 15_000
@@ -337,19 +343,10 @@ export class MobilePlaybackService {
     const matched: Candidate[] = []
     const seenVod = new Set<string>()
     let failed = false
+    let detailRequests = 0
 
-    const apiUrl = `${source.api}${source.api.includes('?') ? '&' : '?'}ac=detail&wd=${encodeURIComponent(term)}`
-    try {
-      const parsed = isCustomSource(source)
-        ? await readCustomCatalogue(source, readRoute, { wd: term, pg: '1' }, signal, this.spiders)
-        : await proxyFetch(apiUrl, { headers: PLAYBACK_HEADERS, timeoutMs: 6500, publicOnly: true, signal })
-          .then(res => {
-            if (res.status < 200 || res.status >= 300) throw new Error(extra.sourceUnavailable)
-            return JSON.parse(res.text) as { list?: RawVod[] }
-          })
-      if (!Array.isArray(parsed.list)) throw new Error(extra.sourceUnavailable)
-      let detailRequests = 0
-      for (let raw of parsed.list) {
+    const collect = async (rows: RawVod[]) => {
+      for (let raw of rows) {
         const vodId = String(raw.vod_id ?? '')
         if (!vodId || seenVod.has(vodId) || excluded.has(vodId)) continue
         let hit = matchRecord(item, raw, hints)
@@ -373,6 +370,38 @@ export class MobilePlaybackService {
           dubbed: /(?:国语|粤语|英语|日语|韩语)/.test(String(raw.vod_name ?? '')),
           weak: Boolean(hit.weak) || isCustomSource(source) && (!Number.parseInt(String(raw.vod_year ?? ''), 10) || !classifySourceType(raw.type_name ?? '')),
         })
+      }
+    }
+
+    try {
+      if (isCustomSource(source)) {
+        const parsed = await readCustomCatalogue(source, readRoute, { wd: term, pg: '1' }, signal, this.spiders)
+        if (!Array.isArray(parsed.list)) throw new Error(extra.sourceUnavailable)
+        await collect(parsed.list)
+      } else {
+        for (let page = 1; page <= CATALOGUE_MAX_PAGES; page++) {
+          const apiUrl = `${source.api}${source.api.includes('?') ? '&' : '?'}ac=videolist&wd=${encodeURIComponent(term)}&pg=${page}`
+          let payload: { list?: RawVod[]; pagecount?: number } | undefined
+          try {
+            payload = await proxyFetch(apiUrl, { headers: PLAYBACK_HEADERS, timeoutMs: 6500, publicOnly: true, signal })
+              .then(res => {
+                if (res.status < 200 || res.status >= 300) throw new Error(extra.sourceUnavailable)
+                return JSON.parse(res.text) as { list?: RawVod[]; pagecount?: number }
+              })
+          } catch (error) {
+            // 第一页就失败说明该源不可达；后面的页失败只放弃剩余页，保留已经拿到的结果。
+            if (page === 1) throw error
+            break
+          }
+          if (!payload || !Array.isArray(payload.list)) {
+            if (page === 1) throw new Error(extra.sourceUnavailable)
+            break
+          }
+          await collect(payload.list)
+          // 命中即停，不必把后面的页翻完。
+          if (matched.length) break
+          if (page >= Number(payload.pagecount ?? 1)) break
+        }
       }
     } catch {
       failed = true
