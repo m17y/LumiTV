@@ -22,7 +22,7 @@ export const extra = {
   unavailable: '暂时无法连接，请重试',
   sourceUnavailable: '未找到可用片源',
   noSourceYet: '该影片没有片源，请稍后再试',
-  sourceAdNotice: 'PandaTv提醒您：请勿轻信片源中的广告或弹窗，勿点击广告链接、扫码、付款或填写个人信息。',
+  sourceAdNotice: 'LumiTV 提醒您：请勿轻信片源中的广告或弹窗，勿点击广告链接、扫码、付款或填写个人信息。',
   sourceNoticeTitle: '第三方片源说明',
   openSourceLicenses: '开源许可证',
   thirdPartyNotices: '第三方许可声明',
