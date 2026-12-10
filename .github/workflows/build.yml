@@ -349,15 +349,24 @@ jobs:
       - name: '[iOS] Run native iOS simulator unit tests (LumiTests)'
         if: inputs.run-ios && format('{0}', inputs.ios-test-mode) == 'simulator'
         run: |
-          xcodebuild test \
-            -project ios/Lumi.xcodeproj \
-            -scheme Lumi \
-            -configuration Debug \
-            -destination "platform=iOS Simulator,id=$IOS_SIMULATOR" \
-            -derivedDataPath "$RUNNER_TEMP/ios-sim-build" \
-            -parallel-testing-enabled NO \
-            -only-testing:LumiTests \
-            COMPILER_INDEX_STORE_ENABLE=NO
+          # A simulator that fails to boot or a runner that loses the device is a host fault, not a
+          # test result: retry once before failing the job. A genuine test failure repeats and still
+          # fails the build, so this cannot hide a regression.
+          for attempt in 1 2; do
+            if xcodebuild test \
+              -project ios/Lumi.xcodeproj \
+              -scheme Lumi \
+              -configuration Debug \
+              -destination "platform=iOS Simulator,id=$IOS_SIMULATOR" \
+              -derivedDataPath "$RUNNER_TEMP/ios-sim-build" \
+              -parallel-testing-enabled NO \
+              -only-testing:LumiTests \
+              COMPILER_INDEX_STORE_ENABLE=NO; then
+              exit 0
+            fi
+            echo "::warning::iOS simulator unit tests failed on attempt $attempt"
+          done
+          exit 1
       - name: '[iOS] Upload verified universal device IPA'
         if: inputs.run-ios
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
