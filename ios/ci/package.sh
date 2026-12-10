@@ -51,7 +51,7 @@ assert info.get("UIRequiresFullScreen") is True, "iPadOS needs full-screen compa
 PY
 
 version="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Info.plist")"
-name="Panda-iOS-$version-unsigned.ipa"
+name="LumiTV-iOS-$version-unsigned.ipa"
 mkdir "$stage/Payload"
 ditto "$app" "$stage/Payload/Panda.app"
 (cd "$stage" && /usr/bin/zip -qry "$output/$name" Payload)
