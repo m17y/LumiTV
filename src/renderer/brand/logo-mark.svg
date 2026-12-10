@@ -1,25 +1,43 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="LumiTV">
   <defs>
-  <radialGradient id="orb" cx="0.35" cy="0.28" r="0.86">
-    <stop offset="0" stop-color="#FFF7E4"/>
-    <stop offset="0.34" stop-color="#FFD08C"/>
-    <stop offset="0.68" stop-color="#FF9048"/>
-    <stop offset="1" stop-color="#E85F2E"/>
-  </radialGradient>
-  <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
-    <stop offset="0" stop-color="#FF9A4A" stop-opacity="0.50"/>
-    <stop offset="0.5" stop-color="#FF7A30" stop-opacity="0.16"/>
-    <stop offset="1" stop-color="#FF6B2C" stop-opacity="0"/>
-  </radialGradient>
-  <radialGradient id="spec" cx="0.5" cy="0.5" r="0.5">
-    <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.62"/>
-    <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
-  </radialGradient>
-  <linearGradient id="sweep" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.16"/>
-    <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0"/>
-  </linearGradient></defs>
-  <circle cx="32" cy="31.6" r="26" fill="url(#glow)"/>
-  <path fill-rule="evenodd" fill="url(#orb)" d="M 32.00,10.00 A 21.6,21.6 0 1,1 32.00,53.20 A 21.6,21.6 0 1,1 32.00,10.00 Z M 26.8,20.6 L 45.6,31.6 L 26.8,42.6 Z"/>
-  <ellipse cx="22.6" cy="21.4" rx="8.6" ry="5.6" fill="url(#spec)" opacity="0.72"/>
+    <linearGradient id="tile" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#1C1712"/>
+      <stop offset="0.55" stop-color="#141009"/>
+      <stop offset="1" stop-color="#0C0A07"/>
+    </linearGradient>
+    <linearGradient id="traceUp" x1="0.1" y1="0.2" x2="0.95" y2="0.55">
+      <stop offset="0" stop-color="#7E4C22" stop-opacity="0.5"/>
+      <stop offset="0.5" stop-color="#D98F45"/>
+      <stop offset="1" stop-color="#FFF3D9"/>
+    </linearGradient>
+    <linearGradient id="traceDown" x1="0.1" y1="0.8" x2="0.95" y2="0.45">
+      <stop offset="0" stop-color="#7E4C22" stop-opacity="0.5"/>
+      <stop offset="0.5" stop-color="#D98F45"/>
+      <stop offset="1" stop-color="#FFF3D9"/>
+    </linearGradient>
+    <radialGradient id="vtx" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFCF8A" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#FFB25A" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="halo" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="1.9"/>
+    </filter>
+  </defs>
+
+  <!-- 暗底徽章：让标记在深色界面上仍是"一枚图标"而不是箭头 -->
+  <rect x="3" y="3" width="58" height="58" rx="14" fill="url(#tile)"/>
+  <rect x="3.5" y="3.5" width="57" height="57" rx="13.5" fill="none"
+        stroke="#FFC078" stroke-opacity="0.20" stroke-width="1"/>
+
+  <circle cx="45" cy="32" r="13" fill="url(#vtx)"/>
+
+  <g filter="url(#halo)" opacity="0.8">
+    <path d="M 17,17.5 C 27,23 36,28 45,31.7" fill="none" stroke="#FF9E4A" stroke-width="4.6" stroke-linecap="round"/>
+    <path d="M 45,32.3 C 36,36 27,41 17,46.5" fill="none" stroke="#FF9E4A" stroke-width="4.6" stroke-linecap="round"/>
+  </g>
+
+  <path d="M 17,17.5 C 27,23 36,28 45,31.7" fill="none" stroke="url(#traceUp)" stroke-width="2.9" stroke-linecap="round"/>
+  <path d="M 45,32.3 C 36,36 27,41 17,46.5" fill="none" stroke="url(#traceDown)" stroke-width="2.9" stroke-linecap="round"/>
+
+  <circle cx="45.2" cy="32" r="1.25" fill="#FFFAF0"/>
 </svg>
