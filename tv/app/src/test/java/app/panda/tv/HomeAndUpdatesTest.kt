@@ -21,7 +21,12 @@ class HomeAndUpdatesTest {
     private fun homeSource(gate: CompletableDeferred<Unit>, missingMovies: Boolean = false) = DoubanDataSource(
         fetcher = MetadataFetcher { raw, _ ->
             val url = URLDecoder.decode(raw, "UTF-8")
-            if (url.contains("subject_collection/tv_hot/")) gate.await()
+            // 三个榜单源全部闸住：rank 栏目只要已有任一榜单就能拼出来，
+            // 只卡 tv_hot 时 movieRank/animeRank 仍够用，首帧大小就取决于并发到达顺序，
+            // 断言会随机失败（实测约 2/3）。
+            if (url.contains("subject_collection/tv_hot/") ||
+                url.contains("subject_collection/movie_real_time_hotest/") ||
+                url.contains("subject_collection/tv_animation/")) gate.await()
             if (url.contains("movie_latest") && missingMovies) return@MetadataFetcher HttpReply(404, "{}")
             val chart = url.contains("subject_collection/")
             val type = if (url.contains("movie")) "movie" else "tv"
