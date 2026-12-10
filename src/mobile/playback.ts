@@ -238,6 +238,8 @@ function selectedMaster(manifest: { text: string; url: URL }, picked: { url: str
 
 export class MobilePlaybackService {
   private readonly sourceRules = mobileSourceRules(() => this.clearCatalogues())
+  /** The rules the catalogue last loaded, so the line picker can list every route without awaiting them. */
+  private rulesSnapshot?: SourceRules
   private runtimeRulesFlight?: Promise<PlaybackRuntimeRules>
   private readonly catalogues = new MemoryCache<Catalogue>(48, 8 * 1024 * 1024)
   private readonly catalogueFlights = new Map<string, Promise<Catalogue>>()
@@ -461,8 +463,10 @@ export class MobilePlaybackService {
         }, CATALOGUE_GRACE_MS)
       }
       const custom = this.searchSources(enabledSources([], pool).sort(compareSource), EMPTY_SOURCE_RULES, item, hints, pool, onAnswer)
-      const builtIn = defaultRules.then(rules =>
-        this.searchSources(enabledSources(rules.sources).sort(compareSource), rules, item, hints, pool, onAnswer))
+      const builtIn = defaultRules.then(rules => {
+        this.rulesSnapshot = rules
+        return this.searchSources(enabledSources(rules.sources).sort(compareSource), rules, item, hints, pool, onAnswer)
+      })
       const complete = Promise.all([builtIn, custom]).then(groups => {
         checkRoutePool(pool)
         const items = groups.flatMap(group => group.items)
@@ -612,7 +616,12 @@ export class MobilePlaybackService {
     }
     const selKey = selectionKey(id, episode, episodeKey)
     const selected = this.selectedSource.get(selKey)
-    return { current: selected && seen.has(selected) ? selected : list[0]?.key, list }
+    // Every enabled route, whether or not it carries this episode: the line picker must stay
+    // reachable even when only one route can play it, or switching away strands the viewer.
+    // Read from the snapshot the catalogue already loaded — awaiting the rules here would stall
+    // behind whichever proxy call is in flight.
+    const all = this.rulesSnapshot ? enabledSources(this.rulesSnapshot.sources, pool).map(source => ({ key: source.key, name: source.name })) : list
+    return { current: selected && seen.has(selected) ? selected : list[0]?.key, list, all }
   }
 
   private async prepareOption(opt: ResolvedOption, quality: Quality, pool: RoutePool, signal = pool.signal): Promise<PreparedOption> {
