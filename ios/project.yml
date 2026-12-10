@@ -24,6 +24,9 @@ targets:
     settings:
       base:
         PRODUCT_NAME: LumiTV
+        # The module name stays Lumi: renaming the product also renames the Swift module, and
+        # every test does `@testable import Lumi`. Pinning it keeps the tests compiling.
+        PRODUCT_MODULE_NAME: Lumi
         PRODUCT_BUNDLE_IDENTIFIER: com.liuying.ios
         TARGETED_DEVICE_FAMILY: "1,2"
         SUPPORTS_MACCATALYST: NO
