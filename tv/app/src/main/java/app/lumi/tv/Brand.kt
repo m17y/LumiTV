@@ -31,6 +31,14 @@ object Brand {
     const val SOURCE_RULES_URL_FALLBACK = "https://cdn.jsdelivr.net/gh/$SLUG@$BRANCH/resources/play-sources.json"
     val SOURCE_RULES_URLS = listOf(SOURCE_RULES_URL, SOURCE_RULES_URL_FALLBACK)
 
+    /**
+     * 内置直播源清单拉取地址，顺序与片源清单一致（GitHub 直连 → jsdelivr 镜像）。
+     * 直播源比片源短命得多，必须能远程调整而不发版；都失败才回落到包内 resources/live-sources.json。
+     */
+    const val LIVE_SOURCES_URL = "https://raw.githubusercontent.com/$SLUG/$BRANCH/resources/live-sources.json"
+    const val LIVE_SOURCES_URL_FALLBACK = "https://cdn.jsdelivr.net/gh/$SLUG@$BRANCH/resources/live-sources.json"
+    val LIVE_SOURCES_URLS = listOf(LIVE_SOURCES_URL, LIVE_SOURCES_URL_FALLBACK)
+
     /** 安装包文件名前缀，必须与桌面端 ARTIFACT_PREFIX、CI 发布脚本一致 */
     const val ARTIFACT_PREFIX = APP_NAME
 }

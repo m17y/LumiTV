@@ -83,6 +83,7 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund --prefer-offline
       - run: npm run typecheck
       - run: npm run check:rules
+      - run: npm run check:android-runtime
       - run: npm run build:mobile
       - name: Test the production mobile bundle
         if: inputs.run-android || inputs.run-ios

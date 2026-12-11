@@ -373,3 +373,58 @@ function decodeBase64(value: string): string {
   }
   return out
 }
+
+/** One built-in live source: a channel list reachable at one of several mirror URLs. */
+export type LiveSourceSpec = {
+  key: string
+  name: string
+  enabled: boolean
+  priority: number
+  urls: string[]
+}
+
+export type LiveSourceManifest = { version: number; sources: LiveSourceSpec[] }
+
+/**
+ * Reads `resources/live-sources.json`.
+ *
+ * Mirrors rot and get blocked in different ways on different networks, so a source carries an
+ * ordered list of URLs: the client keeps trying until one returns a playlist. Entries that cannot
+ * contribute a URL are dropped rather than failing the whole manifest, because one dead source
+ * must not cost the user the live tab.
+ */
+export function parseLiveSourceManifest(text: string): LiveSourceManifest {
+  const root = JSON.parse(text) as Record<string, unknown>
+  if (!root || typeof root !== 'object') throw new Error('直播源清单格式不正确')
+  const version = Number(root.version)
+  if (!Number.isFinite(version)) throw new Error('直播源清单缺少 version')
+  const rows = Array.isArray(root.sources) ? root.sources : []
+  const seen = new Set<string>()
+  const sources: LiveSourceSpec[] = []
+  for (const raw of rows) {
+    if (!raw || typeof raw !== 'object') continue
+    const row = raw as Record<string, unknown>
+    const key = typeof row.key === 'string' ? row.key.trim() : ''
+    const name = typeof row.name === 'string' ? row.name.trim() : ''
+    const urls = (Array.isArray(row.urls) ? row.urls : typeof row.url === 'string' ? [row.url] : [])
+      .filter((url): url is string => typeof url === 'string')
+      .map(url => url.trim())
+      .filter(url => /^https?:\/\//i.test(url))
+    if (!key || !name || !urls.length || seen.has(key)) continue
+    seen.add(key)
+    sources.push({
+      key,
+      name,
+      enabled: row.enabled !== false,
+      priority: Number.isFinite(Number(row.priority)) ? Number(row.priority) : 0,
+      urls: [...new Set(urls)],
+    })
+  }
+  if (!sources.length) throw new Error('直播源清单里没有可用条目')
+  return { version, sources: sources.sort((a, b) => b.priority - a.priority) }
+}
+
+/** The first URL worth trying for a source, used before any of them has been proven. */
+export function primaryLiveUrl(spec: LiveSourceSpec): string {
+  return spec.urls[0] ?? ''
+}

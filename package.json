@@ -36,6 +36,7 @@
     "probe:start": "esbuild scripts/probe-start.ts --bundle --platform=node --format=cjs --log-level=warning --outfile=.tmp/probe-start.cjs && node .tmp/probe-start.cjs",
     "probe:health": "esbuild scripts/probe-source-health.ts --bundle --platform=node --format=cjs --log-level=warning --outfile=.tmp/probe-source-health.cjs && node .tmp/probe-source-health.cjs",
     "check:rules": "esbuild scripts/check-rule-literals.ts --bundle --platform=node --format=cjs --log-level=warning --outfile=.tmp/check-rule-literals.cjs && node .tmp/check-rule-literals.cjs",
+    "check:android-runtime": "node scripts/check-android-runtime.mjs",
     "probe:sources": "esbuild scripts/probe-sources.ts --bundle --platform=node --format=cjs --log-level=warning --outfile=.tmp/probe-sources.cjs && node .tmp/probe-sources.cjs",
     "probe:startup": "node scripts/probe-startup.mjs",
     "sync:search-titles": "esbuild scripts/sync-search-titles.ts --bundle --platform=node --format=cjs --log-level=warning --outfile=.tmp/sync-search-titles.cjs && node .tmp/sync-search-titles.cjs"

@@ -27,6 +27,10 @@ abstract class CopyBundledAssets : DefaultTask() {
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val sourceRules: RegularFileProperty
 
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val liveSources: RegularFileProperty
+
     @get:InputDirectory
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val scriptRuntime: DirectoryProperty
@@ -39,6 +43,7 @@ abstract class CopyBundledAssets : DefaultTask() {
         fileSystemOperations.sync {
             from(documents) { into("legal") }
             from(sourceRules)
+            from(liveSources)
             from(scriptRuntime) { into("tvbox-js") }
             into(outputDirectory)
         }
@@ -47,6 +52,7 @@ abstract class CopyBundledAssets : DefaultTask() {
 
 val bundledAssets = tasks.register<CopyBundledAssets>("copyBundledAssets") {
     sourceRules.set(rootProject.file("../resources/play-sources.json"))
+    liveSources.set(rootProject.file("../resources/live-sources.json"))
     scriptRuntime.set(rootProject.file("../dist-tvbox"))
     documents.from(rootProject.files(
         "../LICENSE",

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   expandProxyLiveUrl, looksLikeM3u, looksLikeTxt, mergeLivePlaylists,
-  parseLivePlaylist, parseM3u, parseTxt, splitPipeHeaders,
+  parseLivePlaylist, parseLiveSourceManifest, parseM3u, parseTxt, primaryLiveUrl, splitPipeHeaders,
 } from '../src/shared/live'
 
 describe('live playlist parsing', () => {
@@ -142,5 +142,70 @@ describe('live playlist parsing', () => {
     expect(expandProxyLiveUrl('proxy://do=live&type=txt&ext=' + encoded)).toBe(inner)
     expect(expandProxyLiveUrl('proxy://do=live&type=txt&ext=' + encodeURIComponent(inner))).toBe(inner)
     expect(expandProxyLiveUrl('http://plain.example/a.m3u')).toBe('http://plain.example/a.m3u')
+  })
+})
+
+describe('built-in live source manifest', () => {
+  it('parses the manifest that ships with the app', async () => {
+    const { readFileSync } = await import('node:fs')
+    const text = readFileSync(new URL('../resources/live-sources.json', import.meta.url), 'utf8')
+    const manifest = parseLiveSourceManifest(text)
+    expect(manifest.version).toBeGreaterThan(0)
+    expect(manifest.sources.length).toBeGreaterThan(0)
+    for (const source of manifest.sources) {
+      expect(source.key).toBeTruthy()
+      expect(source.name).toBeTruthy()
+      expect(source.urls.length).toBeGreaterThan(0)
+      for (const url of source.urls) expect(url).toMatch(/^https:\/\//)
+    }
+  })
+
+  it('orders sources by priority and keeps every mirror', () => {
+    const manifest = parseLiveSourceManifest(JSON.stringify({
+      version: 3,
+      sources: [
+        { key: 'b', name: 'B', priority: 1, urls: ['https://b.example/1.m3u'] },
+        { key: 'a', name: 'A', priority: 9, urls: ['https://a.example/1.m3u', 'https://a2.example/1.m3u'] },
+      ],
+    }))
+    expect(manifest.sources.map(source => source.key)).toEqual(['a', 'b'])
+    expect(manifest.sources[0]!.urls).toHaveLength(2)
+    expect(primaryLiveUrl(manifest.sources[0]!)).toBe('https://a.example/1.m3u')
+  })
+
+  it('drops unusable entries instead of failing the manifest', () => {
+    const manifest = parseLiveSourceManifest(JSON.stringify({
+      version: 1,
+      sources: [
+        { key: '', name: '无名', urls: ['https://a.example/1.m3u'] },
+        { key: 'nourl', name: '无地址', urls: [] },
+        { key: 'ftp', name: '协议不对', urls: ['ftp://a.example/1'] },
+        { key: 'ok', name: '可用', urls: ['https://ok.example/1.m3u', 'https://ok.example/1.m3u'] },
+        { key: 'ok', name: '重复 key', urls: ['https://dup.example/1.m3u'] },
+      ],
+    }))
+    expect(manifest.sources.map(source => source.key)).toEqual(['ok'])
+    expect(manifest.sources[0]!.urls).toEqual(['https://ok.example/1.m3u'])
+  })
+
+  it('rejects a manifest with no usable source', () => {
+    expect(() => parseLiveSourceManifest(JSON.stringify({ version: 1, sources: [] })))
+      .toThrow(/没有可用条目/)
+  })
+
+  it('rejects a manifest without a version', () => {
+    expect(() => parseLiveSourceManifest(JSON.stringify({ sources: [] })))
+      .toThrow(/version/)
+  })
+
+  it('treats enabled as opt-out', () => {
+    const manifest = parseLiveSourceManifest(JSON.stringify({
+      version: 1,
+      sources: [
+        { key: 'on', name: '默认开', urls: ['https://a.example/1.m3u'] },
+        { key: 'off', name: '显式关', enabled: false, urls: ['https://b.example/1.m3u'] },
+      ],
+    }))
+    expect(manifest.sources.map(source => [source.key, source.enabled])).toEqual([['on', true], ['off', false]])
   })
 })

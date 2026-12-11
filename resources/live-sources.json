@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "verifiedAt": "2026-12-11",
+  "note": "内置直播源。键名与格式被桌面端、移动端、Android TV 共用；改完推送到默认分支即可远程生效，无需发版。urls 按顺序尝试，第一个能拉到频道的会被采用。",
+  "sources": [
+    {
+      "key": "cctv-satellite",
+      "name": "央卫视 · 每日更新",
+      "enabled": true,
+      "priority": 100,
+      "urls": [
+        "https://cdn.jsdelivr.net/gh/Guovin/iptv-api@gd/output/result.m3u",
+        "https://gh-proxy.com/https://raw.githubusercontent.com/Guovin/iptv-api/gd/output/result.m3u",
+        "https://raw.githubusercontent.com/Guovin/iptv-api/gd/output/result.m3u"
+      ]
+    },
+    {
+      "key": "ipv4-backup",
+      "name": "备用线路 · IPv4",
+      "enabled": true,
+      "priority": 90,
+      "urls": [
+        "https://cdn.jsdelivr.net/gh/vbskycn/iptv@master/tv/iptv4.m3u",
+        "https://raw.githubusercontent.com/vbskycn/iptv/master/tv/iptv4.m3u"
+      ]
+    }
+  ]
+}

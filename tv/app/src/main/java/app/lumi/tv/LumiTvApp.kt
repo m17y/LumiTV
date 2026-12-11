@@ -16,6 +16,7 @@ import app.lumi.tv.data.DoubanDataSource
 import app.lumi.tv.data.TitleSearchIndex
 import app.lumi.tv.image.ImageLoader
 import app.lumi.tv.net.AddressFamily
+import app.lumi.tv.net.PublicNetwork
 import app.lumi.tv.net.TlsCompat
 import app.lumi.tv.playback.PlaybackService
 import app.lumi.tv.playback.RuleCalibration
@@ -26,6 +27,7 @@ import app.lumi.tv.state.SourceHealthStore
 import app.lumi.tv.state.UserStore
 import app.lumi.tv.state.UserStateWriter
 import app.lumi.tv.model.StateAction
+import app.lumi.tv.tvbox.BuiltinLiveSources
 import app.lumi.tv.tvbox.TVBOX_PLUGIN_PROCESS
 import app.lumi.tv.tvbox.TvBoxManager
 import app.lumi.tv.ui.PlaybackPreferences
@@ -117,8 +119,26 @@ class LumiTvApp : Application() {
             Log.i("LumiTV", "[source] $src (${ms}ms): $reason")
         }
         tvBox.onActiveRouteChanged = { playback.invalidateCaches() }
+        // A fresh install has no live source at all, and the live tab only exists while one does.
+        // Seeding runs off the main thread and the tab appears on its own once the first list lands.
+        appScope.launch(Dispatchers.IO) {
+            runCatching { seedBuiltinLiveSources() }.onFailure {
+                Log.i("LumiTV", "[live] 内置直播源播种失败：${it.message}")
+            }
+        }
         images = ImageLoader(this)
         watchPhoneManagementNetwork()
+    }
+
+    private fun seedBuiltinLiveSources() {
+        BuiltinLiveSources(
+            store = tvBox.liveStore,
+            markerFile = File(filesDir, "builtin-live-sources.json"),
+            bundled = { assets.open("live-sources.json").bufferedReader(Charsets.UTF_8).use { it.readText() } },
+            download = { url -> PublicNetwork.getText(url).first },
+            importSource = { name, url -> tvBox.importLiveBlocking(name, url) },
+            report = { Log.i("LumiTV", "[live] $it") },
+        ).seed()
     }
 
     private fun watchPhoneManagementNetwork() {
