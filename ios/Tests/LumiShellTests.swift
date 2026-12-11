@@ -296,10 +296,10 @@ final class LumiShellTests: XCTestCase {
   }
 
   func testAddressFamilyHonoursTheTestSeam() {
-    AddressFamily.override = true
+    AddressFamily.forced = true
     XCTAssertTrue(AddressFamily.prefersIPv6())
-    AddressFamily.override = false
+    AddressFamily.forced = false
     XCTAssertFalse(AddressFamily.prefersIPv6())
-    AddressFamily.override = nil
+    AddressFamily.forced = nil
   }
 }

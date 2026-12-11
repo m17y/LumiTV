@@ -295,3 +295,16 @@ test('invalid playback headers retain source defaults and direct media fallback 
   const fallback = await resolveCustomEpisode(source, episode, async () => { throw new Error('Offline') })
   expect(fallback).toMatchObject({ url: episode.url, format: 'mp4', headers: source.custom.headers })
 })
+
+test('a reachable endpoint that cannot be verified is not reported as undownloadable', async () => {
+  const read: RouteRead = async (url) => {
+    if (url.searchParams.has('wd')) throw new Error('Verification search timed out')
+    return { text: JSON.stringify({ code: 1, list: [{
+      vod_id: 1, vod_name: '示例影片', vod_play_from: 'm3u8',
+      vod_play_url: '第1集$https://media.example.org/1.m3u8',
+    }] }), url, status: 200, headers: {} }
+  }
+  const routes = new CustomRoutes({ read: () => null, write: () => {} }, read)
+  await expect(routes.add('无法确认', 'https://unverified.example.org/api.php/provide/vod/'))
+    .rejects.toThrow(extra.customRouteUnverified)
+})

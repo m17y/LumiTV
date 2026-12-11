@@ -344,7 +344,9 @@ async function readConfig(address: URL, scope: string, read: RouteRead): Promise
     if (direct) return direct
   }
   if (unusableCatalogue) throw new Error(extra.customRouteUnsupported)
-  throw new Error(unverifiedCatalogue ? extra.customRouteNetwork : problem)
+  // The endpoint answered, so telling the viewer it could not be downloaded sends them looking
+  // for a network fault that is not there; what failed is confirming it as a source.
+  throw new Error(unverifiedCatalogue ? extra.customRouteUnverified : problem)
 }
 
 async function readInput({ address, tryHttp }: ImportAddress, scope: string, read: RouteRead): Promise<ParsedRoute> {
@@ -639,7 +641,7 @@ export class CustomRoutes implements Omit<CustomRoutesApi, 'builtInSources'> {
         const next = await this.loadChild(route, url, read)
         return { ...next, children: next.children.filter(child => !unsupported.has(child.url)) }
       } catch (error) {
-        if (error instanceof Error && error.message === extra.customRouteNetwork) networkFailure = true
+        if (error instanceof Error && (error.message === extra.customRouteNetwork || error.message === extra.customRouteUnverified)) networkFailure = true
         else unsupported.add(url)
       }
     }

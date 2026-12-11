@@ -53,10 +53,10 @@ class AddressFamilyTest {
 
     @Test
     fun honoursTheTestSeam() {
-        AddressFamily.override = true
+        AddressFamily.forced = true
         assertTrue(AddressFamily.prefersIpv6())
-        AddressFamily.override = false
+        AddressFamily.forced = false
         assertFalse(AddressFamily.prefersIpv6())
-        AddressFamily.override = null
+        AddressFamily.forced = null
     }
 }

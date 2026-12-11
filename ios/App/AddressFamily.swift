@@ -28,16 +28,16 @@ enum AddressFamily {
   private static var watcher: NWPathMonitor?
 
   /// Test seam: answers `prefersIPv6` without touching the network, `nil` restores measuring.
-  static var override: Bool? {
-    get { lock.lock(); defer { lock.unlock() }; return forced }
-    set { lock.lock(); forced = newValue; lock.unlock() }
+  static var forced: Bool? {
+    get { lock.lock(); defer { lock.unlock() }; return imposed }
+    set { lock.lock(); imposed = newValue; lock.unlock() }
   }
-  private static var forced: Bool?
+  private static var imposed: Bool?
 
   /// True when IPv6 answers, false when it is missing or blackholed. Measured at most once.
   static func prefersIPv6() -> Bool {
     lock.lock()
-    if let forced { lock.unlock(); return forced }
+    if let imposed { lock.unlock(); return imposed }
     if let measured { lock.unlock(); return measured }
     lock.unlock()
     let value = measure()
@@ -66,8 +66,8 @@ enum AddressFamily {
     if started { return }
     let monitor = NWPathMonitor()
     monitor.pathUpdateHandler = { _ in
-      invalidate()
-      DispatchQueue.global(qos: .utility).async { _ = prefersIPv6() }
+      AddressFamily.invalidate()
+      DispatchQueue.global(qos: .utility).async { _ = AddressFamily.prefersIPv6() }
     }
     monitor.start(queue: DispatchQueue(label: "lumi.ipv6-watch"))
     lock.lock(); watcher = monitor; lock.unlock()

@@ -1,6 +1,11 @@
 package app.lumi.tv.net
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.os.Build
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
@@ -36,11 +41,11 @@ internal object AddressFamily {
 
     /** Test seam: answers [prefersIpv6] without touching the network, `null` restores measuring. */
     @Volatile
-    var override: Boolean? = null
+    var forced: Boolean? = null
 
     /** True when IPv6 answers, false when it is missing or blackholed. Measured at most once. */
     fun prefersIpv6(): Boolean {
-        override?.let { return it }
+        forced?.let { return it }
         measured?.let { return it }
         return synchronized(this) {
             measured ?: measure().also { value ->
@@ -64,7 +69,7 @@ internal object AddressFamily {
      * catalogue request resolves a host, or that request pays the probe timeout itself.
      */
     fun warm(context: Context) {
-        if (override != null) return
+        if (forced != null) return
         measureInBackground()
         // An interface change (Wi-Fi to cellular) moves the answer: measure again, off the thread
         // that asked, so the first request on the new link never pays the probe timeout.
@@ -112,17 +117,23 @@ private object IpChange {
         if (registered) return
         val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
         val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: android.net.Network) = onChange()
-            override fun onLost(network: android.net.Network) = onChange()
+            override fun onAvailable(network: Network) = onChange()
+            override fun onLost(network: Network) = onChange()
         }
-        val ok = runCatching {
-            if (android.os.Build.VERSION.SDK_INT >= 24) {
+        registered = runCatching {
+            if (Build.VERSION.SDK_INT >= 24) {
                 manager.registerDefaultNetworkCallback(callback)
             } else {
-                manager.registerNetworkCallback(android.net.NetworkRequest.Builder().build(), callback)
+                // API 22-23: a default-network callback does not exist yet, and a request must name
+                // at least one transport, so listen to every transport the client runs on.
+                val request = NetworkRequest.Builder()
+                    .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                    .addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
+                    .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
+                    .build()
+                manager.registerNetworkCallback(request, callback)
             }
         }.isSuccess
-        registered = ok
     }
 }
 
@@ -133,9 +144,9 @@ internal fun orderAddresses(
     onReorder: (List<InetAddress>) -> Unit = {},
 ): List<InetAddress> {
     if (addresses.size < 2) return addresses
-    val guarded = addresses.filter { !it.isAnyLocalAddress && !it.isMulticastAddress }
-    val v4 = guarded.filter { it is Inet4Address }
-    val v6 = guarded.filterNot { it is Inet4Address }
+    // Split the original list, never a filtered copy: reordering must not drop an address.
+    val v4 = addresses.filter { it is Inet4Address }
+    val v6 = addresses.filterNot { it is Inet4Address }
     if (v4.isEmpty() || v6.isEmpty()) return addresses
     val ordered = if (preferIpv6) v6 + v4 else v4 + v6
     if (ordered != addresses) onReorder(ordered)

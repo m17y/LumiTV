@@ -39,6 +39,7 @@ export const extra = {
   customRouteFormat: '线路配置格式无效，请检查地址或 JSON',
   customRouteUnsupported: '此配置没有可用的 HTTP 点播站点',
   customRouteNetwork: '无法下载线路配置，请检查地址后重试',
+  customRouteUnverified: '线路可以访问，但没能确认可用片源，请检查地址或稍后重试',
   customRouteMissing: '该线路或子仓已不存在',
   customRouteDuplicate: '已有相同配置的线路',
   customRouteLimit: '最多保存 20 条自定义线路',
