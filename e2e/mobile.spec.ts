@@ -120,6 +120,26 @@ async function mobileFixture(page: Page, platform: 'android' | 'ios' | 'ipados',
         await playlist.beforeRead()
         return route.fulfill({ body: '#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXTINF:10,\nsegment.ts\n#EXT-X-ENDLIST\n' })
       }
+      if (upstream.href === 'https://raw.githubusercontent.com/m17y/LumiTV/main/resources/live-sources.json') {
+        return route.fulfill({ json: { version: 1, sources: [{
+          key: 'fixture-live', name: '回归直播源', priority: 10,
+          urls: ['https://live.example.org/list.m3u'],
+        }] } })
+      }
+      if (upstream.hostname === 'live.example.org' && payload.publicOnly) {
+        if (upstream.pathname === '/list.m3u') {
+          return route.fulfill({ body: [
+            '#EXTM3U',
+            '#EXTINF:-1 group-title="回归",回归一台',
+            'https://live.example.org/one.mp4',
+            '#EXTINF:-1 group-title="回归",回归二台',
+            'https://live.example.org/two.mp4',
+          ].join('\n') })
+        }
+        if (upstream.pathname === '/second.m3u') {
+          return route.fulfill({ body: ['#EXTM3U', '#EXTINF:-1 group-title="回归",回归一台', 'https://live.example.org/three.mp4'].join('\n') })
+        }
+      }
       if (upstream.hostname === 'portal.example.org') {
         const link = upstream.pathname === '/index.php/help.html'
           ? '<a href="https://xml.example.org/api.php/seaxml/vod/at/xml/">XML 接口</a>'
@@ -1494,3 +1514,52 @@ test('phone landscape detail keeps the summary beside the player', async ({ page
   expect(metrics.bodyHeight).toBeGreaterThan(150)
   expect(metrics.docWidth).toBe(667)
 })
+
+test('live sources are configured in settings and the player owns its controls', async ({ page }) => {
+  await mobileFixture(page, 'android')
+  // 内置源由清单播种，清单在这里换成可控的 fixture 源，频道墙才有确定的台可点。
+  await page.goto(origin + '/#/live')
+  await expect(page.locator('.live-card')).toHaveCount(2)
+  // 配置不该再压在频道墙上面。
+  await expect(page.locator('.live-source')).toHaveCount(0)
+
+  // 播放器自己画控件，video 上没有浏览器原生那套。
+  await page.locator('.live-card', { hasText: '回归一台' }).tap()
+  await expect(page.locator('.live-player')).toBeVisible()
+  await expect(page.locator('.live-stage__video')).not.toHaveAttribute('controls', /.*/)
+
+  // 换台面板就在播放器里，手机竖屏默认展开，点第二个台直接切。
+  await expect(page.locator('.live-strip')).toHaveAttribute('data-open', '')
+  await page.locator('.live-strip__item', { hasText: '回归二台' }).tap()
+  await expect(page.locator('.live-top__name')).toHaveText('回归二台')
+
+  // 控件正常播放几秒后会隐去，点画面才回来——所以先点一下再按返回。
+  await revealPlayerChrome(page)
+  await page.locator('.live-top .icon-btn').first().tap()
+  await expect(page.locator('.live-grid')).toBeVisible()
+
+  // 源管理在设置里：同一页两个「管理」按钮各干各的。
+  await page.goto(origin + '/#/settings')
+  await expect(page.getByRole('button', { name: extra.routeManage, exact: true })).toHaveCount(1)
+  await page.getByRole('button', { name: extra.liveSourcesManageLabel, exact: true }).tap()
+  const dialog = page.getByRole('dialog', { name: extra.liveSourcesTitle })
+  await expect(dialog).toBeVisible()
+  const seeded = dialog.locator('.live-source', { hasText: '回归直播源' })
+  await expect(seeded).toHaveAttribute('data-active', '')
+
+  // 移除要按两次，第一次只换成确认。
+  await seeded.getByRole('button', { name: extra.liveRemove }).tap()
+  await expect(seeded.getByRole('button', { name: extra.liveRemoveConfirm })).toBeVisible()
+  await seeded.getByRole('button', { name: extra.liveRemoveConfirm }).tap()
+  await expect(dialog.locator('.live-source')).toHaveCount(0)
+})
+
+/** 播放器控件会自动隐去，隐去时子元素不接受指针事件，先点一下画面把它们叫回来。 */
+async function revealPlayerChrome(page: Page) {
+  const chrome = page.locator('.live-chrome')
+  if ((await chrome.getAttribute('data-hidden')) !== null) {
+    // 落在画面中间：顶栏和底部控制条都不在那儿，点不中任何按钮。
+    await page.locator('.live-stage').tap({ position: { x: 30, y: 30 } })
+  }
+  await expect(chrome).not.toHaveAttribute('data-hidden', '')
+}

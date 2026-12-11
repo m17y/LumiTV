@@ -217,16 +217,20 @@ function LivePlayer({ channel, sources, channels, group, phone, onPick, onBack }
     setWaiting(true)
     setFailed(undefined)
 
-    const nextCandidate = async (): Promise<{ url: string; key: string } | null> => {
+    type Picked = { url: string; key: string; format: 'hls' | 'mp4' }
+
+    const nextCandidate = async (): Promise<Picked | null> => {
       const candidate = await pickCandidate(candidates, tried.current)
       if (!candidate) return null
       tried.current.push(candidate.key)
       const stream = await window.lumi.live.stream(candidate.channelId, candidate.line, candidate.sourceId)
-      return { url: stream.url, key: candidate.key }
+      return { url: stream.url, key: candidate.key, format: stream.format }
     }
 
-    const attach = async (url: string) => {
-      const nativeHls = element.canPlayType('application/vnd.apple.mpegurl') !== ''
+    const attach = async (stream: { url: string; format: 'hls' | 'mp4' }) => {
+      const { url } = stream
+      // 直链（mp4 之类）不归 hls.js 管，交给 video 自己拉；只有 HLS 才看这个壳认不认。
+      const nativeHls = stream.format === 'mp4' || element.canPlayType('application/vnd.apple.mpegurl') !== ''
       instance?.destroy()
       instance = undefined
       if (!nativeHls) {
@@ -256,10 +260,10 @@ function LivePlayer({ channel, sources, channels, group, phone, onPick, onBack }
       setWaiting(false)
     }
 
-    let current: string | null = null
+    let current: Picked | null = null
     // A line that carries sound but no picture shows a black rectangle. It is kept aside: once
     // every line has been tried, a channel you can hear beats an error message.
-    let audioOnly: string | null = null
+    let audioOnly: Picked | null = null
     let huntForPicture = false
 
     const playFrom = async () => {
@@ -267,12 +271,12 @@ function LivePlayer({ channel, sources, channels, group, phone, onPick, onBack }
         let picked = await nextCandidate()
         if (disposed) return
         if (!picked) {
-          if (audioOnly) { picked = { url: audioOnly, key: 'audio-only' }; huntForPicture = false }
+          if (audioOnly) { picked = { ...audioOnly, key: 'audio-only' }; huntForPicture = false }
           else { setFailed(extra.livePlayFailed); setWaiting(false); return }
         }
         setHops(tried.current.length - 1)
-        current = picked.url
-        await attach(picked.url)
+        current = picked
+        await attach(picked)
       } catch {
         if (!disposed) void playFrom().catch(() => setFailed(extra.livePlayFailed))
       }

@@ -448,3 +448,21 @@ export function parseLiveSourceManifest(text: string): LiveSourceManifest {
 export function primaryLiveUrl(spec: LiveSourceSpec): string {
   return spec.urls[0] ?? ''
 }
+
+
+/**
+ * 直播流用哪种传输方式播放。
+ *
+ * m3u8 走 HLS，其余（mp4 / flv 之外的直链）交给 video 元素自己拉。地址里带查询串时也得
+ * 认得出来，所以只看 pathname 结尾和 /hls/ 目录，不看整串。
+ */
+export function liveFormatOf(url: string): 'hls' | 'mp4' {
+  let path = url
+  try {
+    const parsed = new URL(url, 'http://placeholder.invalid')
+    path = parsed.pathname
+  } catch {
+    path = url.split(/[?#]/)[0] ?? url
+  }
+  return /\.m3u8$/i.test(path) || /\/hls\//i.test(path) ? 'hls' : 'mp4'
+}

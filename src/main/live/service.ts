@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { readFile, rename, writeFile } from 'node:fs/promises'
 import { getText } from '../playback/network'
 import type { LiveApi, LiveCatalogue, LiveChannelView, LiveSourceView, LiveStream } from '../../shared/api'
-import type { LiveChannel } from '../../shared/live'
+import { liveFormatOf, type LiveChannel } from '../../shared/live'
 import {
   activeSourceOf, LiveCatalogueCache, LIVE_STATE_VERSION, liveCatalogueOf, liveSourceViews, loadLiveChannels,
   liveStreamOf, parseLiveState, seedLiveSources, serializeLiveState, withSourceAdded, withSourceEnabled,
@@ -146,7 +146,7 @@ export class DesktopLiveService implements LiveApi {
     const channel = channels.find(entry => entry.id === channelId)
     if (!channel) throw new Error('频道已不在该直播源中')
     const { url, line: chosen } = liveStreamOf(channel, line)
-    return { url: this.relay(url), format: 'hls', ...(chosen.label ? { label: chosen.label } : {}) }
+    return { url: this.relay(url), format: liveFormatOf(url), ...(chosen.label ? { label: chosen.label } : {}) }
   }
 }
 

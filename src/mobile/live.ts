@@ -1,5 +1,5 @@
 import type { LiveApi, LiveCatalogue, LiveChannelView, LiveSourceView, LiveStream } from '../shared/api'
-import type { LiveChannel } from '../shared/live'
+import { liveFormatOf, type LiveChannel } from '../shared/live'
 import {
   activeSourceOf, LIVE_STATE_VERSION, LiveCatalogueCache, liveCatalogueOf, liveSourceViews, loadLiveChannels,
   liveStreamOf, parseLiveState, seedLiveSources, serializeLiveState, withSourceAdded, withSourceEnabled,
@@ -135,6 +135,6 @@ export class MobileLiveService implements LiveApi {
       ...chosen.headers,
       ...(chosen.userAgent ? { 'User-Agent': chosen.userAgent } : {}),
     })
-    return { url: proxied, format: /\.m3u8(\?|$)/i.test(url) || /\/hls\//i.test(url) ? 'hls' : 'mp4', ...(chosen.label ? { label: chosen.label } : {}) }
+    return { url: proxied, format: liveFormatOf(url), ...(chosen.label ? { label: chosen.label } : {}) }
   }
 }
