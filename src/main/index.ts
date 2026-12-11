@@ -180,6 +180,7 @@ async function createWindow() {
     join(app.getPath('userData'), 'live-sources-v1.json'),
     url => proxy!.registerLive(url),
     url => proxy!.registerArtwork(url),
+    join(app.getAppPath(), 'resources/live-sources.json'),
   )
   danmu = new DanmuService()
   const services: Services = {

@@ -182,8 +182,10 @@ export async function seedLiveSources(
   state: LiveSourceState,
   fetchText: LiveFetch,
   newId: () => string,
+  bundled?: () => Promise<string>,
 ): Promise<{ state: LiveSourceState; changed: boolean }> {
-  const manifestText = await fetchManifest(fetchText)
+  // GitHub 拉不到（国内很常见）时退回包里那份，否则直播页在第一次启动就是空的。
+  const manifestText = (await fetchManifest(fetchText)) ?? (bundled ? await bundled().catch(() => null) : null)
   if (!manifestText) return { state, changed: false }
   return applyLiveManifest(state, manifestText, fetchText, newId)
 }

@@ -264,3 +264,44 @@ describe('dropping a built-in source that left the manifest', () => {
     expect(result.changed).toBe(false)
   })
 })
+
+
+describe('the manifest that ships inside the app', () => {
+  const BUNDLED = JSON.stringify({
+    version: 7,
+    sources: [{ key: 'packed', name: '包里的源', enabled: true, urls: ['http://packed.test/a.m3u'] }],
+  })
+
+  it('seeds from the packaged list when GitHub cannot be reached', async () => {
+    const fetchText = vi.fn(async (url: string) => {
+      if (url === 'http://packed.test/a.m3u') return PLAYLIST
+      throw new Error('offline')
+    })
+    const bundled = vi.fn(async () => BUNDLED)
+    const result = await seedLiveSources({ ...EMPTY_LIVE_STATE }, fetchText, () => 'new-1', bundled)
+    expect(bundled).toHaveBeenCalled()
+    expect(result.state.sources.map(entry => entry.builtin)).toEqual(['packed'])
+    expect(result.state.seededVersion).toBe(7)
+  })
+
+  it('never asks for the packaged list while the remote one answers', async () => {
+    // 清单地址返回远端清单，播放列表地址返回频道表；其余（镜像）当它挂了。
+    const fetchText = vi.fn(async (url: string) => {
+      if (url === 'http://mirror.test/a.m3u') return PLAYLIST
+      if (url.endsWith('live-sources.json')) return MANIFEST
+      throw new Error('offline')
+    })
+    const bundled = vi.fn(async () => BUNDLED)
+    const result = await seedLiveSources({ ...EMPTY_LIVE_STATE }, fetchText, () => 'new-1', bundled)
+    expect(bundled).not.toHaveBeenCalled()
+    expect(result.state.sources.map(entry => entry.builtin)).toEqual(['cctv'])
+  })
+
+  it('stays quiet when the packaged list is missing too', async () => {
+    const fetchText = vi.fn(async () => Promise.reject(new Error('offline')))
+    const bundled = vi.fn(async () => Promise.reject(new Error('ENOENT')))
+    const result = await seedLiveSources({ ...EMPTY_LIVE_STATE }, fetchText, () => 'new-1', bundled)
+    expect(result.changed).toBe(false)
+    expect(result.state.sources).toEqual([])
+  })
+})

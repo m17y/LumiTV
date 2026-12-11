@@ -10,6 +10,7 @@ const mobileRoot = resolve(rootDir, 'src/mobile')
 const outDir = resolve(rootDir, 'dist-mobile')
 
 const BUNDLED_RESOURCES = [
+  'live-sources.json',
   'play-sources.json',
   'rule-calibration.json',
   'search-initials.json',

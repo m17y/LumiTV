@@ -26,16 +26,19 @@ export class DesktopLiveService implements LiveApi {
   private readonly path: string
   private readonly relay: (url: string) => string
   private readonly image: (url: string) => string
+  /** 包里那份清单的路径，GitHub 拉不到时用它把内置源种上。 */
+  private readonly bundled: string | undefined
 
   /**
    * @param relay makes an address the renderer is allowed to play; the content policy permits
    *   media only from the local server, so a raw IPTV address would be refused outright.
    * @param image the same for artwork.
    */
-  constructor(path: string, relay: (url: string) => string, image: (url: string) => string) {
+  constructor(path: string, relay: (url: string) => string, image: (url: string) => string, bundled?: string) {
     this.path = path
     this.relay = relay
     this.image = image
+    this.bundled = bundled
   }
 
   private load(): Promise<void> {
@@ -88,9 +91,15 @@ export class DesktopLiveService implements LiveApi {
     return liveSourceViews(this.state)
   }
 
+  /** 包里那份清单；读不到就当没有，不该让刷新整个失败。 */
+  private readonly readBundled = async (): Promise<string> => {
+    if (!this.bundled) throw new Error('没有内置清单')
+    return readFile(this.bundled, 'utf8')
+  }
+
   async refresh(): Promise<LiveSourceView[]> {
     await this.load()
-    const seeded = await seedLiveSources(this.state, url => fetchText(url), () => randomUUID())
+    const seeded = await seedLiveSources(this.state, url => fetchText(url), () => randomUUID(), this.readBundled)
     if (seeded.changed || seeded.state.seededVersion !== this.state.seededVersion) {
       await this.commit(seeded.state)
       this.cache.forget()

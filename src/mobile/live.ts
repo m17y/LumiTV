@@ -78,7 +78,12 @@ export class MobileLiveService implements LiveApi {
 
   async refresh(): Promise<LiveSourceView[]> {
     await this.load()
-    const seeded = await seedLiveSources(this.state, fetchText, newId)
+    // 手机上 GitHub 基本拉不动，包里那份就是第一次启动能不能看到台的全部指望。
+    const seeded = await seedLiveSources(this.state, fetchText, newId, async () => {
+      const response = await fetch('./resources/live-sources.json')
+      if (!response.ok) throw new Error('内置直播源清单 HTTP ' + response.status)
+      return response.text()
+    })
     if (seeded.changed || seeded.state.seededVersion !== this.state.seededVersion) {
       await this.commit(seeded.state)
       this.cache.forget()
