@@ -199,7 +199,8 @@ function LivePlayer({ channel, sources, channels, group, phone, onPick, onBack }
   const [muted, setMuted] = useState(false)
   const [immersive, setImmersive] = useState(false)
   // 手机上换台就该在眼皮底下；桌面上画面才是主体，列表按需拉开。
-  const [strip, setStrip] = useState(phone)
+  // 横屏例外：那时候屏幕的全部高度都该给画面，列表退成右侧抽屉。
+  const [strip, setStrip] = useState(() => phone && window.innerHeight >= window.innerWidth)
   const [chrome, setChrome] = useState(true)
   // 每次指针动作都算一次「还在看」，用来把自动隐藏的倒计时推后。
   const [activity, setActivity] = useState(0)

@@ -459,6 +459,27 @@
     padding: 0 var(--sp-3) calc(var(--sp-4) + var(--sab, 0px));
   }
 
+  /* 横屏：手机也该是整块画面，换台改成右侧抽屉，和桌面同一个形状。 */
+  @media (orientation: landscape) {
+    .app[data-mobile] .live-stage {
+      flex: 1;
+      aspect-ratio: auto;
+    }
+
+    .app[data-mobile] .live-strip {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 2;
+      width: min(320px, 42vw);
+      border-top: 0;
+      border-left: 1px solid var(--c-line);
+      background: var(--c-glass-strong);
+      backdrop-filter: var(--blur-glass);
+    }
+  }
+
   .app[data-mobile] .live-player[data-immersive] .live-stage {
     aspect-ratio: auto;
     flex: 1;
