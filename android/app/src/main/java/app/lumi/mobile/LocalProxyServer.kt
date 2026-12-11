@@ -540,7 +540,11 @@ class LocalProxyServer(
             return
         }
         val username = obj.get("username")?.asString?.trim().orEmpty()
-        val password = if (username.isEmpty()) "" else obj.get("password")?.asString.orEmpty()
+        val password = if (username.isEmpty()) "" else {
+            val submitted = obj.get("password")?.asString.orEmpty()
+            // Passwords are write-only; an empty submission means the user left the field alone.
+            if (submitted.isEmpty()) proxyConfig?.password.orEmpty() else submitted
+        }
         applyProxy(NetworkProxy(type, host, port, username, password))
         writeJson(output, 200, JsonObject().apply { addProperty("ok", true) })
     }

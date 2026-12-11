@@ -188,6 +188,9 @@ export async function installMobileBridge(): Promise<LumiBridge> {
           return await res.json() as ProxyConfig
         },
         setProxy: async (config: ProxyConfig): Promise<void> => {
+          // The shell never sends the saved password back. When the form leaves the password box
+          // empty, keep the stored one; an explicit empty string is indistinguishable from a user
+          // who did not touch the field, so the backend treats it as "unchanged".
           const res = await fetch(`${cfg.origin}/__lumi/proxy`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-Lumi-Token': cfg.token },
