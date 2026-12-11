@@ -86,7 +86,9 @@ export function LiveSettings() {
         <span className="setrow__hint">{extra.liveSourcesHint}</span>
       </div>
       <div className="setrow__side">
-        <Dialog.Trigger className="btn btn--sm">{extra.liveSourcesManage}</Dialog.Trigger>
+        {/* 屏幕上写「管理」就够了（这一行本来就是直播源），但无障碍名字得和线路那行分开，
+            否则同一页出现两个同名按钮，读屏和测试都没法指认。 */}
+        <Dialog.Trigger className="btn btn--sm" aria-label={extra.liveSourcesManageLabel}>{extra.liveSourcesManage}</Dialog.Trigger>
       </div>
     </div>
     <Dialog.Portal>

@@ -197,6 +197,7 @@ export const extra = {
   liveSourcesTitle: '直播源',
   liveSourcesHint: '内置源随版本更新，也可以添加自己的 m3u / txt 地址',
   liveSourcesManage: '管理',
+  liveSourcesManageLabel: '管理直播源',
   liveSourceCurrent: '当前',
   liveSetCurrent: '设为当前',
   liveChannelCount: '{n} 个频道',
