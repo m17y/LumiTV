@@ -2,6 +2,7 @@ package app.lumi.mobile
 
 import android.app.Activity
 import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
@@ -16,6 +17,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.view.View
 import android.view.WindowManager
+import android.webkit.ConsoleMessage
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -30,6 +32,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import app.lumi.tv.net.DiagLog
 import java.io.File
 import java.net.Inet4Address
 import java.util.Locale
@@ -52,6 +55,7 @@ class MainActivity : Activity() {
     private var backInFlight: Boolean = false
     private var lastBackExitPromptMs: Long = 0L
     private var exitToast: Toast? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -74,6 +78,11 @@ class MainActivity : Activity() {
         val updatesDir = File(cacheDir, "updates")
         val versionName = readAppVersion()
         val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
+        // The diagnostic buffer has to describe the device it came from: a log that says "connect
+        // timed out" is only actionable next to the transport it timed out on.
+        DiagLog.deviceSummary =
+            "$versionName · ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · $abi"
+        DiagLog.networkProvider = { describeNetwork() }
         val updater = MobileUpdater(updatesDir = updatesDir, appVersion = versionName)
         mobileUpdater = updater
         val server = LocalProxyServer(
@@ -90,6 +99,7 @@ class MainActivity : Activity() {
         server.casting = MobileCasting({ discoverReceivers(dlna) }, dlna, server::prepareCast)
         server.start()
         proxyServer = server
+        watchNetwork()
 
         webView = createWebView(server)
         rootLayout.addView(
@@ -171,6 +181,10 @@ class MainActivity : Activity() {
         }
         exitToast?.cancel()
         exitToast = null
+        networkCallback?.let { callback ->
+            runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(callback) }
+        }
+        networkCallback = null
         pendingInstallApk = null
         proxyServer?.stop()
         proxyServer = null
@@ -311,6 +325,17 @@ class MainActivity : Activity() {
             }
         }
         webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                // Only warnings and errors: the renderer chats constantly and the 800-line buffer
+                // is meant to hold the network story, not playback chatter.
+                val level = message.messageLevel()
+                if (level == ConsoleMessage.MessageLevel.ERROR || level == ConsoleMessage.MessageLevel.WARNING) {
+                    val where = "${message.sourceId()}:${message.lineNumber()}"
+                    DiagLog.w("[js/${if (level == ConsoleMessage.MessageLevel.ERROR) "E" else "W"}] ${message.message()} ($where)")
+                }
+                return false
+            }
+
             override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
                 if (view == null) return
                 customView?.let { rootLayout.removeView(it) }
@@ -352,7 +377,92 @@ class MainActivity : Activity() {
                     openExternalUrl(url)
                 }
             }
+            "copy-logs" -> copyDiagnostics()
         }
+    }
+
+    /**
+     * Copies the network log to the clipboard.
+     *
+     * A phone in the user's hand cannot run adb, so this is the only way a cellular-only failure
+     * leaves the device with evidence: DNS answers, which family was tried first, and the exact
+     * address a connection gave up on.
+     */
+    private fun copyDiagnostics() {
+        val text = try {
+            DiagLog.snapshot(limit = DIAGNOSTIC_LINES)
+        } catch (error: Exception) {
+            "读取诊断日志失败: ${error.javaClass.simpleName}: ${error.message}"
+        }
+        try {
+            val clipboard = getSystemService(ClipboardManager::class.java)
+            clipboard?.setPrimaryClip(ClipData.newPlainText("LumiTV 诊断日志", text))
+            val lines = text.lineSequence().count { it.startsWith("[") }
+            Toast.makeText(this, "诊断日志已复制（$lines 条，去粘贴即可）", Toast.LENGTH_LONG).show()
+        } catch (error: Exception) {
+            Toast.makeText(this, "复制失败: ${error.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /**
+     * Watches the default link so a Wi-Fi to cellular switch does not leave dead sockets behind.
+     * The report the user is chasing is exactly that transition, so it gets a log line too.
+     */
+    private fun watchNetwork() {
+        val connectivity = getSystemService(ConnectivityManager::class.java) ?: return
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: android.net.Network) {
+                val transport = describeNetwork()
+                DiagLog.i("[net] available: $transport")
+                proxyServer?.onNetworkChanged(transport)
+            }
+
+            override fun onLost(network: android.net.Network) {
+                DiagLog.w("[net] lost: $network")
+            }
+        }
+        networkCallback = callback
+        runCatching { connectivity.registerDefaultNetworkCallback(callback) }
+    }
+
+    /**
+     * Transport as the OS sees it. The user's Mac and phone can reach the same source over Wi-Fi
+     * while the phone cannot over cellular, so the dump has to say which link was in use — and
+     * whether a VPN or a private resolver was in the way.
+     */
+    @Suppress("DEPRECATION")
+    private fun describeNetwork(): String = try {
+        val connectivity = getSystemService(ConnectivityManager::class.java)
+        val network = connectivity?.activeNetwork
+        val caps = network?.let { connectivity.getNetworkCapabilities(it) }
+        if (caps == null) {
+            "无网络"
+        } else {
+            val transport = when {
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "蜂窝"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "有线"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "VPN"
+                else -> "其他"
+            }
+            val validated = if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) "已验证" else "未验证"
+            val vpnUp = runCatching {
+                connectivity.allNetworks.any { candidate ->
+                    connectivity.getNetworkCapabilities(candidate)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+                }
+            }.getOrDefault(false)
+            val dns = runCatching {
+                connectivity.getLinkProperties(network)?.dnsServers.orEmpty()
+                    .joinToString(",") { it.hostAddress ?: "" }
+            }.getOrDefault("")
+            buildString {
+                append(transport).append('（').append(validated).append('）')
+                if (vpnUp) append(" · VPN 在用")
+                if (dns.isNotEmpty()) append(" · DNS ").append(dns)
+            }
+        }
+    } catch (_: Exception) {
+        "无法读取网络状态"
     }
 
     private fun updateFullscreenMode() {
@@ -446,5 +556,8 @@ class MainActivity : Activity() {
 
     companion object {
         private const val BACK_EXIT_WINDOW_MS = 2000L
+
+        /** Lines copied to the clipboard. Long enough to cover a source sweep, short enough to paste. */
+        private const val DIAGNOSTIC_LINES = 150
     }
 }

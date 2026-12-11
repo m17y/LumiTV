@@ -180,6 +180,7 @@ export async function installMobileBridge(): Promise<LumiBridge> {
         return () => { progressListeners.delete(listener) }
       },
       openReleases: () => updater.openReleases(),
+      ...(cfg.platform === 'android' ? { copyDiagnostics: () => nativeAction('copy-logs', {}) } : {}),
       subscribe: listener => {
         noticeListeners.add(listener)
         return () => { noticeListeners.delete(listener) }

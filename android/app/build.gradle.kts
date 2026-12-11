@@ -33,7 +33,7 @@ abstract class CopyTvBoxRuntime : DefaultTask() {
 val tvBoxRuntime = tasks.register<CopyTvBoxRuntime>("copyTvBoxRuntime") {
     val runtimeRoot = rootProject.file("../tv/app/src/main/java")
     val runtimeFiles = listOf(
-        "app/lumi/tv/model/Json.kt", "app/lumi/tv/net/PublicNetwork.kt", "app/lumi/tv/net/PublicDns.kt", "app/lumi/tv/net/TlsCompat.kt", "app/lumi/tv/storage/AtomicFile.kt",
+        "app/lumi/tv/model/Json.kt", "app/lumi/tv/net/PublicNetwork.kt", "app/lumi/tv/net/PublicDns.kt", "app/lumi/tv/net/DiagLog.kt", "app/lumi/tv/net/TlsCompat.kt", "app/lumi/tv/storage/AtomicFile.kt",
         "com/github/catvod/Proxy.java", "com/github/catvod/crawler/Spider.java", "com/github/catvod/crawler/SpiderDebug.java",
         "com/github/catvod/debug/MainActivity.java",
     ) + listOf("TvBoxModels", "LiveModels", "TvBoxConfigParser", "TvBoxVodImport", "TvBoxSpiderRuntime", "TvBoxPluginProcess",

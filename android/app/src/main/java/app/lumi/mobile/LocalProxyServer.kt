@@ -1,5 +1,6 @@
 package app.lumi.mobile
 
+import app.lumi.tv.net.DiagLog
 import app.lumi.tv.net.PublicDns
 import com.google.gson.Gson
 import com.google.gson.JsonObject
@@ -15,7 +16,6 @@ import org.brotli.dec.BrotliInputStream
 import android.annotation.SuppressLint
 import android.os.Build
 import android.os.SystemClock
-import android.util.Log
 import java.io.BufferedInputStream
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -103,6 +103,20 @@ class LocalProxyServer(
     val origin: String
         get() = "http://127.0.0.1:$port"
 
+    /**
+     * Drops pooled connections and cached resolvable answers after the phone changes network.
+     *
+     * A socket that was healthy on Wi-Fi is a black hole on cellular, but OkHttp keeps handing it
+     * out until a request fails on it — and each failure costs a full connect timeout, which is
+     * exactly the budget a source sweep does not have. Switching away also invalidates whatever the
+     * previous link's resolver taught us.
+     */
+    fun onNetworkChanged(transport: String) {
+        httpClient.connectionPool.evictAll()
+        PublicDns.clearCache()
+        DiagLog.i("[net] transport -> $transport; pooled connections dropped")
+    }
+
     fun start(): Int {
         if (running.get() && port > 0) return port
         storageRoot.mkdirs()
@@ -110,6 +124,7 @@ class LocalProxyServer(
         serverSocket = socket
         port = socket.localPort
         running.set(true)
+        DiagLog.i("[boot] local proxy :$port app=$appVersion arch=$arch ipv4First=true")
         acceptThread = Thread({
             while (running.get()) {
                 try {
@@ -428,12 +443,12 @@ class LocalProxyServer(
             .followSslRedirects(followRedirects)
             .build()
 
+        val started = SystemClock.elapsedRealtime()
         try {
             val request = reqBuilder.build()
-            val started = SystemClock.elapsedRealtime()
             val response = if (publicOnly) openPublic(request, timeoutMs, followRedirects) else client.newCall(request).execute()
             response.use { resp ->
-                Log.i(TAG, "[fetch] ${url.substringBefore('?')} -> ${resp.code} in ${SystemClock.elapsedRealtime() - started}ms publicOnly=$publicOnly")
+                DiagLog.i("[fetch] ${url.substringBefore('?')} -> ${resp.code} in ${SystemClock.elapsedRealtime() - started}ms publicOnly=$publicOnly")
                 val lowerHeaders = LinkedHashMap<String, String>()
                 val setCookies = resp.headers("Set-Cookie")
                 for (name in resp.headers.names()) {
@@ -472,7 +487,7 @@ class LocalProxyServer(
                 )
             }
         } catch (e: Exception) {
-            Log.w(TAG, "[fetch] ${url.substringBefore('?')} -> failed: ${e.javaClass.simpleName}: ${e.message}")
+            DiagLog.w("[fetch] ${url.substringBefore('?')} -> failed after ${SystemClock.elapsedRealtime() - started}ms: ${describe(e)}")
             val msg = (e.message ?: "Network request failed").toByteArray(StandardCharsets.UTF_8)
             writeResponse(
                 output,
@@ -662,9 +677,19 @@ class LocalProxyServer(
         }
         if (req.method == "HEAD") reqBuilder.head()
 
+        val request = reqBuilder.build()
+        // Segment requests fail for two very different reasons: the address is unreachable, or the
+        // player moved on and tore its own stream down. Only the first belongs in the log.
+        val response = try {
+            if (publicOnly) openPublic(request) else httpClient.newCall(request).execute()
+        } catch (error: Exception) {
+            if (!isCancellation(error)) {
+                DiagLog.w("[seg] ${request.url.host} -> failed: ${describe(error)}")
+            }
+            writeResponse(output, 502, corsHeaders(), "Upstream segment error".toByteArray())
+            return
+        }
         try {
-            val request = reqBuilder.build()
-            val response = if (publicOnly) openPublic(request) else httpClient.newCall(request).execute()
             response.use { resp ->
                 if (publicOnly && (resp.code in 300..399 || resp.header("Content-Type").orEmpty().contains("mpegurl", ignoreCase = true))) {
                     throw IOException("Invalid media response")
@@ -695,6 +720,41 @@ class LocalProxyServer(
         } catch (_: Exception) {
             writeResponse(output, 502, corsHeaders(), "Upstream segment error".toByteArray())
         }
+    }
+
+    /**
+     * Exception chain of a failed upstream call. OkHttp reports the address it gave up on
+     * ("failed to connect to /104.21.63.2 (port 443) after 5000ms"), which is what separates a
+     * blackholed route from a source that is simply down.
+     */
+    /** A stream the player abandoned on purpose must not be reported as a network failure. */
+    private fun isCancellation(error: Throwable): Boolean {
+        var current: Throwable? = error
+        var depth = 0
+        while (current != null && depth < 4) {
+            if (current is InterruptedException) return true
+            val message = current.message.orEmpty()
+            if (message.contains("Canceled") || message.contains("Socket closed")) return true
+            current = current.cause
+            depth++
+        }
+        return false
+    }
+
+    private fun describe(error: Throwable): String {
+        val builder = StringBuilder()
+        var current: Throwable? = error
+        var depth = 0
+        while (current != null && depth < 4) {
+            if (depth > 0) builder.append(" <- ")
+            builder.append(current.javaClass.simpleName)
+            val message = current.message
+            if (!message.isNullOrBlank()) builder.append(": ").append(message)
+            if (current.cause === current) break
+            current = current.cause
+            depth++
+        }
+        return builder.toString()
     }
 
     private fun openPublic(initial: Request, timeoutMs: Long? = null, followRedirects: Boolean = true): Response {

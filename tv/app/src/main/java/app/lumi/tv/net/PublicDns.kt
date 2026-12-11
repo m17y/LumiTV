@@ -1,6 +1,5 @@
 package app.lumi.tv.net
 
-import android.util.Log
 import com.google.gson.Gson
 import com.google.gson.annotations.SerializedName
 import okhttp3.Dns
@@ -24,11 +23,13 @@ import java.util.concurrent.TimeUnit
  */
 internal object PublicDns : Dns {
     /**
-     * Logcat tag. The phone shell reuses this resolver (android/app/build.gradle.kts copies it in)
-     * and names itself there, so one implementation serves both and neither drifts.
+     * Logcat tag, forwarded to [DiagLog] so the ring buffer that the app copies out of itself is
+     * named the same way. The phone shell reuses this resolver (android/app/build.gradle.kts copies
+     * it in) and names itself there, so one implementation serves both and neither drifts.
      */
-    @Volatile
-    var tag: String = "LumiTV"
+    var tag: String
+        get() = DiagLog.tag
+        set(value) { DiagLog.tag = value }
     private const val QUICK_TIMEOUT_MS = 1500L
 
     private val resolvers = listOf(
@@ -67,7 +68,7 @@ internal object PublicDns : Dns {
         val system = try {
             Dns.SYSTEM.lookup(hostname)
         } catch (error: Exception) {
-            Log.w(tag, "[dns] $hostname system lookup failed: ${error.javaClass.simpleName}: ${error.message}")
+            DiagLog.w("[dns] $hostname system lookup failed: ${error.javaClass.simpleName}: ${error.message}")
             null
         }
         if (system != null && system.isNotEmpty() &&
@@ -76,7 +77,7 @@ internal object PublicDns : Dns {
             return ordered(hostname, system)
         }
         if (system != null && system.isNotEmpty()) {
-            Log.w(tag, "[dns] $hostname system answer rejected: " + system.joinToString(",") { it.hostAddress ?: "" })
+            DiagLog.w("[dns] $hostname system answer rejected: " + system.joinToString(",") { it.hostAddress ?: "" })
         }
         val recovered = query(hostname)
         if (recovered.isNotEmpty()) return ordered(hostname, recovered)
@@ -100,13 +101,25 @@ internal object PublicDns : Dns {
         val v6 = addresses.filterNot { it is Inet4Address }
         if (v4.isEmpty() || v6.isEmpty()) return addresses
         if (noted.size < 64 && noted.add(hostname)) {
-            Log.i(tag, "[dns] $hostname prefers IPv4: " + (v4 + v6).joinToString(",") { it.hostAddress ?: "" })
+            DiagLog.i("[dns] $hostname prefers IPv4: " + (v4 + v6).joinToString(",") { it.hostAddress ?: "" })
         }
         return v4 + v6
     }
 
     /** Hosts already logged, so a playlist's many connections report the ordering once. */
     private val noted: MutableSet<String> = Collections.synchronizedSet(HashSet<String>())
+
+    /**
+     * Drops every cached DoH answer.
+     *
+     * Called when the transport changes: an answer learned on Wi-Fi is still a public address, but
+     * a connection opened on the old link is not, and the resolver that produced it may have been
+     * the one that only worked on that link.
+     */
+    fun clearCache() {
+        synchronized(cache) { cache.clear() }
+        noted.clear()
+    }
 
 
     /** Public addresses for [hostname] from DNS over HTTPS, or an empty list when none answered. */
@@ -120,11 +133,11 @@ internal object PublicDns : Dns {
         for (resolver in resolvers) {
             val entry = ask(resolver, host) ?: continue
             synchronized(cache) { cache[host] = entry }
-            Log.i(tag, "[dns] $host via DoH ${resolver.substringAfter("://").substringBefore('/')}: " +
+            DiagLog.i("[dns] $host via DoH ${resolver.substringAfter("://").substringBefore('/')}: " +
                 entry.addresses.joinToString(",") { it.hostAddress ?: "" })
             return entry.addresses
         }
-        Log.w(tag, "[dns] $host via DoH: no public answer")
+        DiagLog.w("[dns] $host via DoH: no public answer")
         return emptyList()
     }
 
@@ -137,24 +150,24 @@ internal object PublicDns : Dns {
         val body = try {
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
-                    Log.w(tag, "[dns] $host DoH $resolver answered ${response.code}")
+                    DiagLog.w("[dns] $host DoH $resolver answered ${response.code}")
                     return null
                 }
                 response.body?.string().orEmpty()
             }
         } catch (error: Exception) {
-            Log.w(tag, "[dns] $host DoH $resolver failed: ${error.javaClass.simpleName}: ${error.message}")
+            DiagLog.w("[dns] $host DoH $resolver failed: ${error.javaClass.simpleName}: ${error.message}")
             return null
         }
         if (body.length > 32768) return null
         val parsed = try {
             gson.fromJson(body, Answer::class.java)
         } catch (error: Exception) {
-            Log.w(tag, "[dns] $host DoH $resolver unreadable: ${error.message}")
+            DiagLog.w("[dns] $host DoH $resolver unreadable: ${error.message}")
             return null
         }
         if (parsed == null || parsed.status != 0) {
-            Log.w(tag, "[dns] $host DoH $resolver status=${parsed?.status}")
+            DiagLog.w("[dns] $host DoH $resolver status=${parsed?.status}")
             return null
         }
         val records = parsed.answers.orEmpty().filter { it.type == 1 }
@@ -163,7 +176,7 @@ internal object PublicDns : Dns {
         // An answer naming a reserved address is treated as compromised, with no private-IP
         // fallback: escaping exactly that hijack is why this lookup exists.
         if (addresses.isEmpty() || addresses.size != records.size) {
-            Log.w(tag, "[dns] $host DoH $resolver named non-public addresses: " +
+            DiagLog.w("[dns] $host DoH $resolver named non-public addresses: " +
                 records.joinToString(",") { it.data })
             return null
         }

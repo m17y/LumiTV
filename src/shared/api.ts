@@ -125,6 +125,8 @@ export interface LumiBridge {
     installUpdate(): Promise<void>
     onUpdateProgress(listener: (progress: UpdateDownloadProgress) => void): () => void
     openReleases(): Promise<void>
+    /** Copies the in-app network log to the system clipboard. Mobile shells only. */
+    copyDiagnostics?(): Promise<void>
     subscribe(listener: (notice: AppNotice) => void): () => void
     onBeforeClose(listener: () => void | Promise<void>): () => void
   }

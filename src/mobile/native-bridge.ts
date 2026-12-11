@@ -261,7 +261,7 @@ export async function storageWrite(key: string, value: string): Promise<void> {
   if (!res.ok) throw new Error(`Storage write failed (${res.status})`)
 }
 
-export async function nativeAction(name: 'fullscreen' | 'open-url', payload: Record<string, unknown>): Promise<void> {
+export async function nativeAction(name: 'fullscreen' | 'open-url' | 'copy-logs', payload: Record<string, unknown>): Promise<void> {
   const cfg = getNativeConfigSync()
   if (!cfg.token) {
     if (name === 'open-url' && typeof payload.url === 'string') window.open(payload.url, '_blank', 'noopener,noreferrer')
