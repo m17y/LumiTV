@@ -32,6 +32,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import app.lumi.tv.net.AddressFamily
 import app.lumi.tv.net.DiagLog
 import java.io.File
 import java.net.Inet4Address
@@ -59,6 +60,8 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Measured before the first catalogue request, so playback never waits on the probe.
+        AddressFamily.warm(this)
         WebView.setWebContentsDebuggingEnabled(applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0)
         configureEdgeToEdge()
         if (isPhone()) {

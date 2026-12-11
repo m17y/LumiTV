@@ -96,14 +96,15 @@ internal object PublicDns : Dns {
      * failure, so sorting only changes which family is tried first; nothing is dropped.
      */
     private fun ordered(hostname: String, addresses: List<InetAddress>): List<InetAddress> {
-        if (addresses.size < 2) return addresses
-        val v4 = addresses.filter { it is Inet4Address }
-        val v6 = addresses.filterNot { it is Inet4Address }
-        if (v4.isEmpty() || v6.isEmpty()) return addresses
-        if (noted.size < 64 && noted.add(hostname)) {
-            DiagLog.i("[dns] $hostname prefers IPv4: " + (v4 + v6).joinToString(",") { it.hostAddress ?: "" })
+        val preferIpv6 = AddressFamily.prefersIpv6()
+        return orderAddresses(addresses, preferIpv6) { reordered ->
+            if (noted.size < 64 && noted.add(hostname)) {
+                DiagLog.i(
+                    "[dns] $hostname prefers " + (if (preferIpv6) "IPv6" else "IPv4") + ": " +
+                        reordered.joinToString(",") { it.hostAddress ?: "" },
+                )
+            }
         }
-        return v4 + v6
     }
 
     /** Hosts already logged, so a playlist's many connections report the ordering once. */

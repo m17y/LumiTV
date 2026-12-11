@@ -15,6 +15,7 @@ import android.webkit.WebView
 import app.lumi.tv.data.DoubanDataSource
 import app.lumi.tv.data.TitleSearchIndex
 import app.lumi.tv.image.ImageLoader
+import app.lumi.tv.net.AddressFamily
 import app.lumi.tv.net.TlsCompat
 import app.lumi.tv.playback.PlaybackService
 import app.lumi.tv.playback.RuleCalibration
@@ -62,6 +63,8 @@ class LumiTvApp : Application() {
         // Prevent Go c-shared spider proxy libs (soproxy/libwexproxy) from crashing Android ART threads with SIGURG / sigaltstack fatal errors.
         runCatching { Os.setenv("GODEBUG", "asyncpreemptoff=1", false) }
         TlsCompat.installAsync(this)
+        // Decides IPv6-first vs IPv4-first before the first catalogue request needs an answer.
+        AddressFamily.warm(this)
 
         val process = if (Build.VERSION.SDK_INT >= 28) getProcessName() else {
             runCatching { File("/proc/self/cmdline").readText().substringBefore('\u0000') }.getOrNull()

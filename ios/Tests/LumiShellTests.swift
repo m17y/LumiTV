@@ -268,4 +268,38 @@ final class LumiShellTests: XCTestCase {
     if let outErr { throw outErr }
     return (outData, try XCTUnwrap(outResp))
   }
+
+  func testOrderedAddressesKeepsIPv6FirstOnlyWhenIPv6Answered() {
+    let v4 = NWEndpoint.Host.ipv4(IPv4Address("104.21.60.130")!)
+    let v6 = NWEndpoint.Host.ipv6(IPv6Address("2606:4700:3037::ac43:c4d7")!)
+    let resolver = [v6, v4]
+    XCTAssertEqual(orderedAddresses(resolver, preferIPv6: true), resolver)
+    XCTAssertEqual(orderedAddresses(resolver, preferIPv6: false), [v4, v6])
+  }
+
+  func testOrderedAddressesNeverDropsOrDuplicatesAnAddress() {
+    let v4a = NWEndpoint.Host.ipv4(IPv4Address("104.21.60.130")!)
+    let v4b = NWEndpoint.Host.ipv4(IPv4Address("172.67.196.215")!)
+    let v6a = NWEndpoint.Host.ipv6(IPv6Address("2606:4700:3037::ac43:c4d7")!)
+    let v6b = NWEndpoint.Host.ipv6(IPv6Address("2606:4700:3033::6815:4519")!)
+    let resolver = [v6a, v4a, v6b, v4b]
+    for preferIPv6 in [true, false] {
+      let ordered = orderedAddresses(resolver, preferIPv6: preferIPv6)
+      XCTAssertEqual(ordered.count, resolver.count)
+      XCTAssertEqual(Set(ordered.map { "\($0)" }), Set(resolver.map { "\($0)" }))
+    }
+  }
+
+  func testOrderedAddressesLeavesASingleFamilyUntouched() {
+    let onlyV4 = [NWEndpoint.Host.ipv4(IPv4Address("104.21.60.130")!), NWEndpoint.Host.ipv4(IPv4Address("172.67.196.215")!)]
+    XCTAssertEqual(orderedAddresses(onlyV4, preferIPv6: false), onlyV4)
+  }
+
+  func testAddressFamilyHonoursTheTestSeam() {
+    AddressFamily.override = true
+    XCTAssertTrue(AddressFamily.prefersIPv6())
+    AddressFamily.override = false
+    XCTAssertFalse(AddressFamily.prefersIPv6())
+    AddressFamily.override = nil
+  }
 }

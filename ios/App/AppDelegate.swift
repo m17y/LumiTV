@@ -8,6 +8,8 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
   ) -> Bool {
     configureAudioSession()
+    // Decides IPv6-first vs IPv4-first before the first catalogue request needs an answer.
+    AddressFamily.warm()
     return true
   }
 

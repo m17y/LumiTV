@@ -175,7 +175,10 @@ final class PublicRouteProxy {
       }
       current = record.pointee.ai_next
     }
-    return try validatedAddresses(addresses, allowFakeIp: allowFakeIp)
+    // IPv6 first only when the startup probe proved IPv6 leaves the device; otherwise a
+    // blackholed answer costs two seconds per address before IPv4 is ever tried.
+    return orderedAddresses(try validatedAddresses(addresses, allowFakeIp: allowFakeIp),
+                            preferIPv6: AddressFamily.prefersIPv6())
   }
 
   private static func isPublic(_ host: NWEndpoint.Host, allowFakeIp: Bool = false) -> Bool {
