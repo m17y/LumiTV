@@ -355,6 +355,7 @@ function LivePlayer({ channel, sources, onBack }: {
   }, [channel.id, channel.line, sources, attempt, candidates])
 
   return <main className="player live-player" data-waiting={waiting ? '' : undefined}>
+    <div className="live-player__shade" aria-hidden="true" />
     <header className="player__top">
       <IconButton name="arrow-left" className="icon-btn--lg" label={t.action.back} onClick={onBack} />
       <div className="player__title">{channel.name}</div>

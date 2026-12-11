@@ -220,6 +220,15 @@
     background: #000;
   }
 
+  /* 频道名和线路号压在明亮画面上也要读得出来。只压顶部：底部的播放控件自带底板。 */
+  .live-player__shade {
+    position: absolute;
+    inset: 0 0 auto;
+    height: calc(var(--bar-h) + var(--sp-6));
+    pointer-events: none;
+    background: linear-gradient(to bottom, rgb(0 0 0 / 0.66) 0%, rgb(0 0 0 / 0.28) 55%, rgb(0 0 0 / 0) 100%);
+  }
+
   .live-player .player__video {
     flex: 1;
     min-height: 0;
