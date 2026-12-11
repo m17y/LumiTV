@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type Hls from 'hls.js'
 import type { LiveCatalogue, LiveChannelView, LiveSourceView } from '../shared/api'
+import { pickLiveCandidate, type LiveCandidate } from '../shared/live-candidates'
 import { extra } from '../copy.extra'
 import { fmt, t } from '../contract/copy'
 import { useDeviceLayout } from './device'
@@ -220,7 +221,7 @@ function LivePlayer({ channel, sources, channels, group, phone, onPick, onBack }
     type Picked = { url: string; key: string; format: 'hls' | 'mp4' }
 
     const nextCandidate = async (): Promise<Picked | null> => {
-      const candidate = await pickCandidate(candidates, tried.current)
+      const candidate = await pickLiveCandidate(candidates, tried.current, id => window.lumi.live.catalogue(id).catch(() => null))
       if (!candidate) return null
       tried.current.push(candidate.key)
       const stream = await window.lumi.live.stream(candidate.channelId, candidate.line, candidate.sourceId)
@@ -432,33 +433,3 @@ function LivePlayer({ channel, sources, channels, group, phone, onPick, onBack }
 
 
 
-type Candidate = { sourceId: string; channelId: string; line: number; key: string }
-
-/**
- * The next address to try. This channel's own lines come first because they are already known;
- * another source is consulted only once, for the same channel name, and only when it is enabled.
- */
-async function pickCandidate(
-  context: { channel: { id: string; name: string; line: number; lineCount: number }; sources: LiveSourceView[]; start: number },
-  tried: string[],
-): Promise<Candidate | null> {
-  const { channel, sources } = context
-  for (let index = 0; index < channel.lineCount; index++) {
-    const line = (context.start + index) % channel.lineCount
-    const key = channel.id + ':' + line
-    if (tried.includes(key)) continue
-    return { sourceId: '', channelId: channel.id, line, key }
-  }
-  for (const source of sources) {
-    if (!source.enabled || source.active) continue
-    const catalogue = await window.lumi.live.catalogue(source.id).catch(() => null)
-    const twin = catalogue?.channels.find(entry => entry.name === channel.name)
-    if (!twin) continue
-    for (let line = 0; line < twin.lineCount; line++) {
-      const key = source.id + ':' + twin.id + ':' + line
-      if (tried.includes(key)) continue
-      return { sourceId: source.id, channelId: twin.id, line, key }
-    }
-  }
-  return null
-}

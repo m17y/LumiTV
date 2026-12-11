@@ -224,3 +224,43 @@ describe('the list the viewer works with', () => {
     expect(catalogue.channels.every(channel => channel.logo.startsWith('relay:') || channel.logo === '')).toBe(true)
   })
 })
+
+
+describe('dropping a built-in source that left the manifest', () => {
+  const OLD = JSON.stringify({
+    version: 4,
+    sources: [{ key: 'kept', name: '还在', enabled: true, urls: ['http://mirror.test/kept.m3u'] }],
+  })
+
+  it('removes a seeded source whose key is gone, and leaves the rest alone', async () => {
+    const state: LiveSourceState = {
+      version: 1,
+      sources: [
+        source({ id: 'builtin-kept', url: 'http://mirror.test/kept.m3u', builtin: 'kept' }),
+        source({ id: 'builtin-dropped', url: 'http://mirror.test/old.m3u', builtin: 'ipv4-backup' }),
+        source({ id: 'mine', url: 'http://mine.test/a.m3u' }),
+      ],
+      activeId: 'builtin-dropped',
+      seededVersion: 3,
+      attempted: [],
+    }
+    const fetchText = vi.fn(async () => PLAYLIST)
+    const result = await applyLiveManifest(state, OLD, fetchText, () => 'new-1')
+    expect(result.state.sources.map(entry => entry.id)).toEqual(['builtin-kept', 'mine'])
+    expect(result.changed).toBe(true)
+    // 被删的那条正好是当前源，得挑一个还能用的顶上，不能留个空指针。
+    expect(result.state.activeId).toBe('builtin-kept')
+  })
+
+  it('keeps a source the user added even when it shares a built-in key', async () => {
+    const state: LiveSourceState = {
+      version: 1,
+      sources: [source({ id: 'mine', url: 'http://mine.test/a.m3u' })],
+      seededVersion: 4,
+      attempted: [],
+    }
+    const result = await applyLiveManifest(state, OLD, vi.fn(async () => PLAYLIST), () => 'new-1')
+    expect(result.state.sources.map(entry => entry.id)).toEqual(['mine'])
+    expect(result.changed).toBe(false)
+  })
+})

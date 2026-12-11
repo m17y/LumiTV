@@ -1,11 +1,11 @@
 {
-  "version": 1,
+  "version": 2,
   "verifiedAt": "2026-12-11",
-  "note": "内置直播源。键名与格式被桌面端、移动端、Android TV 共用；改完推送到默认分支即可远程生效，无需发版。urls 按顺序尝试，第一个能拉到频道的会被采用。",
+  "note": "内置直播源。改完推送到默认分支即可远程生效，无需发版；两个地址都拉不到才回落到包内这份。镜像顺序是实测出来的：jsDelivr 和 gh-proxy 在国内都能拉到，raw.githubusercontent.com 从客户端里基本拉不动，所以只放在最后兜底。第一条覆盖全（含 CCTV-1～CCTV-17），第二条是纯 IPv4 的卫视线路，同一个台在第一条里挂了会自动换到第二条。",
   "sources": [
     {
       "key": "cctv-satellite",
-      "name": "央卫视 · 每日更新",
+      "name": "央卫视 · 全量线路",
       "enabled": true,
       "priority": 100,
       "urls": [
@@ -15,12 +15,13 @@
       ]
     },
     {
-      "key": "ipv4-backup",
-      "name": "备用线路 · IPv4",
+      "key": "ipv4-satellite",
+      "name": "卫视 · IPv4 直连",
       "enabled": true,
       "priority": 90,
       "urls": [
         "https://cdn.jsdelivr.net/gh/vbskycn/iptv@master/tv/iptv4.m3u",
+        "https://gh-proxy.com/https://raw.githubusercontent.com/vbskycn/iptv/master/tv/iptv4.m3u",
         "https://raw.githubusercontent.com/vbskycn/iptv/master/tv/iptv4.m3u"
       ]
     }

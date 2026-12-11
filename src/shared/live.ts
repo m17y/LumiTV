@@ -466,3 +466,19 @@ export function liveFormatOf(url: string): 'hls' | 'mp4' {
   }
   return /\.m3u8$/i.test(path) || /\/hls\//i.test(path) ? 'hls' : 'mp4'
 }
+
+
+/**
+ * 频道名比对用的键。
+ *
+ * 两个源对同一个台的写法不一样：一个写 CCTV-1，另一个写 CCTV1；有的还带「高清」尾巴。
+ * 换线时按名字去别的源找同一个台，逐字比就永远找不到，所以先剥掉空格、标点、分辨率后缀
+ * 再把大小写抹平。加号不能剥：CCTV5+ 是另一个台。
+ */
+export function channelKey(name: string): string {
+  return name
+    .trim()
+    .toUpperCase()
+    .replace(/[\s\-_.·｜|（）()〔〕[\]【】]/g, '')
+    .replace(/(高清|超清|蓝光|标清|HD|SD|4K|UHD)$/i, '')
+}

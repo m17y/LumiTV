@@ -235,9 +235,23 @@ export async function applyLiveManifest(
       }
     }
   }
-  const activeId = state.activeId ?? sources.find(source => source.enabled)?.id
+  // 清单里删掉的内置源要跟着消失，否则老用户会一直留着一条「已经不该存在」的线路。
+  // 只动 builtin 源：用户自己加的、以及从内置源改出来的，都不在这个 key 集合里。
+  const liveKeys = new Set(manifest.sources.filter(spec => spec.enabled).map(spec => spec.key))
+  const kept = sources.filter(source => !source.builtin || liveKeys.has(source.builtin))
+  if (kept.length !== sources.length) changed = true
+
+  const activeId = kept.some(source => source.id === state.activeId && source.enabled)
+    ? state.activeId
+    : kept.find(source => source.enabled)?.id
   return {
-    state: { ...state, sources, ...(activeId ? { activeId } : {}), seededVersion: manifest.version, attempted: [...attempted] },
+    state: {
+      ...state,
+      sources: kept,
+      ...(activeId ? { activeId } : {}),
+      seededVersion: manifest.version,
+      attempted: [...attempted],
+    },
     changed,
   }
 }
