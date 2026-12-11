@@ -255,49 +255,61 @@ function LivePlayer({ channel, sources, onBack }: {
     setFailed(undefined)
 
     const nextCandidate = async (): Promise<{ url: string; key: string } | null> => {
-      for (;;) {
-        const candidate = await pickCandidate(candidates, tried.current)
-        if (!candidate) return null
-        tried.current.push(candidate.key)
-        const stream = await window.lumi.live.stream(candidate.channelId, candidate.line, candidate.sourceId)
-        return { url: stream.url, key: candidate.key }
-      }
+      const candidate = await pickCandidate(candidates, tried.current)
+      if (!candidate) return null
+      tried.current.push(candidate.key)
+      const stream = await window.lumi.live.stream(candidate.channelId, candidate.line, candidate.sourceId)
+      return { url: stream.url, key: candidate.key }
     }
+
+    const attach = async (url: string) => {
+      const nativeHls = element.canPlayType('application/vnd.apple.mpegurl') !== ''
+      instance?.destroy()
+      instance = undefined
+      if (!nativeHls) {
+        const Hls = (await import('hls.js')).default
+        if (disposed) return
+        const live = new Hls({
+          enableWorker: true,
+          // Watched from the edge of the broadcast: a deep buffer only adds delay.
+          maxBufferLength: 24,
+          maxMaxBufferLength: 48,
+          backBufferLength: 10,
+          manifestLoadPolicy: { default: { maxTimeToFirstByteMs: 8_000, maxLoadTimeMs: 15_000, timeoutRetry: { maxNumRetry: 1, retryDelayMs: 0, maxRetryDelayMs: 0 }, errorRetry: { maxNumRetry: 1, retryDelayMs: 300, maxRetryDelayMs: 2_000 } } },
+          fragLoadPolicy: { default: { maxTimeToFirstByteMs: 10_000, maxLoadTimeMs: 30_000, timeoutRetry: { maxNumRetry: 1, retryDelayMs: 0, maxRetryDelayMs: 0 }, errorRetry: { maxNumRetry: 2, retryDelayMs: 500, maxRetryDelayMs: 5_000 } } },
+        })
+        instance = live
+        live.on(Hls.Events.ERROR, (_event, error) => {
+          if (!error.fatal || disposed) return
+          void playFrom()
+        })
+        live.loadSource(url)
+        live.attachMedia(element)
+      } else {
+        element.src = url
+        element.addEventListener('error', () => { if (!disposed) void playFrom() }, { once: true })
+      }
+      await element.play().catch(() => { /* Autoplay may be refused until the viewer taps. */ })
+      setWaiting(false)
+    }
+
+    let current: string | null = null
+    // A line that carries sound but no picture shows a black rectangle. It is kept aside: once
+    // every line has been tried, a channel you can hear beats an error message.
+    let audioOnly: string | null = null
+    let huntForPicture = false
 
     const playFrom = async () => {
       try {
-        const picked = await nextCandidate()
+        let picked = await nextCandidate()
         if (disposed) return
-        if (!picked) { setFailed(extra.livePlayFailed); setWaiting(false); return }
-        setHops(tried.current.length - 1)
-        const nativeHls = element.canPlayType('application/vnd.apple.mpegurl') !== ''
-        instance?.destroy()
-        instance = undefined
-        if (!nativeHls) {
-          const Hls = (await import('hls.js')).default
-          if (disposed) return
-          const live = new Hls({
-            enableWorker: true,
-            // Watched from the edge of the broadcast: a deep buffer only adds delay.
-            maxBufferLength: 24,
-            maxMaxBufferLength: 48,
-            backBufferLength: 10,
-            manifestLoadPolicy: { default: { maxTimeToFirstByteMs: 8_000, maxLoadTimeMs: 15_000, timeoutRetry: { maxNumRetry: 1, retryDelayMs: 0, maxRetryDelayMs: 0 }, errorRetry: { maxNumRetry: 1, retryDelayMs: 300, maxRetryDelayMs: 2_000 } } },
-            fragLoadPolicy: { default: { maxTimeToFirstByteMs: 10_000, maxLoadTimeMs: 30_000, timeoutRetry: { maxNumRetry: 1, retryDelayMs: 0, maxRetryDelayMs: 0 }, errorRetry: { maxNumRetry: 2, retryDelayMs: 500, maxRetryDelayMs: 5_000 } } },
-          })
-          instance = live
-          live.on(Hls.Events.ERROR, (_event, error) => {
-            if (!error.fatal || disposed) return
-            void playFrom()
-          })
-          live.loadSource(picked.url)
-          live.attachMedia(element)
-        } else {
-          element.src = picked.url
-          element.addEventListener('error', () => { if (!disposed) void playFrom() }, { once: true })
+        if (!picked) {
+          if (audioOnly) { picked = { url: audioOnly, key: 'audio-only' }; huntForPicture = false }
+          else { setFailed(extra.livePlayFailed); setWaiting(false); return }
         }
-        await element.play().catch(() => { /* Autoplay may be refused until the viewer taps. */ })
-        setWaiting(false)
+        setHops(tried.current.length - 1)
+        current = picked.url
+        await attach(picked.url)
       } catch {
         if (!disposed) void playFrom().catch(() => setFailed(extra.livePlayFailed))
       }
@@ -308,11 +320,20 @@ function LivePlayer({ channel, sources, onBack }: {
       if (disposed) return
       if (element.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) void playFrom()
     }, delay))
+    const audioGuard = setTimeout(() => {
+      if (disposed || huntForPicture) return
+      if (element.readyState >= 2 && element.videoWidth === 0 && current) {
+        audioOnly = current
+        huntForPicture = true
+        void playFrom()
+      }
+    }, 7_000)
     const stopWaiting = () => setWaiting(false)
     element.addEventListener('playing', stopWaiting)
     return () => {
       disposed = true
       for (const guard of guards) clearTimeout(guard)
+      clearTimeout(audioGuard)
       element.removeEventListener('playing', stopWaiting)
       instance?.destroy()
       element.removeAttribute('src')

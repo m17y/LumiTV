@@ -1,4 +1,5 @@
 import { parseLivePlaylist, parseLiveSourceManifest, splitPipeHeaders, type LiveChannel, type LiveStreamLine } from './live'
+import type { LiveCatalogue, LiveChannelView, LiveSourceView } from './api'
 import { LIVE_SOURCES_URLS } from './brand'
 
 /**
@@ -259,5 +260,86 @@ export function bundledLiveManifest(text: string): { version: number; sources: R
     return parseLiveSourceManifest(text)
   } catch {
     return null
+  }
+}
+
+/** The active source, or the first one that is switched on. */
+export function activeSourceOf(state: LiveSourceState, wanted?: string): LiveSourceRecord | undefined {
+  const picked = wanted ? state.sources.find(source => source.id === wanted && source.enabled) : undefined
+  return picked
+    ?? state.sources.find(source => source.id === state.activeId && source.enabled)
+    ?? state.sources.find(source => source.enabled)
+}
+
+/** What the list looks like to a client: the active flag is derived, never stored. */
+export function liveSourceViews(state: LiveSourceState): LiveSourceView[] {
+  const active = activeSourceOf(state)
+  return state.sources.map(source => ({
+    id: source.id,
+    name: source.name,
+    url: source.url,
+    channelCount: source.channelCount,
+    groupCount: source.groupCount,
+    enabled: source.enabled,
+    active: source.id === active?.id,
+    builtin: Boolean(source.builtin),
+  }))
+}
+
+/** The list operations both clients share. Each returns a new state; none of them writes. */
+export function withSourceAdded(state: LiveSourceState, source: LiveSourceRecord): LiveSourceState {
+  const activeId = activeSourceOf(state)?.id ?? source.id
+  return { ...state, sources: [...state.sources, source], activeId }
+}
+
+export function withSourceRemoved(state: LiveSourceState, id: string): LiveSourceState {
+  const sources = state.sources.filter(source => source.id !== id)
+  return { ...state, sources, activeId: activeSourceOf({ ...state, sources })?.id }
+}
+
+export function withSourceEnabled(state: LiveSourceState, id: string, enabled: boolean): LiveSourceState {
+  const sources = state.sources.map(source => source.id === id ? { ...source, enabled } : source)
+  return { ...state, sources, activeId: activeSourceOf({ ...state, sources })?.id }
+}
+
+/** Choosing a source switches it back on: picking a stopped one obviously means "use this". */
+export function withSourceSelected(state: LiveSourceState, id: string): LiveSourceState {
+  const sources = state.sources.map(source => source.id === id ? { ...source, enabled: true } : source)
+  return { ...state, sources, activeId: id }
+}
+
+/** Channel counts and the kept playlist text, recorded after a fetch. */
+export function withSourceLoaded(state: LiveSourceState, id: string, channels: LiveChannel[], text: string): LiveSourceState {
+  const index = state.sources.findIndex(source => source.id === id)
+  if (index < 0) return state
+  const current = state.sources[index]!
+  const groups = new Set(channels.map(channel => channel.group)).size
+  if (current.channelCount === channels.length && current.groupCount === groups && current.rawText === text) return state
+  const sources = [...state.sources]
+  sources[index] = { ...current, channelCount: channels.length, groupCount: groups, rawText: text }
+  return { ...state, sources }
+}
+
+/** The catalogue a client renders, with logos already pointed at whatever can load them. */
+export function liveCatalogueOf(
+  source: LiveSourceRecord,
+  channels: LiveChannel[],
+  image: (url: string) => string,
+): LiveCatalogue {
+  const counts = new Map<string, number>()
+  for (const channel of channels) counts.set(channel.group, (counts.get(channel.group) ?? 0) + 1)
+  const views: LiveChannelView[] = channels.map(channel => ({
+    id: channel.id,
+    name: channel.name,
+    group: channel.group,
+    logo: channel.logo ? image(channel.logo) : '',
+    number: channel.number,
+    lineCount: channel.lines.length,
+  }))
+  return {
+    sourceId: source.id,
+    sourceName: source.name,
+    groups: [...counts].map(([name, count]) => ({ name, count })),
+    channels: views,
   }
 }

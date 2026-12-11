@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
-  applyLiveManifest, EMPTY_LIVE_STATE, LiveCatalogueCache, liveStreamOf, loadLiveChannels, parseLiveState,
-  seedLiveSources, serializeLiveState, type LiveSourceRecord, type LiveSourceState,
+  applyLiveManifest, activeSourceOf, EMPTY_LIVE_STATE, LiveCatalogueCache, liveCatalogueOf, liveSourceViews,
+  liveStreamOf, loadLiveChannels, parseLiveState, seedLiveSources, serializeLiveState, withSourceAdded,
+  withSourceEnabled, withSourceLoaded, withSourceRemoved, withSourceSelected,
+  type LiveSourceRecord, type LiveSourceState,
 } from '../src/shared/live-sources'
 import { parseLivePlaylist } from '../src/shared/live'
 
@@ -157,5 +159,68 @@ describe('the channel cache', () => {
     })
     await expect(cache.channels(source())).rejects.toThrow('down')
     await expect(cache.channels(source())).resolves.toHaveLength(2)
+  })
+})
+
+describe('the list the viewer works with', () => {
+  const two = (): LiveSourceState => ({
+    version: 1,
+    sources: [source({ id: 's1' }), source({ id: 's2', name: '备用' })],
+    activeId: 's1',
+    seededVersion: 1,
+    attempted: [],
+  })
+
+  it('marks exactly one source active', () => {
+    expect(liveSourceViews(two()).filter(view => view.active).map(view => view.id)).toEqual(['s1'])
+  })
+
+  it('adds a source without moving the active one', () => {
+    const next = withSourceAdded(two(), source({ id: 's3' }))
+    expect(next.sources).toHaveLength(3)
+    expect(next.activeId).toBe('s1')
+  })
+
+  it('makes the first source active when the list was empty', () => {
+    const next = withSourceAdded({ ...EMPTY_LIVE_STATE }, source({ id: 's1' }))
+    expect(next.activeId).toBe('s1')
+  })
+
+  it('hands the active flag to a survivor when the active source goes', () => {
+    const next = withSourceRemoved(two(), 's1')
+    expect(next.sources.map(entry => entry.id)).toEqual(['s2'])
+    expect(next.activeId).toBe('s2')
+  })
+
+  it('switches to the other source when the active one is stopped', () => {
+    const next = withSourceEnabled(two(), 's1', false)
+    expect(next.activeId).toBe('s2')
+    expect(liveSourceViews(next).find(view => view.active)?.id).toBe('s2')
+  })
+
+  it('switches a stopped source back on when it is chosen', () => {
+    const stopped = withSourceEnabled(two(), 's2', false)
+    const next = withSourceSelected(stopped, 's2')
+    expect(next.activeId).toBe('s2')
+    expect(next.sources.find(entry => entry.id === 's2')?.enabled).toBe(true)
+  })
+
+  it('records channel counts once, and leaves the state untouched otherwise', () => {
+    const channels = parseLivePlaylist(PLAYLIST, 'http://x.test/l.m3u').channels
+    const loaded = withSourceLoaded(two(), 's1', channels, PLAYLIST)
+    expect(loaded.sources[0]).toMatchObject({ channelCount: 2, groupCount: 1, rawText: PLAYLIST })
+    expect(withSourceLoaded(loaded, 's1', channels, PLAYLIST)).toBe(loaded)
+  })
+
+  it('ignores a load for a source that is no longer there', () => {
+    const state = two()
+    expect(withSourceLoaded(state, 'gone', [], '')).toBe(state)
+  })
+
+  it('counts each group and points logos at the loader of the client asking', () => {
+    const channels = parseLivePlaylist(PLAYLIST + String.fromCharCode(10) + '#EXTINF:-1 group-title="卫视",湖南卫视' + String.fromCharCode(10) + 'http://one.test/h.m3u8', 'http://x.test/l.m3u').channels
+    const catalogue = liveCatalogueOf(source({ id: 's1' }), channels, url => 'relay:' + url)
+    expect(catalogue.groups).toEqual([{ name: '央视', count: 2 }, { name: '卫视', count: 1 }])
+    expect(catalogue.channels.every(channel => channel.logo.startsWith('relay:') || channel.logo === '')).toBe(true)
   })
 })
