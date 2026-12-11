@@ -376,7 +376,7 @@ function LivePlayer({ channel, sources, channels, group, phone, onPick, onBack }
     setChrome(false)
   }
 
-  return <main ref={root} className="live-player" data-immersive={immersive ? '' : undefined} data-chrome={chrome ? '' : undefined}>
+  return <main ref={root} className="live-player" data-immersive={immersive ? '' : undefined}>
     <div className="live-stage" onClick={tapStage}>
       <video ref={video} className="live-stage__video" playsInline autoPlay />
 
