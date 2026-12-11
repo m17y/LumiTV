@@ -62,6 +62,15 @@ export function LivePage() {
     }
   }, [])
 
+  // 源列表变了，频道墙必须跟着变：删掉/停用的是当前源时，墙上留着旧频道就是错的信息。
+  const changeSources = useCallback(async (pending: Promise<LiveSourceView[]>) => {
+    const next = await pending
+    setSources(next)
+    const active = next.find(source => source.active)
+    if (active) await openCatalogue(active.id)
+    else { setCatalogue(undefined); setCatalogueError(undefined) }
+  }, [openCatalogue])
+
   const activeSource = sources?.find(source => source.active)
   const channels = useMemo(
     () => (catalogue?.channels ?? []).filter(channel => !group || channel.group === group),
@@ -138,9 +147,12 @@ export function LivePage() {
 
     {sources.length ? <LiveSources
       sources={sources}
-      onChange={setSources}
-      onSelect={async (id) => { setSources(await window.lumi.live.select(id)); await openCatalogue(id) }}
-      notify={notify}
+      onChange={pending => void changeSources(pending).catch(error => notify(errorTextOf(error)))}
+      onSelect={async (id) => {
+        const next = await window.lumi.live.select(id)
+        setSources(next)
+        await openCatalogue(id)
+      }}
     /> : null}
 
     {!sources.length ? <EmptyState icon="tv" text={extra.liveEmpty}>
@@ -197,28 +209,27 @@ function ChannelLogo({ src, name }: { src: string; name: string }) {
   </span>
 }
 
-function LiveSources({ sources, onChange, onSelect, notify }: {
+function LiveSources({ sources, onChange, onSelect }: {
   sources: LiveSourceView[]
-  onChange(next: LiveSourceView[]): void
+  onChange(pending: Promise<LiveSourceView[]>): void
   onSelect(id: string): Promise<void>
-  notify(message: string): void
 }) {
   const [confirming, setConfirming] = useState<string | undefined>(undefined)
   return <section className="live-sources">
     {sources.map(source => <div key={source.id} className="live-source" data-active={source.active ? '' : undefined}>
-      <button type="button" className="live-source__pick" onClick={() => void onSelect(source.id).catch(error => notify(errorTextOf(error)))}>
+      <button type="button" className="live-source__pick" onClick={() => void onSelect(source.id)}>
         <span className="live-source__name">{source.name}</span>
         {source.builtin ? <span className="tag">{extra.liveBuiltinTag}</span> : null}
         <span className="muted">{fmt(extra.liveChannelCount, { n: source.channelCount })}</span>
       </button>
       <div className="live-source__actions">
         <button type="button" className="btn btn--ghost btn--sm" onClick={() => {
-          void window.lumi.live.setEnabled(source.id, !source.enabled).then(onChange).catch(error => notify(errorTextOf(error)))
+          onChange(window.lumi.live.setEnabled(source.id, !source.enabled))
         }}>{source.enabled ? extra.liveDisable : extra.liveEnable}</button>
         <button type="button" className="btn btn--ghost btn--sm" data-danger={confirming === source.id ? '' : undefined} onClick={() => {
           if (confirming !== source.id) { setConfirming(source.id); return }
           setConfirming(undefined)
-          void window.lumi.live.remove(source.id).then(onChange).catch(error => notify(errorTextOf(error)))
+          onChange(window.lumi.live.remove(source.id))
         }}>{confirming === source.id ? extra.liveRemoveConfirm : extra.liveRemove}</button>
       </div>
     </div>)}
