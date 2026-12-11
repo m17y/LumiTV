@@ -13,6 +13,7 @@ import { pageMemory, pageMemoryKey } from './page-memory'
 import { ChannelPage, DetailPage, HomePage, LibraryPage, mediaTypes, PersonPage, MobileWatchPage, RecoveryPage, SearchPage, SettingsPage } from './pages'
 import { isMobilePlatform, useDeviceLayout, type FormFactor } from './device'
 const Player = lazy(() => import('./Player'))
+const LivePage = lazy(() => import('./LivePage').then(module => ({ default: module.LivePage })))
 
 function WindowControls({ state }: { state: WindowState }) {
   const notify = useNotify()
@@ -150,7 +151,7 @@ function Topbar({ path, query, routeKey, scrolled, hidden, formFactor, onSearchO
   }
   if (formFactor === 'tablet') {
     const hasCategories = path === '/' || path.startsWith('/channel/')
-    const heading = path === '/' ? extra.navRecommend : path.startsWith('/channel/') ? extra.navChannels : path.startsWith('/me') ? t.nav.me : path === '/settings' ? t.nav.settings : t.search.label
+    const heading = path === '/' ? extra.navRecommend : path.startsWith('/channel/') ? extra.navChannels : path.startsWith('/live') ? extra.liveTitle : path.startsWith('/me') ? t.nav.me : path === '/settings' ? t.nav.settings : t.search.label
     return <header className="topbar tablet-topbar" inert={hidden} data-scrolled={dataAttr(scrolled)} data-topbar-hidden={dataAttr(hidden)}>
       <div className="tablet-topbar__row">
         {!isRootTab && <IconButton name="arrow-left" label={t.action.back} onClick={() => back()} />}
@@ -174,6 +175,7 @@ function TabletRail({ path }: { path: string }) {
   const tabs = [
     { href: '#/', label: t.nav.home, icon: 'home' as const, active: path === '/' },
     { href: '#/channel/tv', label: extra.navChannels, icon: 'tv' as const, active: path.startsWith('/channel/') },
+    { href: '#/live', label: extra.liveTitle, icon: 'cast' as const, active: path.startsWith('/live') },
     { href: '#/me', label: t.nav.me, icon: 'user' as const, active: path.startsWith('/me') },
     { href: '#/settings', label: t.nav.settings, icon: 'settings' as const, active: path === '/settings' },
   ]
@@ -184,9 +186,10 @@ function TabletRail({ path }: { path: string }) {
 }
 
 function BottomNav({ path }: { path: string }) {
-  const tabs: Array<{ href: string; label: string; icon: 'home' | 'tv' | 'user' | 'settings'; active: boolean }> = [
+  const tabs: Array<{ href: string; label: string; icon: 'home' | 'tv' | 'user' | 'settings' | 'cast'; active: boolean }> = [
     { href: '#/', label: t.nav.home, icon: 'home', active: path === '/' },
     { href: '#/channel/tv', label: extra.navChannels, icon: 'tv', active: path.startsWith('/channel/') },
+    { href: '#/live', label: extra.liveTitle, icon: 'cast', active: path.startsWith('/live') },
     { href: '#/me', label: t.nav.me, icon: 'user', active: path.startsWith('/me') },
     { href: '#/settings', label: t.nav.settings, icon: 'settings', active: path === '/settings' },
   ]
@@ -368,6 +371,7 @@ function AppContent() {
   else if (/^\/person\/\d+$/.test(route.path)) page = <PersonPage id={route.path.slice(8)} key={route.path} />
   else if (route.path === '/search') page = <SearchPage query={route.query.get('q')?.trim() ?? ''} />
   else if (['/me', '/me/favorites', '/me/history'].includes(route.path)) page = <LibraryPage historyTab={route.path === '/me/history'} />
+  else if (route.path === '/live') page = <Suspense fallback={<main className="page" aria-busy="true"><Spinner /></main>}><LivePage key="live" /></Suspense>
   else if (route.path === '/settings') page = <SettingsPage />
   else page = <main className="page"><EmptyState text={extra.pageNotFound}><a className="btn" href="#/">{t.nav.home}</a></EmptyState></main>
   const showTabs = mobile && !mobileWatch && (route.path === '/' || route.path.startsWith('/channel/'))

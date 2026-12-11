@@ -12,6 +12,7 @@ import { DanmuService } from './danmu/service'
 import { MediaProxy } from './playback/proxy'
 import { PlaybackService } from './playback/service'
 import { desktopCustomRoutes } from './playback/custom-routes'
+import { DesktopLiveService } from './live/service'
 import { desktopSourceRules } from './playback/sources'
 import { loadRuleCalibration } from './health/config'
 import { SourceHealthStore } from './health/store'
@@ -175,10 +176,16 @@ async function createWindow() {
   const userPath = join(app.getPath('userData'), 'user-v1.json')
   const getUser = () => user ??= new UserStore(userPath)
   const routes = desktopCustomRoutes(join(app.getPath('userData'), 'custom-routes-v1.json'))
+  const liveTv = new DesktopLiveService(
+    join(app.getPath('userData'), 'live-sources-v1.json'),
+    url => proxy!.registerLive(url),
+    url => proxy!.registerArtwork(url),
+  )
   danmu = new DanmuService()
   const services: Services = {
     data,
     routes,
+    live: liveTv,
     playback: new PlaybackService({ proxy, loadDefaultRules: () => sourceRules.load(), health, routes,
       onSourceFailure: (source, reason, ms) => console.info('[source]', source, reason, ms + 'ms'),
       onCatalogueUpdate: id => mainWindow?.webContents.send('lumi:catalogue', id),

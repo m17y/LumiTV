@@ -62,6 +62,43 @@ export type MobileCast = {
   stop(id: string): Promise<void>
 }
 
+export type LiveSourceView = {
+  id: string
+  name: string
+  url: string
+  channelCount: number
+  groupCount: number
+  enabled: boolean
+  active: boolean
+  /** Seeded by the app rather than added by the viewer. */
+  builtin: boolean
+}
+
+export type LiveChannelView = { id: string; name: string; group: string; logo: string; number: number; lineCount: number }
+
+export type LiveCatalogue = {
+  sourceId: string
+  sourceName: string
+  groups: { name: string; count: number }[]
+  channels: LiveChannelView[]
+}
+
+/** An address the current client can hand to a video element as-is. */
+export type LiveStream = { url: string; format: 'hls' | 'mp4'; label?: string }
+
+export interface LiveApi {
+  sources(): Promise<LiveSourceView[]>
+  /** Seeds the built-in sources and refreshes the channel counts of what is already there. */
+  refresh(): Promise<LiveSourceView[]>
+  add(name: string, url: string): Promise<LiveSourceView[]>
+  remove(id: string): Promise<LiveSourceView[]>
+  setEnabled(id: string, enabled: boolean): Promise<LiveSourceView[]>
+  select(id: string): Promise<LiveSourceView[]>
+  /** Another source is chosen by its id; a stale id falls back to the active source. */
+  catalogue(sourceId?: string, refresh?: boolean): Promise<LiveCatalogue>
+  stream(channelId: string, line?: number, sourceId?: string): Promise<LiveStream>
+}
+
 export interface LumiBridge {
   cast?: MobileCast
   routes: CustomRoutesApi
@@ -101,6 +138,8 @@ export interface LumiBridge {
     fetch(input: DanmuRequestInput): Promise<DanmuFetchResult>
     cancel(requestKey?: string): Promise<void>
   }
+  /** Live TV: the playlist list, the channels in it, and one address to play. */
+  live: LiveApi
   user: {
     get(): Promise<UserState>
     dispatch(action: StateAction): Promise<UserState>

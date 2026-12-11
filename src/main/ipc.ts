@@ -24,6 +24,7 @@ export interface Services {
   playback: PlaybackService
   routes?: Omit<CustomRoutesApi, 'builtInSources'>
   danmu?: DanmuService
+  live?: import('../shared/api').LiveApi
   health?: SourceHealthStore
   offsets?: OffsetCache
   alignment?: ResolvedAlignmentConfig
@@ -114,6 +115,11 @@ function query(value: unknown): ChannelQuery {
   for (const key of ['genre', 'region', 'year'] as const) if (raw[key] !== undefined) result[key] = string(raw[key], 40)
   return result
 }
+function live(services: Services): import('../shared/api').LiveApi {
+  if (!services.live) return invalid()
+  return services.live
+}
+
 /** What the metadata record says about the work that its card does not carry. */
 function hints(data: DoubanDataSource, itemId: string): WorkHints {
   const record = data.getMetadata(itemId)
@@ -290,6 +296,25 @@ export async function invokeData(method: string, args: unknown[], services: Serv
       const requestKey = args[0] === undefined ? undefined : string(args[0], 80)
       services.danmu?.cancel(requestKey)
       return
+    }
+    case 'live.sources': return live(services).sources()
+    case 'live.refresh': return live(services).refresh()
+    case 'live.add': return live(services).add(string(args[0], 60), string(args[1], 2048))
+    case 'live.remove': return live(services).remove(string(args[0], 64))
+    case 'live.setEnabled': {
+      if (typeof args[1] !== 'boolean') return invalid()
+      return live(services).setEnabled(string(args[0], 64), args[1])
+    }
+    case 'live.select': return live(services).select(string(args[0], 64))
+    case 'live.catalogue': {
+      const sourceId = args[0] === undefined || args[0] === null ? undefined : string(args[0], 64)
+      return live(services).catalogue(sourceId, args[1] === true)
+    }
+    case 'live.stream': {
+      const line = args[1] === undefined || args[1] === null ? undefined : Number(args[1])
+      if (line !== undefined && (!Number.isInteger(line) || line < 0 || line > 64)) return invalid()
+      const sourceId = args[2] === undefined || args[2] === null ? undefined : string(args[2], 64)
+      return live(services).stream(string(args[0], 64), line, sourceId)
     }
     case 'user.get': return services.user().get()
     case 'user.recovery': return services.recovery?.() ?? invalid()

@@ -51,6 +51,16 @@ const bridge: LumiBridge = {
     fetch: input => call('danmu.fetch', input),
     cancel: requestKey => call('danmu.cancel', requestKey),
   },
+  live: {
+    sources: () => call('live.sources'),
+    refresh: () => call('live.refresh'),
+    add: (name, url) => call('live.add', name, url),
+    remove: id => call('live.remove', id),
+    setEnabled: (id, enabled) => call('live.setEnabled', id, enabled),
+    select: id => call('live.select', id),
+    catalogue: (sourceId, refresh) => call('live.catalogue', sourceId, refresh),
+    stream: (channelId, line, sourceId) => call('live.stream', channelId, line, sourceId),
+  },
   user: {
     get: () => call('user.get'), dispatch: action => call('user.dispatch', action), subscribe: callback => subscribe('lumi:user', callback),
     recovery: () => call('user.recovery'), recover: restoreBackup => call('user.recover', restoreBackup), exportRecovery: () => call('user.exportRecovery')

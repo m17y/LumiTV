@@ -12,6 +12,12 @@ import { customMediaScope, isCustomSource } from '../../shared/custom-routes'
 
 const mediaKey = (url: string, scope?: string) => scope ? `${scope}\n${url}` : url
 
+/**
+ * The stand-in a live channel is registered under. It carries no ad rules and no fingerprints,
+ * so the playlist pipeline passes every segment through untouched.
+ */
+const LIVE_SOURCE: PlaySource = { key: 'live', name: '电视直播', api: '', enabled: true, priority: 0, adPaths: [], fingerprints: [] }
+
 interface Capability { url: string; kind: 'image' | 'media'; source?: PlaySource; rules?: SourceRules; preserveTimeline: boolean; usedAt: number }
 export interface ProxyOptions {
   rules?: SourceRules
@@ -250,10 +256,29 @@ export class MediaProxy {
     return this.register({ url: url.href, kind: 'image', preserveTimeline: true, usedAt: Date.now() })
   }
 
+  /** Artwork from anywhere — channel logos — through the same relay, since the renderer may not
+   *  load a remote picture itself. */
+  registerArtwork(raw: string): string {
+    return this.register({ url: validatePublicUrl(raw).href, kind: 'image', preserveTimeline: true, usedAt: Date.now() })
+  }
+
   /**
    * `fresh` mints a new address even for a URL that was registered before. The native media
    * stack can keep a failed read of an address it has seen, so a retried file needs a new one.
    */
+  /**
+   * Live streams are relayed as they are.
+   *
+   * The address still has to come from here — the renderer's content policy only plays media the
+   * local server hands it — but a live channel carries no episodes and no ad breaks to strip, so
+   * the relay keeps the playlist's own shape and only rewrites it so its segments come back
+   * through here too.
+   */
+  registerLive(raw: string): string {
+    const url = validateMediaUrl(raw)
+    return this.register({ url: url.href, source: LIVE_SOURCE, rules: EMPTY_SOURCE_RULES, kind: 'media', preserveTimeline: true, usedAt: Date.now() })
+  }
+
   registerMedia(raw: string, source: PlaySource, { preserveTimeline = false, fresh = false, rules = this.rules }:
     { preserveTimeline?: boolean; fresh?: boolean; rules?: SourceRules } = {}): string {
     const url = validateMediaUrl(raw)

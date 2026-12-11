@@ -82,7 +82,7 @@ export function parseM3u(text: string, baseUrl = ''): ParsedLivePlaylist {
 
     const { url: rawUrl, headers: pipeHeaders } = splitPipeHeaders(line)
     const resolved = resolveUrl(baseUrl, rawUrl)
-    if (!isUsableLiveUrl(resolved)) { headerLines = {}; continue }
+    if (!isChannelAddress(rawUrl) || !isUsableLiveUrl(resolved)) { headerLines = {}; continue }
     const headers = { ...headerLines, ...pipeHeaders }
     mergeInto(out, {
       id: '',
@@ -137,7 +137,7 @@ export function parseTxt(text: string, baseUrl = ''): ParsedLivePlaylist {
       }
       const { url: rawUrl, headers: pipeHeaders } = splitPipeHeaders(urlPart)
       const resolved = resolveUrl(baseUrl, rawUrl)
-      if (!isUsableLiveUrl(resolved)) continue
+      if (!isChannelAddress(rawUrl) || !isUsableLiveUrl(resolved)) continue
       lines.push({
         url: resolved,
         label,
@@ -271,9 +271,16 @@ function mergeInto(out: LiveChannel[], incoming: LiveChannel): void {
   }
 }
 
+/**
+ * Community lists often stamp one entry with the moment the list was generated, inside a group
+ * of its own. It is metadata rather than a channel: a name that is nothing but a date and time
+ * can never be watched, so it is left out of the wall.
+ */
+const STAMP = /^\d{4}[-/.年]\d{1,2}[-/.月]\d{1,2}日?(?:[ T]\d{1,2}:\d{2}(?::\d{2})?)?$/
+
 function finalize(channels: LiveChannel[], format: string): ParsedLivePlaylist {
   let number = 0
-  const numbered = channels.map(channel => {
+  const numbered = channels.filter(channel => !STAMP.test(channel.name.trim())).map(channel => {
     number += 1
     return {
       ...channel,
@@ -318,6 +325,19 @@ function resolveUrl(baseUrl: string, target: string): string {
 
 function isUsableLiveUrl(url: string): boolean {
   return /^(https?|rtmp|rtsp):\/\//i.test(url)
+}
+
+/**
+ * Whether a playlist line is an address at all.
+ *
+ * A relative path is resolved against the playlist and then looks absolute, so the check has to
+ * happen before that: an error page saved as a playlist would otherwise turn into one channel
+ * whose "address" is the sentence explaining the failure.
+ */
+function isChannelAddress(raw: string): boolean {
+  if (!raw || /[\s<>"]/.test(raw)) return false
+  if (isUsableLiveUrl(raw)) return true
+  return /^\.{0,2}\//.test(raw)
 }
 
 function headerValue(headers: Record<string, string>, key: string): string {

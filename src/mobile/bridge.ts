@@ -3,6 +3,7 @@ import { mobileCast } from './casting'
 import { mobileCustomRoutes } from './custom-routes'
 import { MobileDoubanService } from './douban'
 import { loadNativeConfig, nativeAction } from './native-bridge'
+import { MobileLiveService } from './live'
 import { MobilePlaybackService } from './playback'
 import { createMobileUpdater } from './updates'
 import { mobileUserStore } from './user-store'
@@ -12,6 +13,7 @@ export async function installMobileBridge(): Promise<LumiBridge> {
   const douban = new MobileDoubanService()
   const routes = mobileCustomRoutes()
   const playback = new MobilePlaybackService(douban, routes)
+  const mobileLive = new MobileLiveService()
   let danmu: Promise<InstanceType<typeof import('../main/danmu/service').DanmuService>> | undefined
   const danmuStarts = new Map<string, symbol>()
   const updater = createMobileUpdater()
@@ -47,6 +49,7 @@ export async function installMobileBridge(): Promise<LumiBridge> {
 
   const bridge: LumiBridge = {
     cast: mobileCast(cfg),
+    live: mobileLive,
     routes: {
       get: () => routes.get(),
       config: id => routes.config(id),
