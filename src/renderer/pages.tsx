@@ -16,7 +16,6 @@ import { usePagedLibrary } from './library'
 import { useDeviceLayout } from './device'
 import { RouteSettings } from './RouteSettings'
 import { AboutNotices } from './AboutNotices'
-import { ProxySettings } from './ProxySettings'
 
 const WatchPlayer = lazy(() => import('./Player'))
 
@@ -734,7 +733,6 @@ export function SettingsPage() {
       <div className="setrow"><span className="setrow__label">{t.settings.speed}</span><SelectMenu label={t.settings.speed} items={SPEEDS.map(value => ({ value, label: speedLabel(value) }))} value={state.settings.speed} onChange={speed => change({ speed })}><span>{speedLabel(state.settings.speed)}</span><Icon name="chevron-down" size="sm" /></SelectMenu></div>
       <RouteSettings />
     </section>
-    {isAndroid && <ProxySettings />}
     <section className="setgroup"><h2 className="setgroup__label">{t.settings.data}</h2><div className="setrow"><span className="setrow__label">{t.settings.clearHistory}</span><button className="btn btn--sm" onClick={() => void clear('history')}>{t.action.clear}</button></div><div className="setrow"><span className="setrow__label">{t.settings.clearSearches}</span><button className="btn btn--sm" onClick={() => void clear('search')}>{t.action.clear}</button></div></section>
     <section className="setgroup"><h2 className="setgroup__label">{t.settings.about}</h2><div className="about"><img className="about__mark" src={logo} alt="" /><div><div className="about__name">{t.app.name}</div>{info.data && <div className="about__version">{fmt(t.app.version, { v: info.data.version })}</div>}</div><button className="btn btn--sm" disabled={checking || downloading || installing} onClick={() => void check()}>{checking ? extra.updateChecking : t.settings.checkUpdate}</button></div>
       {isAndroid && Boolean(window.lumi?.app.copyDiagnostics) && <div className="setrow"><div className="setrow__info"><span className="setrow__label">{extra.copyDiagnostics}</span><span className="setrow__hint">{extra.copyDiagnosticsHint}</span></div><div className="setrow__side"><button className="btn btn--sm" onClick={() => void copyLogs()}>{extra.copyDiagnosticsAction}</button></div></div>}

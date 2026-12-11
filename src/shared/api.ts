@@ -62,17 +62,6 @@ export type MobileCast = {
   stop(id: string): Promise<void>
 }
 
-/** An HTTP or SOCKS5 proxy the shell uses for every outbound request. */
-export interface ProxyConfig {
-  enabled: boolean
-  type: 'http' | 'socks'
-  host: string
-  port: number
-  username?: string
-  password?: string
-  hasAuth?: boolean
-}
-
 export interface LumiBridge {
   cast?: MobileCast
   routes: CustomRoutesApi
@@ -138,9 +127,6 @@ export interface LumiBridge {
     openReleases(): Promise<void>
     /** Copies the in-app network log to the system clipboard. Mobile shells only. */
     copyDiagnostics?(): Promise<void>
-    /** Outbound proxy settings; only the Android shell can apply them. */
-    getProxy?(): Promise<ProxyConfig>
-    setProxy?(config: ProxyConfig): Promise<void>
     subscribe(listener: (notice: AppNotice) => void): () => void
     onBeforeClose(listener: () => void | Promise<void>): () => void
   }

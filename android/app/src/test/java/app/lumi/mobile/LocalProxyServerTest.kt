@@ -320,32 +320,6 @@ class LocalProxyServerTest {
         upstreamThread.interrupt()
     }
 
-    @Test
-    fun proxySettingsRoundTripAndValidation() {
-        val (getCode, initial) = request("GET", "/__lumi/proxy", testKey)
-        assertEquals(200, getCode)
-        assertTrue(initial.contains("\"enabled\":false"))
-
-        val config = """{"enabled":true,"type":"socks","host":"127.0.0.1","port":7890}"""
-        val (setCode, _) = request("POST", "/__lumi/proxy", testKey, config)
-        assertEquals(200, setCode)
-
-        val (_, saved) = request("GET", "/__lumi/proxy", testKey)
-        assertTrue(saved.contains("\"enabled\":true"))
-        assertTrue(saved.contains("\"host\":\"127.0.0.1\""))
-        assertTrue(saved.contains("\"port\":7890"))
-        assertTrue(File(File(tempDir, "storage"), "network-proxy.json").exists())
-
-        val (badCode, _) = request("POST", "/__lumi/proxy", testKey, """{"enabled":true,"type":"ftp","host":"a","port":1}""")
-        assertEquals(400, badCode)
-
-        val (offCode, _) = request("POST", "/__lumi/proxy", testKey, """{"enabled":false}""")
-        assertEquals(200, offCode)
-        val (_, cleared) = request("GET", "/__lumi/proxy", testKey)
-        assertTrue(cleared.contains("\"enabled\":false"))
-        assertFalse(File(File(tempDir, "storage"), "network-proxy.json").exists())
-    }
-
     private fun request(method: String, path: String, token: String? = null, body: String? = null): Pair<Int, String> {
         val conn = URL("${server.origin}$path").openConnection() as HttpURLConnection
         conn.requestMethod = method

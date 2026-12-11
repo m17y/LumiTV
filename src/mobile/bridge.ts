@@ -1,4 +1,4 @@
-import type { AppNotice, LumiBridge, ProxyConfig, UpdateDownloadProgress, WindowState } from '../shared/api'
+import type { AppNotice, LumiBridge, UpdateDownloadProgress, WindowState } from '../shared/api'
 import { mobileCast } from './casting'
 import { mobileCustomRoutes } from './custom-routes'
 import { MobileDoubanService } from './douban'
@@ -180,28 +180,7 @@ export async function installMobileBridge(): Promise<LumiBridge> {
         return () => { progressListeners.delete(listener) }
       },
       openReleases: () => updater.openReleases(),
-      ...(cfg.platform === 'android' ? {
-        copyDiagnostics: () => nativeAction('copy-logs', {}),
-        getProxy: async (): Promise<ProxyConfig> => {
-          const res = await fetch(`${cfg.origin}/__lumi/proxy`, { headers: { 'X-Lumi-Token': cfg.token }, cache: 'no-store' })
-          if (!res.ok) throw new Error('读取代理设置失败')
-          return await res.json() as ProxyConfig
-        },
-        setProxy: async (config: ProxyConfig): Promise<void> => {
-          // The shell never sends the saved password back. When the form leaves the password box
-          // empty, keep the stored one; an explicit empty string is indistinguishable from a user
-          // who did not touch the field, so the backend treats it as "unchanged".
-          const res = await fetch(`${cfg.origin}/__lumi/proxy`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-Lumi-Token': cfg.token },
-            body: JSON.stringify(config),
-          })
-          if (!res.ok) {
-            const text = await res.text()
-            throw new Error(text || '保存代理设置失败')
-          }
-        },
-      } : {}),
+      ...(cfg.platform === 'android' ? { copyDiagnostics: () => nativeAction('copy-logs', {}) } : {}),
       subscribe: listener => {
         noticeListeners.add(listener)
         return () => { noticeListeners.delete(listener) }
