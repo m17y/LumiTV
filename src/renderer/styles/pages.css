@@ -368,3 +368,65 @@
     margin-left: auto;
   }
 }
+
+.proxy-settings__hint {
+  display: block;
+  margin: 0 0 8px;
+  line-height: var(--lh-normal);
+}
+
+.proxy-settings__types {
+  display: flex;
+  gap: 6px;
+}
+
+.proxy-settings__host {
+  width: min(60%, 220px);
+}
+
+.proxy-settings__port {
+  width: 96px;
+  font-variant-numeric: tabular-nums;
+}
+
+.proxy-settings__toggle {
+  position: relative;
+  display: inline-flex;
+  width: 44px;
+  height: 26px;
+  cursor: pointer;
+}
+
+.proxy-settings__toggle input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.proxy-settings__toggle-track {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  height: 100%;
+  padding: 3px;
+  border: 1px solid var(--c-line-2);
+  border-radius: 999px;
+  color: transparent;
+  background: var(--c-bg-3);
+  transition: background 0.15s;
+}
+
+.proxy-settings__toggle input:checked + .proxy-settings__toggle-track {
+  justify-content: flex-end;
+  color: var(--c-bg-1);
+  background: var(--c-accent);
+  border-color: var(--c-accent);
+}
+
+.proxy-settings__toggle input:focus-visible + .proxy-settings__toggle-track {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}

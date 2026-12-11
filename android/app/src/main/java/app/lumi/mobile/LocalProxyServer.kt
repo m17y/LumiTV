@@ -8,7 +8,10 @@ import com.google.gson.JsonParser
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.Authenticator
+import okhttp3.Credentials
 import okhttp3.OkHttpClient
+import okhttp3.Route
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
@@ -25,6 +28,8 @@ import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.OutputStream
 import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Proxy
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.URLDecoder
@@ -42,6 +47,23 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 data class NativeAction(val name: String, val payload: JsonObject)
+
+/**
+ * An outbound proxy configured by the user, usually a proxy app running on the same phone.
+ *
+ * Cellular carriers here blackhole a lot of overseas address ranges. Wi-Fi works because it takes
+ * a different route; the fix is to send those requests through a proxy the user can reach. Both
+ * clients below are rebuilt whenever this changes, so no restart or reinstall is needed.
+ */
+data class NetworkProxy(
+    val type: String,
+    val host: String,
+    val port: Int,
+    val username: String = "",
+    val password: String = "",
+) {
+    val enabled: Boolean get() = type == "http" || type == "socks"
+}
 
 class LocalProxyServer(
     private val staticAssetProvider: (String) -> ByteArray?,
@@ -74,27 +96,61 @@ class LocalProxyServer(
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean = size > 32
     }
 
-    private val httpClient: OkHttpClient = OkHttpClient.Builder()
+    private fun buildClient(proxy: NetworkProxy?, publicOnly: Boolean): OkHttpClient = OkHttpClient.Builder()
         // Short enough that a blackholed address cannot eat the whole per-request budget: catalogue
         // pages give up at 6.5s, so a 10s connect timeout meant only the first address ever got a
         // real chance and a dead one sank the source.
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(15, TimeUnit.SECONDS)
-        .followRedirects(true)
-        .followSslRedirects(true)
+        .followRedirects(!publicOnly)
+        .followSslRedirects(!publicOnly)
+        .apply {
+            if (proxy?.enabled == true) {
+                val kind = if (proxy.type == "socks") Proxy.Type.SOCKS else Proxy.Type.HTTP
+                proxy(Proxy(kind, InetSocketAddress.createUnresolved(proxy.host, proxy.port)))
+                // A proxy is often password protected. Credentials go to the proxy only, never to
+                // the origin, and OkHttp caches the successful scheme for subsequent requests.
+                if (proxy.username.isNotEmpty()) {
+                    proxyAuthenticator(object : Authenticator {
+                        override fun authenticate(route: Route?, response: okhttp3.Response): okhttp3.Request? {
+                            val credential = Credentials.basic(proxy.username, proxy.password)
+                            if (credential == response.request.header("Proxy-Authorization")) return null
+                            return response.request.newBuilder()
+                                .header("Proxy-Authorization", credential)
+                                .build()
+                        }
+                    })
+                }
+            }
+        }
         .build()
+
+    @Volatile
+    private var httpClient: OkHttpClient
+    @Volatile
+    private var publicClient: OkHttpClient
+
+    @Volatile
+    private var proxyConfig: NetworkProxy? = null
+
+    private val proxyFile: File get() = File(storageRoot, "network-proxy.json")
+
     init {
         PublicDns.tag = TAG
-    }
-
-    private val publicClient = httpClient.newBuilder()
+        // Load before the first request: the WebView can issue a fetch as soon as start() returns.
+        proxyConfig = loadProxy()
+        httpClient = buildClient(proxyConfig, publicOnly = false)
+        publicClient = buildClient(proxyConfig, publicOnly = true)
         // PublicDns keeps the system answer when it is usable and asks DNS over HTTPS when it is
         // not. The desktop build has always done this; without it a phone whose local resolver is
         // hijacked or timing out reported "未找到可用片源" for a source that played on a Mac.
-        .dns(PublicDns)
-        .followRedirects(false)
-        .build()
+        // It is deliberately not attached when a proxy is set: the proxy resolves the hostname,
+        // and a local resolver that cannot reach the carrier blackhole is not in the path anymore.
+        if (proxyConfig?.enabled != true) {
+            publicClient = publicClient.newBuilder().dns(PublicDns).build()
+        }
+    }
 
     @Volatile
     var port: Int = 0
@@ -124,7 +180,7 @@ class LocalProxyServer(
         serverSocket = socket
         port = socket.localPort
         running.set(true)
-        DiagLog.i("[boot] local proxy :$port app=$appVersion arch=$arch ipv4First=true")
+        DiagLog.i("[boot] local proxy :$port app=$appVersion arch=$arch ipv4First=true proxy=${proxyConfig?.let { "${it.type}://${it.host}:${it.port}" } ?: "direct"}")
         acceptThread = Thread({
             while (running.get()) {
                 try {
@@ -196,6 +252,20 @@ class LocalProxyServer(
 
             when {
                 req.path == "/__lumi/config.json" && req.method == "GET" -> handleConfig(output)
+                req.path == "/__lumi/proxy" && req.method == "GET" -> {
+                    if (!isAuthorizedHeader(req)) {
+                        writeResponse(output, 401, mapOf("Content-Type" to "text/plain"), "Unauthorized".toByteArray())
+                        return
+                    }
+                    handleProxyGet(output)
+                }
+                req.path == "/__lumi/proxy" && req.method == "POST" -> {
+                    if (!isAuthorizedHeader(req)) {
+                        writeResponse(output, 401, mapOf("Content-Type" to "text/plain"), "Unauthorized".toByteArray())
+                        return
+                    }
+                    handleProxySet(req, output)
+                }
                 req.path.startsWith("/__lumi/spider/media/") && req.method == "GET" -> {
                     try {
                         val host = tvBox ?: error("TVBox 原生服务不可用")
@@ -369,6 +439,110 @@ class LocalProxyServer(
         }
 
         return HttpReq(method, path, query, headers, if (readTotal == contentLength) body else body.copyOf(readTotal))
+    }
+
+    /**
+     * Applies a new outbound proxy without restarting the local server.
+     *
+     * Old pooled sockets belong to the previous route and would keep using it even after the
+     * setting changes, so both pools are evicted along with the resolver cache.
+     */
+    private fun applyProxy(next: NetworkProxy?) {
+        val previous = proxyConfig
+        proxyConfig = next
+        val base = buildClient(next, publicOnly = false)
+        httpClient = base
+        val public = buildClient(next, publicOnly = true)
+        publicClient = if (next?.enabled == true) public else public.newBuilder().dns(PublicDns).build()
+        httpClient.connectionPool.evictAll()
+        publicClient.connectionPool.evictAll()
+        PublicDns.clearCache()
+        try {
+            if (next == null || !next.enabled) {
+                if (proxyFile.exists()) proxyFile.delete()
+            } else {
+                val obj = JsonObject().apply {
+                    addProperty("type", next.type)
+                    addProperty("host", next.host)
+                    addProperty("port", next.port)
+                    addProperty("username", next.username)
+                    addProperty("password", next.password)
+                }
+                proxyFile.writeText(gson.toJson(obj), StandardCharsets.UTF_8)
+            }
+        } catch (error: IOException) {
+            DiagLog.w("[proxy] save failed: ${error.javaClass.simpleName}: ${error.message}")
+        }
+        val before = if (previous?.enabled == true) "${previous.type} ${previous.host}:${previous.port}" else "direct"
+        val after = if (next?.enabled == true) "${next.type} ${next.host}:${next.port}" else "direct"
+        DiagLog.i("[proxy] $before -> $after; connections reset")
+    }
+
+    private fun loadProxy(): NetworkProxy? {
+        val file = proxyFile
+        if (!file.exists()) return null
+        val parsed = try {
+            JsonParser.parseString(file.readText(Charsets.UTF_8)).asJsonObject
+        } catch (_: Exception) {
+            return null
+        }
+        val rawType = parsed.get("type")?.asString?.lowercase(Locale.US).orEmpty()
+        val rawHost = parsed.get("host")?.asString?.trim().orEmpty()
+        val rawPort = runCatching { parsed.get("port")?.asInt ?: 0 }.getOrNull() ?: 0
+        if (rawType != "http" && rawType != "socks") return null
+        if (rawHost.isEmpty() || rawPort !in 1..65535) return null
+        return NetworkProxy(
+            type = rawType,
+            host = rawHost,
+            port = rawPort,
+            username = parsed.get("username")?.asString.orEmpty(),
+            password = parsed.get("password")?.asString.orEmpty(),
+        )
+    }
+
+    private fun handleProxyGet(output: OutputStream) {
+        val obj = JsonObject()
+        val current = proxyConfig
+        obj.addProperty("enabled", current?.enabled == true)
+        obj.addProperty("type", current?.type ?: "http")
+        obj.addProperty("host", current?.host ?: "")
+        obj.addProperty("port", current?.port ?: 7890)
+        obj.addProperty("hasAuth", current?.username?.isNotEmpty() == true)
+        writeJson(output, 200, obj)
+    }
+
+    private fun handleProxySet(req: HttpReq, output: OutputStream) {
+        val obj = try {
+            JsonParser.parseString(String(req.body, StandardCharsets.UTF_8)).asJsonObject
+        } catch (_: Exception) {
+            writeJson(output, 400, JsonObject().apply { addProperty("error", "配置格式错误") })
+            return
+        }
+        val enabled = runCatching { obj.get("enabled")?.asBoolean ?: false }.getOrDefault(false)
+        if (!enabled) {
+            applyProxy(null)
+            writeJson(output, 200, JsonObject().apply { addProperty("ok", true) })
+            return
+        }
+        val type = obj.get("type")?.asString?.lowercase(Locale.US).orEmpty()
+        if (type != "http" && type != "socks") {
+            writeJson(output, 400, JsonObject().apply { addProperty("error", "代理类型只能是 HTTP 或 SOCKS5") })
+            return
+        }
+        val host = obj.get("host")?.asString?.trim().orEmpty()
+        if (host.isEmpty() || host.length > 253 || host.any { it.isWhitespace() }) {
+            writeJson(output, 400, JsonObject().apply { addProperty("error", "请填写代理地址") })
+            return
+        }
+        val port = runCatching { obj.get("port")?.asInt ?: 0 }.getOrDefault(0)
+        if (port !in 1..65535) {
+            writeJson(output, 400, JsonObject().apply { addProperty("error", "端口需在 1 到 65535 之间") })
+            return
+        }
+        val username = obj.get("username")?.asString?.trim().orEmpty()
+        val password = if (username.isEmpty()) "" else obj.get("password")?.asString.orEmpty()
+        applyProxy(NetworkProxy(type, host, port, username, password))
+        writeJson(output, 200, JsonObject().apply { addProperty("ok", true) })
     }
 
     private fun isAuthorizedHeader(req: HttpReq): Boolean = req.headers["x-lumi-token"] == sessionKey
