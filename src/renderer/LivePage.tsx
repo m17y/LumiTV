@@ -128,7 +128,7 @@ export function LivePage() {
       </label>
       <label className="field">
         <span>{extra.liveSourceLabel}</span>
-        <input value={addUrl} onChange={event => setAddUrl(event.target.value)} placeholder="https://…/live.m3u" inputMode="url" />
+        <input value={addUrl} onChange={event => setAddUrl(event.target.value)} placeholder={extra.liveAddUrl} inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
       </label>
       <div className="live-add__actions">
         <button type="button" className="btn btn--ghost" onClick={() => setAdding(false)}>{extra.liveAddCancel}</button>
@@ -139,7 +139,7 @@ export function LivePage() {
     {sources.length ? <LiveSources
       sources={sources}
       onChange={setSources}
-      onSelect={async (id) => { await window.lumi.live.select(id); await openCatalogue(id) }}
+      onSelect={async (id) => { setSources(await window.lumi.live.select(id)); await openCatalogue(id) }}
       notify={notify}
     /> : null}
 

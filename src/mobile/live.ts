@@ -183,6 +183,6 @@ export class MobileLiveService implements LiveApi {
       ...chosen.headers,
       ...(chosen.userAgent ? { 'User-Agent': chosen.userAgent } : {}),
     })
-    return { url: proxied, format: 'hls', ...(chosen.label ? { label: chosen.label } : {}) }
+    return { url: proxied, format: /\.m3u8(\?|$)/i.test(url) || /\/hls\//i.test(url) ? 'hls' : 'mp4', ...(chosen.label ? { label: chosen.label } : {}) }
   }
 }

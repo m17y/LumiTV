@@ -176,7 +176,6 @@ export const extra = {
   synopsis: '简介',
   liveTitle: '电视直播',
   liveSourceLabel: '直播源',
-  liveAllGroups: '全部',
   liveEmpty: '还没有直播源。添加一个 m3u 或 txt 地址即可开始。',
   liveEmptyHint: '内置源拉取失败时，可以手动粘贴直播源地址。',
   liveLoading: '正在索取频道列表…',
@@ -195,13 +194,9 @@ export const extra = {
   liveBuiltinTag: '内置',
   liveChannelCount: '{n} 个频道',
   livePlayFailed: '这个频道没有播出来，换一条线路试试。',
-  liveNoLine: '该频道没有可用线路。',
   liveLine: '线路',
-  liveLineAuto: '自动',
-  liveSourceInvalid: '请填写 http(s) 开头的直播源地址。',
   liveRetry: '重试',
   liveBackToList: '返回频道列表',
-  liveHopping: '正在换线路…',
 } as const
 
 export const dataCopy = {
