@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type Hls from 'hls.js'
-import type { LiveCatalogue, LiveSourceView } from '../shared/api'
+import type { LiveCatalogue, LiveChannelView, LiveSourceView } from '../shared/api'
 import { extra } from '../copy.extra'
 import { fmt, t } from '../contract/copy'
+import { useDeviceLayout } from './device'
 import { EmptyState, Icon, IconButton, Spinner } from './components'
-import { registerBackHandler } from './router'
-import { useNotify } from './state'
+import { go, registerBackHandler } from './router'
+import { errorText, useNotify } from './state'
 
 /**
  * Live TV.
@@ -14,38 +15,18 @@ import { useNotify } from './state'
  * position and no danmu, so it shares the transport with on-demand playback but none of its
  * bookkeeping. The player is kept inside this page rather than on its own route so switching a
  * channel never tears down the list behind it.
+ *
+ * Setting up sources lives in Settings; this page only watches.
  */
 export function LivePage() {
   const notify = useNotify()
+  const formFactor = useDeviceLayout(window.lumi?.app.platform ?? 'win32')
   const [sources, setSources] = useState<LiveSourceView[] | undefined>(undefined)
   const [catalogue, setCatalogue] = useState<LiveCatalogue | undefined>(undefined)
   const [catalogueError, setCatalogueError] = useState<unknown>(undefined)
   const [loadingCatalogue, setLoadingCatalogue] = useState(false)
   const [group, setGroup] = useState<string>('')
   const [playing, setPlaying] = useState<{ id: string; name: string; line: number; lineCount: number } | undefined>(undefined)
-  const [adding, setAdding] = useState(false)
-  const [addName, setAddName] = useState('')
-  const [addUrl, setAddUrl] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  const refreshSources = useCallback(async () => {
-    const seeded = await window.lumi.live.refresh().catch(() => window.lumi.live.sources())
-    setSources(seeded)
-    return seeded
-  }, [])
-
-  useEffect(() => {
-    let alive = true
-    void (async () => {
-      const list = await refreshSources()
-      if (!alive) return
-      const active = list.find(source => source.active)
-      if (!active) return
-      await openCatalogue(active.id)
-    })()
-    return () => { alive = false }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
 
   const openCatalogue = useCallback(async (sourceId: string, refresh = false) => {
     setLoadingCatalogue(true)
@@ -62,13 +43,34 @@ export function LivePage() {
     }
   }, [])
 
-  // 源列表变了，频道墙必须跟着变：删掉/停用的是当前源时，墙上留着旧频道就是错的信息。
-  const changeSources = useCallback(async (pending: Promise<LiveSourceView[]>) => {
-    const next = await pending
-    setSources(next)
-    const active = next.find(source => source.active)
-    if (active) await openCatalogue(active.id)
-    else { setCatalogue(undefined); setCatalogueError(undefined) }
+  // 内置源随版本播种：进页面时顺手同步一次，失败就用已有的列表。
+  useEffect(() => {
+    let alive = true
+    void (async () => {
+      const seeded = await window.lumi.live.refresh().catch(() => window.lumi.live.sources())
+      if (!alive) return
+      setSources(seeded)
+      const active = seeded.find(source => source.active)
+      if (active) await openCatalogue(active.id)
+    })()
+    return () => { alive = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // 从设置里管理完源回到这里，列表和墙都该是新的。
+  useEffect(() => {
+    let alive = true
+    const reload = () => {
+      void window.lumi.live.sources().then(next => {
+        if (!alive) return
+        setSources(next)
+        const active = next.find(source => source.active)
+        if (active) void openCatalogue(active.id)
+        else { setCatalogue(undefined); setCatalogueError(undefined) }
+      }).catch(() => { /* 设置页自己会报错 */ })
+    }
+    window.addEventListener('focus', reload)
+    return () => { alive = false; window.removeEventListener('focus', reload) }
   }, [openCatalogue])
 
   const activeSource = sources?.find(source => source.active)
@@ -76,99 +78,60 @@ export function LivePage() {
     () => (catalogue?.channels ?? []).filter(channel => !group || channel.group === group),
     [catalogue, group],
   )
+  const playingChannel = useMemo(
+    () => playing ? (catalogue?.channels ?? []).find(channel => channel.id === playing.id) : undefined,
+    [playing, catalogue],
+  )
 
   useEffect(() => registerBackHandler(() => {
     if (playing) { setPlaying(undefined); return true }
-    if (adding) { setAdding(false); return true }
     return false
-  }), [playing, adding])
+  }), [playing])
 
   const play = (id: string, name: string, line = 0, lineCount = 1) => setPlaying({ id, name, line, lineCount })
-
-  const submit = useCallback(async () => {
-    if (busy) return
-    setBusy(true)
-    try {
-      const next = await window.lumi.live.add(addName, addUrl)
-      setSources(next)
-      setAdding(false)
-      setAddName('')
-      setAddUrl('')
-      const added = next.find(source => source.active)
-      if (added) await openCatalogue(added.id)
-    } catch (error) {
-      notify(errorTextOf(error))
-    } finally {
-      setBusy(false)
-    }
-  }, [addName, addUrl, busy, notify, openCatalogue])
-
-  if (sources === undefined) {
-    return <main className="page" aria-busy="true"><Spinner /></main>
-  }
 
   if (playing) {
     return <LivePlayer
       channel={playing}
-      sources={sources}
+      sources={sources ?? []}
+      channels={channels}
+      group={group}
+      phone={formFactor === 'phone'}
+      onPick={channel => play(channel.id, channel.name, 0, channel.lineCount)}
       onBack={() => setPlaying(undefined)}
     />
   }
 
-  return <main className="page">
+  return <main className="page live-page">
     <div className="page__head">
       <h1 className="page__title">{extra.liveTitle}</h1>
-      <div className="page__actions">
-        {activeSource ? <button type="button" className="btn btn--ghost" disabled={loadingCatalogue} onClick={() => void openCatalogue(activeSource.id, true)}>
+      {activeSource ? <div className="page__actions">
+        <button type="button" className="btn btn--ghost" disabled={loadingCatalogue}
+          onClick={() => void openCatalogue(activeSource.id, true)}>
           <Icon name="refresh" size="sm" />
-          <span>{loadingCatalogue ? extra.liveRefreshing : extra.liveRefresh}</span>
-        </button> : null}
-        <button type="button" className="btn" onClick={() => setAdding(value => !value)}>
-          <Icon name="plus" size="sm" />
-          <span>{extra.liveAddSource}</span>
+          <span>{extra.liveRefresh}</span>
         </button>
-      </div>
+        <button type="button" className="btn btn--ghost" onClick={() => go('/settings')}>
+          <Icon name="sliders" size="sm" />
+          <span>{extra.liveSourcesManage}</span>
+        </button>
+      </div> : null}
     </div>
 
-    {adding ? <section className="card live-add">
-      <label className="field">
-        <span>{extra.liveAddName}</span>
-        <input value={addName} onChange={event => setAddName(event.target.value)} placeholder={extra.liveAddName} />
-      </label>
-      <label className="field">
-        <span>{extra.liveSourceLabel}</span>
-        <input value={addUrl} onChange={event => setAddUrl(event.target.value)} placeholder={extra.liveAddUrl} inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
-      </label>
-      <div className="live-add__actions">
-        <button type="button" className="btn btn--ghost" onClick={() => setAdding(false)}>{extra.liveAddCancel}</button>
-        <button type="button" className="btn" disabled={busy || !addUrl.trim()} onClick={() => void submit()}>{extra.liveAddConfirm}</button>
-      </div>
-    </section> : null}
-
-    {sources.length ? <LiveSources
-      sources={sources}
-      onChange={pending => void changeSources(pending).catch(error => notify(errorTextOf(error)))}
-      onSelect={async (id) => {
-        const next = await window.lumi.live.select(id)
-        setSources(next)
-        await openCatalogue(id)
-      }}
-    /> : null}
-
-    {!sources.length ? <EmptyState icon="tv" text={extra.liveEmpty}>
+    {!sources?.length ? <EmptyState icon="tv" text={extra.liveEmpty}>
       <p className="muted">{extra.liveEmptyHint}</p>
-      <button type="button" className="btn" onClick={() => void refreshSources()}>{extra.liveRefresh}</button>
+      <button type="button" className="btn" onClick={() => go('/settings')}>{extra.liveSourcesManage}</button>
     </EmptyState> : null}
 
-    {sources.length && catalogueError ? <div className="notice notice--warn" role="alert">
-      <span>{errorTextOf(catalogueError)}</span>
+    {sources?.length && catalogueError ? <div className="notice notice--warn" role="alert">
+      <span>{errorText(catalogueError)}</span>
       <button type="button" className="btn btn--ghost" onClick={() => activeSource && void openCatalogue(activeSource.id, true)}>{extra.liveRefresh}</button>
     </div> : null}
 
-    {sources.length && loadingCatalogue && !catalogue ? <div className="page__loading"><Spinner /><span>{extra.liveLoading}</span></div> : null}
+    {sources?.length && loadingCatalogue && !catalogue ? <div className="page__loading"><Spinner /><span>{extra.liveLoading}</span></div> : null}
 
     {catalogue ? <>
-      <nav className="chips" aria-label={extra.liveSourceLabel}>
+      <nav className="chips" aria-label={extra.liveTitle}>
         {catalogue.groups.map(entry => <button
           key={entry.name}
           type="button"
@@ -209,51 +172,39 @@ function ChannelLogo({ src, name }: { src: string; name: string }) {
   </span>
 }
 
-function LiveSources({ sources, onChange, onSelect }: {
-  sources: LiveSourceView[]
-  onChange(pending: Promise<LiveSourceView[]>): void
-  onSelect(id: string): Promise<void>
-}) {
-  const [confirming, setConfirming] = useState<string | undefined>(undefined)
-  return <section className="live-sources">
-    {sources.map(source => <div key={source.id} className="live-source" data-active={source.active ? '' : undefined}>
-      <button type="button" className="live-source__pick" onClick={() => void onSelect(source.id)}>
-        <span className="live-source__name">{source.name}</span>
-        {source.builtin ? <span className="tag">{extra.liveBuiltinTag}</span> : null}
-        <span className="muted">{fmt(extra.liveChannelCount, { n: source.channelCount })}</span>
-      </button>
-      <div className="live-source__actions">
-        <button type="button" className="btn btn--ghost btn--sm" onClick={() => {
-          onChange(window.lumi.live.setEnabled(source.id, !source.enabled))
-        }}>{source.enabled ? extra.liveDisable : extra.liveEnable}</button>
-        <button type="button" className="btn btn--ghost btn--sm" data-danger={confirming === source.id ? '' : undefined} onClick={() => {
-          if (confirming !== source.id) { setConfirming(source.id); return }
-          setConfirming(undefined)
-          onChange(window.lumi.live.remove(source.id))
-        }}>{confirming === source.id ? extra.liveRemoveConfirm : extra.liveRemove}</button>
-      </div>
-    </div>)}
-  </section>
-}
 
-function LivePlayer({ channel, sources, onBack }: {
+/**
+ * The live player.
+ *
+ * Native video controls are the browser's, not ours: on a phone they arrive as a grey slab that
+ * ignores the rest of the app. This draws its own, and puts the channels of the current group one
+ * tap away so switching never means going back to the wall first.
+ */
+function LivePlayer({ channel, sources, channels, group, phone, onPick, onBack }: {
   channel: { id: string; name: string; line: number; lineCount: number }
   sources: LiveSourceView[]
+  channels: LiveChannelView[]
+  group: string
+  phone: boolean
+  onPick(channel: LiveChannelView): void
   onBack(): void
 }) {
   const video = useRef<HTMLVideoElement | null>(null)
+  const root = useRef<HTMLElement | null>(null)
   const [waiting, setWaiting] = useState(true)
   const [failed, setFailed] = useState<string | undefined>(undefined)
   const [attempt, setAttempt] = useState(0)
   const [hops, setHops] = useState(0)
+  const [paused, setPaused] = useState(false)
+  const [muted, setMuted] = useState(false)
+  const [immersive, setImmersive] = useState(false)
+  // 手机上换台就该在眼皮底下；桌面上画面才是主体，列表按需拉开。
+  const [strip, setStrip] = useState(phone)
+  const [chrome, setChrome] = useState(true)
+  // 每次指针动作都算一次「还在看」，用来把自动隐藏的倒计时推后。
+  const [activity, setActivity] = useState(0)
 
-  // Every address worth trying, in order: this channel's lines, then the same channel name in
-  // the other enabled sources. A list usually dies line by line — half of them refusing is
-  // normal — so hopping is what makes the difference between a picture and a black screen.
-  const candidates = useMemo(
-    () => ({ channel, sources, start: channel.line }),
-    [channel, sources],
-  )
+  const candidates = useMemo(() => ({ channel, sources, start: channel.line }), [channel, sources])
   const tried = useRef<string[]>([])
 
   useEffect(() => {
@@ -354,24 +305,127 @@ function LivePlayer({ channel, sources, onBack }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [channel.id, channel.line, sources, attempt, candidates])
 
-  return <main className="player live-player" data-waiting={waiting ? '' : undefined}>
-    <div className="live-player__shade" aria-hidden="true" />
-    <header className="player__top">
-      <IconButton name="arrow-left" className="icon-btn--lg" label={t.action.back} onClick={onBack} />
-      <div className="player__title">{channel.name}</div>
-      {hops > 0 ? <span className="muted live-player__hop">{extra.liveLine} {hops + 1}</span> : null}
-    </header>
-    {failed ? <div className="player__error" role="alert">
-      <p>{failed}</p>
-      <div className="player__error-actions">
-        <button type="button" className="btn" onClick={() => setAttempt(value => value + 1)}>{extra.liveRetry}</button>
-        <button type="button" className="btn btn--ghost" onClick={onBack}>{extra.liveBackToList}</button>
+  // 播放状态由元素回报，不靠猜：自动播放可能被拒，线路也可能自己停。
+  useEffect(() => {
+    const element = video.current
+    if (!element) return
+    const sync = () => { setPaused(element.paused); setMuted(element.muted) }
+    sync()
+    const events = ['play', 'pause', 'volumechange', 'emptied'] as const
+    for (const name of events) element.addEventListener(name, sync)
+    return () => { for (const name of events) element.removeEventListener(name, sync) }
+  }, [])
+
+  useEffect(() => {
+    const sync = () => setImmersive(Boolean(document.fullscreenElement))
+    document.addEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [])
+
+  // 控件自己让开：暂停、出错、缓冲时留着，正常播放时三秒多后隐去。
+  useEffect(() => {
+    if (!chrome || paused || failed || waiting) return
+    const timer = setTimeout(() => setChrome(false), 3_800)
+    return () => clearTimeout(timer)
+  }, [chrome, paused, failed, waiting, strip, activity])
+
+  // 桌面上鼠标一动就该把控件带回来；手机上点画面同理，走的是 tapStage。
+  useEffect(() => {
+    const element = root.current
+    if (!element) return
+    const wake = () => {
+      setChrome(true)
+      setActivity(value => value + 1)
+    }
+    element.addEventListener('pointermove', wake)
+    return () => element.removeEventListener('pointermove', wake)
+  }, [])
+
+  const toggle = () => {
+    const element = video.current
+    if (!element) return
+    if (element.paused) void element.play().catch(() => { /* 观众可以再点一次 */ })
+    else element.pause()
+    setChrome(true)
+  }
+
+  const toggleMute = () => {
+    const element = video.current
+    if (!element) return
+    element.muted = !element.muted
+    setChrome(true)
+  }
+
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) { void document.exitFullscreen().catch(() => setImmersive(false)); return }
+    if (immersive) { setImmersive(false); return }
+    const target = root.current
+    // 有些壳不支持全屏 API；那就用样式铺满，别让按钮变成死的。
+    if (target?.requestFullscreen) void target.requestFullscreen().catch(() => setImmersive(true))
+    else setImmersive(true)
+  }
+
+  const tapStage = () => {
+    if (!chrome) { setChrome(true); return }
+    if (paused) { void video.current?.play().catch(() => {}); return }
+    setChrome(false)
+  }
+
+  return <main ref={root} className="live-player" data-immersive={immersive ? '' : undefined} data-chrome={chrome ? '' : undefined}>
+    <div className="live-stage" onClick={tapStage}>
+      <video ref={video} className="live-stage__video" playsInline autoPlay />
+
+      {failed ? <div className="live-stage__error" role="alert">
+        <p>{failed}</p>
+        <div className="live-stage__error-actions">
+          <button type="button" className="btn" onClick={event => { event.stopPropagation(); setAttempt(value => value + 1) }}>{extra.liveRetry}</button>
+          <button type="button" className="btn btn--ghost" onClick={event => { event.stopPropagation(); onBack() }}>{extra.liveBackToList}</button>
+        </div>
+      </div> : null}
+
+      {waiting && !failed ? <div className="live-stage__center"><span className="spinner" role="status" aria-label={extra.liveLoading} /></div> : null}
+      {!waiting && !failed && paused ? <div className="live-stage__center" aria-hidden="true">
+        <span className="live-stage__play"><Icon name="play" size="xl" /></span>
+      </div> : null}
+
+      <div className="live-chrome" data-hidden={chrome ? undefined : ''}>
+        <header className="live-top">
+          <IconButton name="arrow-left" className="icon-btn--lg" label={t.action.back} onClick={onBack} />
+          <div className="live-top__meta">
+            <span className="live-top__name">{channel.name}</span>
+            {hops > 0 ? <span className="live-top__line">{extra.liveLine} {hops + 1}</span> : null}
+          </div>
+          <IconButton name="tv" className="icon-btn--lg" label={extra.liveSwitchChannel} onClick={() => setStrip(value => !value)} />
+        </header>
+
+        <footer className="live-bar">
+          <IconButton name={paused ? 'play' : 'pause'} className="icon-btn--lg" label={paused ? t.player.play : t.player.pause} onClick={toggle} />
+          <IconButton name={muted ? 'volume-mute' : 'volume'} className="icon-btn--lg" label={muted ? t.player.unmute : t.player.mute} onClick={toggleMute} />
+          <span className="live-bar__badge"><span className="live-bar__dot" aria-hidden="true" />{extra.liveOnAir}</span>
+          <IconButton name={immersive ? 'fullscreen-exit' : 'fullscreen'} className="icon-btn--lg" label={immersive ? t.player.exitFullscreen : t.player.fullscreen} onClick={toggleFullscreen} />
+        </footer>
       </div>
-    </div> : null}
-    {waiting && !failed ? <div className="player__center"><span className="spinner" role="status" aria-label={extra.liveLoading} /></div> : null}
-    <video ref={video} className="player__video" playsInline controls autoPlay />
+    </div>
+
+    <section className="live-strip" data-open={strip ? '' : undefined} aria-label={extra.liveSwitchChannel}>
+      <header className="live-strip__head">
+        <span className="live-strip__group">{group || extra.liveTitle}</span>
+        <span className="muted">{fmt(extra.liveChannelCount, { n: channels.length })}</span>
+      </header>
+      <div className="live-strip__grid">
+        {channels.map(item => <button
+          key={item.id}
+          type="button"
+          className="live-strip__item"
+          aria-current={item.id === channel.id ? 'true' : undefined}
+          onClick={() => onPick(item)}
+        >{item.name}</button>)}
+      </div>
+    </section>
   </main>
 }
+
+
 
 type Candidate = { sourceId: string; channelId: string; line: number; key: string }
 
@@ -402,9 +456,4 @@ async function pickCandidate(
     }
   }
   return null
-}
-
-function errorTextOf(error: unknown): string {
-  const message = error instanceof Error ? error.message : ''
-  return message || extra.livePlayFailed
 }

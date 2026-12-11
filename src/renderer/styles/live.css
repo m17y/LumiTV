@@ -1,63 +1,23 @@
 /* ════════════════════════════════════════════════════════════════════
-   直播 TV
-   ────────────────────────────────────────────────────────────────────
-   频道墙 + 分组胶囊 + 源管理条。播放态复用 player 层，只补直播需要的
-   几处：整屏视频、线路切换、错误覆盖。
+   电视直播
+   ├─ .live-page                       频道墙
+   │  ├─ .chips                        分组
+   │  └─ .live-grid > .live-card       频道卡
+   ├─ .live-settings__body             设置里的源管理
+   └─ .live-player                     播放（整个窗口）
+      ├─ .live-stage                   画面 + 自绘控件
+      │  ├─ .live-chrome               顶栏 / 底部控制
+      │  └─ .live-stage__error         失败与重试
+      └─ .live-strip                   同组频道，随手换台
    ════════════════════════════════════════════════════════════════════ */
 
 @layer pages {
-  .muted {
-    color: var(--c-text-2);
-    font-size: 13px;
-  }
-
-  .page__loading {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 16px 0;
-    color: var(--c-text-2);
-  }
-
+  /* 分组标签：桌面换行铺开，手机一行横滚（见下方 mobile 层）。 */
   .chips {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
-    padding: 4px 0 16px;
+    gap: var(--sp-2);
   }
-
-  /* 分组在手机上横向滑动：四十来个分组铺开会把频道墙挤到屏幕外。 */
-  .app[data-mobile] .chips {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x proximity;
-    -webkit-overflow-scrolling: touch;
-    padding-bottom: 12px;
-    scrollbar-width: none;
-  }
-
-  .app[data-mobile] .chips::-webkit-scrollbar {
-    display: none;
-  }
-
-  .app[data-mobile] .chips .chip {
-    flex: none;
-    scroll-snap-align: start;
-  }
-
-  .chip__count {
-    margin-left: 6px;
-    opacity: 0.6;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .chip--sm {
-    padding: 2px 10px;
-    font-size: 12px;
-  }
-
-  /* ── 频道墙 ─────────────────────────────────────────────────── */
 
   .live-grid {
     display: grid;
@@ -67,28 +27,23 @@
   }
 
   .live-card {
-    position: relative;
     display: flex;
+    gap: var(--sp-3);
     align-items: center;
-    gap: 10px;
-    padding: 10px 12px;
-    border: 1px solid var(--c-line);
-    border-radius: 12px;
-    background: var(--c-surface);
-    color: inherit;
+    min-width: 0;
+    padding: var(--sp-3);
     text-align: left;
-    cursor: pointer;
-    transition: border-color 120ms ease, background 120ms ease, transform 120ms ease;
+    background: var(--c-surface);
+    border: 1px solid var(--c-line);
+    border-radius: var(--r-3);
+    transition:
+      background var(--dur-2) var(--ease-out),
+      border-color var(--dur-2) var(--ease-out);
   }
 
-  .live-card:hover,
-  .live-card:focus-visible {
+  .live-card:hover {
+    background: var(--c-fill);
     border-color: var(--c-line-2);
-    background: var(--c-raised);
-  }
-
-  .live-card:active {
-    transform: scale(0.985);
   }
 
   .live-card__logo {
@@ -121,95 +76,106 @@
   .live-card__name {
     min-width: 0;
     overflow: hidden;
+    font-size: var(--fs-13);
+    color: var(--c-text);
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 14px;
   }
 
   .live-card__lines {
-    margin-left: auto;
     flex: none;
+    margin-left: auto;
     padding: 1px 6px;
-    border-radius: 999px;
-    background: var(--c-raised);
-    color: var(--c-text-2);
-    font-size: 11px;
+    font-size: var(--fs-11);
     font-variant-numeric: tabular-nums;
+    color: var(--c-text-3);
+    background: var(--c-fill);
+    border-radius: var(--r-pill);
   }
 
-  /* ── 源管理 ─────────────────────────────────────────────────── */
+  /* ── 设置里的源管理 ────────────────────────────────────────────── */
+
+  .live-settings__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+    padding-top: var(--sp-4);
+    padding-bottom: var(--sp-4);
+  }
+
+  .live-settings__actions {
+    justify-content: flex-end;
+    padding-top: 0;
+  }
 
   .live-sources {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    margin-bottom: 16px;
+    gap: var(--sp-2);
   }
 
   .live-source {
     display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
     align-items: center;
-    gap: 10px;
-    padding: 8px 10px;
-    border: 1px solid var(--c-line);
-    border-radius: 10px;
+    padding: var(--sp-3);
     background: var(--c-surface);
+    border: 1px solid var(--c-line);
+    border-radius: var(--r-3);
   }
 
   .live-source[data-active] {
-    border-color: var(--c-line-2);
-    background: var(--c-raised);
+    border-color: rgb(var(--bamboo-rgb) / 0.42);
   }
 
   .live-source__pick {
-    flex: 1;
     display: flex;
+    flex: 1 1 200px;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
     align-items: center;
-    gap: 8px;
     min-width: 0;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: inherit;
-    font: inherit;
     text-align: left;
-    cursor: pointer;
   }
 
   .live-source__name {
     overflow: hidden;
+    font-size: var(--fs-14);
+    font-weight: var(--fw-medium);
+    color: var(--c-text);
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 14px;
   }
 
   .live-source__actions {
     display: flex;
-    gap: 4px;
     flex: none;
+    gap: var(--sp-2);
   }
 
-  .btn[data-danger] {
+  .live-source__actions [data-danger] {
     color: var(--c-danger);
   }
 
   .live-add {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    margin-bottom: 16px;
-    padding: 14px;
+    gap: var(--sp-3);
+    padding: var(--sp-3);
+    background: var(--c-surface);
+    border: 1px solid var(--c-line);
+    border-radius: var(--r-3);
   }
 
   .live-add__actions {
     display: flex;
+    gap: var(--sp-2);
     justify-content: flex-end;
-    gap: 8px;
   }
 
-  /* ── 播放态 ─────────────────────────────────────────────────── */
+  /* ── 播放器 ────────────────────────────────────────────────────── */
 
-  /* 直播播放态自带一层全屏：它不占路由，若留在页面里就会被顶栏与底栏夹住。 */
   .live-player {
     position: fixed;
     inset: 0;
@@ -220,53 +186,281 @@
     background: #000;
   }
 
-  /* 频道名和线路号压在明亮画面上也要读得出来。只压顶部：底部的播放控件自带底板。 */
-  .live-player__shade {
-    position: absolute;
-    inset: 0 0 auto;
-    height: calc(var(--bar-h) + var(--sp-6));
-    pointer-events: none;
-    background: linear-gradient(to bottom, rgb(0 0 0 / 0.66) 0%, rgb(0 0 0 / 0.28) 55%, rgb(0 0 0 / 0) 100%);
-  }
-
-  .live-player .player__video {
+  .live-stage {
+    position: relative;
     flex: 1;
     min-height: 0;
-    width: 100%;
-    object-fit: contain;
     background: #000;
   }
 
-  .player__lines {
-    display: flex;
-    gap: 6px;
-    margin-left: 12px;
+  .live-stage__video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: #000;
+    object-fit: contain;
   }
 
-  .player__error {
+  /* 频道名压在明亮画面上也要读得出来。 */
+  .live-chrome {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 1;
+    transition: opacity var(--dur-3) var(--ease-out);
+  }
+
+  .live-chrome[data-hidden] {
+    opacity: 0;
+  }
+
+  .live-chrome[data-hidden] * {
+    pointer-events: none;
+  }
+
+  .live-top,
+  .live-bar {
+    position: absolute;
+    right: 0;
+    left: 0;
+    display: flex;
+    gap: var(--sp-3);
+    align-items: center;
+    pointer-events: auto;
+  }
+
+  .live-top {
+    top: 0;
+    height: calc(var(--bar-h) + var(--sp-2));
+    padding: 0 var(--sp-4);
+    background: linear-gradient(to bottom, rgb(0 0 0 / 0.66) 0%, rgb(0 0 0 / 0.28) 58%, rgb(0 0 0 / 0) 100%);
+  }
+
+  .live-top__meta {
+    display: flex;
+    flex: 1;
+    gap: var(--sp-3);
+    align-items: baseline;
+    min-width: 0;
+  }
+
+  .live-top__name {
+    overflow: hidden;
+    font-size: var(--fs-16);
+    font-weight: var(--fw-semibold);
+    color: var(--paper-50);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .live-top__line {
+    flex: none;
+    font-size: var(--fs-12);
+    color: rgb(var(--paper-rgb) / 0.72);
+  }
+
+  .live-bar {
+    bottom: 0;
+    gap: var(--sp-2);
+    padding: var(--sp-3) var(--sp-4) calc(var(--sp-3) + var(--sab, 0px));
+    background: linear-gradient(to top, rgb(0 0 0 / 0.78) 0%, rgb(0 0 0 / 0.34) 62%, rgb(0 0 0 / 0) 100%);
+  }
+
+  .live-bar__badge {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin-left: auto;
+    padding: 2px 9px;
+    font-size: var(--fs-11);
+    letter-spacing: 0.04em;
+    color: rgb(var(--paper-rgb) / 0.86);
+    background: rgb(0 0 0 / 0.34);
+    border-radius: var(--r-pill);
+  }
+
+  .live-bar__dot {
+    width: 6px;
+    height: 6px;
+    background: var(--cinnabar-400);
+    border-radius: 50%;
+  }
+
+  .live-stage__center {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+  }
+
+  .live-stage__play {
+    display: grid;
+    place-items: center;
+    width: 72px;
+    height: 72px;
+    color: var(--paper-50);
+    background: rgb(0 0 0 / 0.46);
+    border-radius: 50%;
+    backdrop-filter: blur(6px);
+  }
+
+  .live-stage__error {
     position: absolute;
     inset: 0;
     display: flex;
     flex-direction: column;
+    gap: var(--sp-4);
     align-items: center;
     justify-content: center;
-    gap: 12px;
-    padding: 24px;
-    background: rgb(0 0 0 / 0.72);
+    padding: var(--sp-6);
     text-align: center;
+    color: var(--paper-100);
+    background: rgb(var(--ink-rgb) / 0.62);
   }
 
-  /* 手机端：频道墙放两列，源管理收成一行可横向滑动 */
-  .app[data-mobile][data-form-factor='phone'] .live-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .live-stage__error-actions {
+    display: flex;
+    gap: var(--sp-3);
+  }
+
+  /* ── 换台面板 ──────────────────────────────────────────────────── */
+
+  .live-strip {
+    display: none;
+    flex: none;
+    flex-direction: column;
+    min-height: 0;
+    border-top: 1px solid var(--c-line);
+    background: var(--ink-900);
+  }
+
+  .live-strip[data-open] {
+    display: flex;
+  }
+
+  .live-strip__head {
+    display: flex;
+    flex: none;
+    gap: var(--sp-3);
+    align-items: baseline;
+    padding: var(--sp-3) var(--sp-4);
+  }
+
+  .live-strip__group {
+    overflow: hidden;
+    font-size: var(--fs-14);
+    font-weight: var(--fw-semibold);
+    color: var(--c-text);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .live-strip__grid {
+    display: grid;
+    flex: 1;
+    min-height: 0;
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    gap: var(--sp-2);
+    padding: 0 var(--sp-4) calc(var(--sp-4) + var(--sab, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    align-content: start;
+  }
+
+  .live-strip__item {
+    padding: var(--sp-2) var(--sp-3);
+    overflow: hidden;
+    font-size: var(--fs-13);
+    color: var(--c-text-2);
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    background: var(--c-surface);
+    border: 1px solid var(--c-line);
+    border-radius: var(--r-2);
+  }
+
+  .live-strip__item[aria-current] {
+    color: var(--c-on-accent);
+    background: var(--c-accent);
+    border-color: transparent;
+  }
+
+  /* 桌面：换台是不挡画面的右侧抽屉。 */
+  @media (min-width: 900px) {
+    .live-strip {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 2;
+      width: 320px;
+      border-top: 0;
+      border-left: 1px solid var(--c-line);
+      background: var(--c-glass-strong);
+      backdrop-filter: blur(18px);
+    }
+
+    .live-strip__grid {
+      grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+      padding-bottom: var(--sp-5);
+    }
+  }
+
+  /* 全屏（或壳不支持全屏 API 时的铺满）：只留画面。 */
+  .live-player[data-immersive] .live-strip {
+    display: none;
+  }
+}
+
+@layer mobile {
+  .app[data-mobile] .live-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     gap: 8px;
   }
 
-  .app[data-mobile][data-form-factor='phone'] .live-card {
-    padding: 8px 10px;
+  .app[data-mobile] .chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
   }
 
-  .app[data-mobile][data-form-factor='phone'] .live-source {
-    flex-wrap: wrap;
+  .app[data-mobile] .chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .app[data-mobile] .chip {
+    flex: none;
+  }
+
+  /* 手机竖屏：画面钉在 16:9，剩下的高度全给换台列表。 */
+  .app[data-mobile] .live-stage {
+    flex: none;
+    aspect-ratio: 16 / 9;
+    min-height: 0;
+  }
+
+  .app[data-mobile] .live-top {
+    height: calc(var(--bar-h) + var(--sat, 0px));
+    padding: 0 var(--sar, 0px) 0 var(--sal, 0px);
+  }
+
+  .app[data-mobile] .live-bar {
+    padding: var(--sp-2) var(--sp-3) var(--sp-2);
+  }
+
+  .app[data-mobile] .live-strip {
+    flex: 1;
+  }
+
+  .app[data-mobile] .live-strip__grid {
+    padding: 0 var(--sp-3) calc(var(--sp-4) + var(--sab, 0px));
+  }
+
+  .app[data-mobile] .live-player[data-immersive] .live-stage {
+    aspect-ratio: auto;
+    flex: 1;
   }
 }

@@ -81,3 +81,7 @@ ios/DerivedData/
 ios/App/WebBundle/
 *.xcuserstate
 
+# 根目录的临时脚本（下划线开头），别让 git add -A 把它们带进提交
+/_*.mjs
+/_*.js
+/_*.cjs

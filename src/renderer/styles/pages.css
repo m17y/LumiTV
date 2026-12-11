@@ -213,6 +213,21 @@
     line-height: var(--lh-snug);
   }
 
+  /* 标题和说明竖着放。只有手机端定义过这两个类，桌面端就退化成一行横排。 */
+  .setrow__info {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .setrow__hint {
+    font-size: var(--fs-12);
+    line-height: 1.45;
+    color: var(--c-text-3);
+  }
+
   .setrow__side {
     display: flex;
     flex: none;
