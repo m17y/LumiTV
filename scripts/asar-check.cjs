@@ -7,6 +7,11 @@ const sourcesPath = 'resources/play-sources.json'
 if (!entries.includes('/' + sourcesPath) || !asar.extractFile(file, sourcesPath).equals(readFileSync(sourcesPath))) {
   throw new Error('Missing or invalid bundled default source manifest')
 }
+// 直播源清单是 GitHub 拉不到时的唯一指望（国内基本都在这个分支上），缺了就等于首发即空列表。
+const livePath = 'resources/live-sources.json'
+if (!entries.includes('/' + livePath) || !asar.extractFile(file, livePath).equals(readFileSync(livePath))) {
+  throw new Error('Missing or invalid bundled live source manifest')
+}
 for (const path of ['LICENSE', 'THIRD_PARTY_NOTICES.md', 'resources/licenses/AGPL-3.0.txt', 'resources/third-party-sources.txt']) {
   if (!asar.extractFile(file, join(...path.split('/'))).equals(readFileSync(path))) {
     throw new Error('Incomplete packaged license notice: ' + path)
