@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type Hls from 'hls.js'
 import type { LiveCatalogue, LiveChannelView, LiveSourceView } from '../shared/api'
 import { pickLiveCandidate, type LiveCandidate } from '../shared/live-candidates'
+import { firstPlayable, RACE_WINDOW } from '../shared/live-race'
 import { extra } from '../copy.extra'
 import { fmt, t } from '../contract/copy'
 import { useDeviceLayout } from './device'
@@ -181,6 +182,20 @@ function ChannelLogo({ src, name }: { src: string; name: string }) {
  * ignores the rest of the app. This draws its own, and puts the channels of the current group one
  * tap away so switching never means going back to the wall first.
  */
+/**
+ * hls.js 的配置，播放和试线路共用一份：延迟压到直播的边沿，重试次数要少——重试多了，一条
+ * 死线路就长时间占着「正在加载」，而这正是同时试几条要避开的事。
+ */
+const HLS_CONFIG = {
+  enableWorker: true,
+  // Watched from the edge of the broadcast: a deep buffer only adds delay.
+  maxBufferLength: 24,
+  maxMaxBufferLength: 48,
+  backBufferLength: 10,
+  manifestLoadPolicy: { default: { maxTimeToFirstByteMs: 8_000, maxLoadTimeMs: 15_000, timeoutRetry: { maxNumRetry: 1, retryDelayMs: 0, maxRetryDelayMs: 0 }, errorRetry: { maxNumRetry: 1, retryDelayMs: 300, maxRetryDelayMs: 2_000 } } },
+  fragLoadPolicy: { default: { maxTimeToFirstByteMs: 10_000, maxLoadTimeMs: 30_000, timeoutRetry: { maxNumRetry: 1, retryDelayMs: 0, maxRetryDelayMs: 0 }, errorRetry: { maxNumRetry: 2, retryDelayMs: 500, maxRetryDelayMs: 5_000 } } },
+}
+
 function LivePlayer({ channel, sources, channels, group, phone, onPick, onBack }: {
   channel: { id: string; name: string; line: number; lineCount: number }
   sources: LiveSourceView[]
@@ -218,56 +233,95 @@ function LivePlayer({ channel, sources, channels, group, phone, onPick, onBack }
     setWaiting(true)
     setFailed(undefined)
 
-    type Picked = { url: string; key: string; format: 'hls' | 'mp4' }
+    type Picked = { url: string; key: string; format: 'hls' | 'mp4'; line: number }
 
     const nextCandidate = async (): Promise<Picked | null> => {
       const candidate = await pickLiveCandidate(candidates, tried.current, id => window.lumi.live.catalogue(id).catch(() => null))
       if (!candidate) return null
       tried.current.push(candidate.key)
       const stream = await window.lumi.live.stream(candidate.channelId, candidate.line, candidate.sourceId)
-      return { url: stream.url, key: candidate.key, format: stream.format }
+      return { url: stream.url, key: candidate.key, format: stream.format, line: candidate.line }
     }
 
-    const attach = async (stream: { url: string; format: 'hls' | 'mp4' }) => {
-      const { url } = stream
-      // 直链（mp4 之类）不归 hls.js 管，交给 video 自己拉；只有 HLS 才看这个壳认不认。
-      const nativeHls = stream.format === 'mp4' || element.canPlayType('application/vnd.apple.mpegurl') !== ''
+    /** 这个壳能不能自己播 HLS：能就不用 hls.js，也就没有「先解析再出画面」那一层。 */
+    const playsNatively = (format: 'hls' | 'mp4') =>
+      format === 'mp4' || element.canPlayType('application/vnd.apple.mpegurl') !== ''
+
+    let current: Picked | null = null
+    // 只有声音没有画面的线路是一片黑，先留着：每条线路都试过之后，能听见总比报错强。
+    let audioOnly: Picked | null = null
+    let huntForPicture = false
+
+    const attach = async (picked: Picked) => {
+      const { url } = picked
       instance?.destroy()
       instance = undefined
-      if (!nativeHls) {
+      if (!playsNatively(picked.format)) {
         const Hls = (await import('hls.js')).default
         if (disposed) return
-        const live = new Hls({
-          enableWorker: true,
-          // Watched from the edge of the broadcast: a deep buffer only adds delay.
-          maxBufferLength: 24,
-          maxMaxBufferLength: 48,
-          backBufferLength: 10,
-          manifestLoadPolicy: { default: { maxTimeToFirstByteMs: 8_000, maxLoadTimeMs: 15_000, timeoutRetry: { maxNumRetry: 1, retryDelayMs: 0, maxRetryDelayMs: 0 }, errorRetry: { maxNumRetry: 1, retryDelayMs: 300, maxRetryDelayMs: 2_000 } } },
-          fragLoadPolicy: { default: { maxTimeToFirstByteMs: 10_000, maxLoadTimeMs: 30_000, timeoutRetry: { maxNumRetry: 1, retryDelayMs: 0, maxRetryDelayMs: 0 }, errorRetry: { maxNumRetry: 2, retryDelayMs: 500, maxRetryDelayMs: 5_000 } } },
-        })
+        const live = new Hls(HLS_CONFIG)
         instance = live
         live.on(Hls.Events.ERROR, (_event, error) => {
           if (!error.fatal || disposed) return
-          void playFrom()
+          void advance()
         })
         live.loadSource(url)
         live.attachMedia(element)
       } else {
         element.src = url
-        element.addEventListener('error', () => { if (!disposed) void playFrom() }, { once: true })
+        element.addEventListener('error', () => { if (!disposed) void advance() }, { once: true })
       }
       await element.play().catch(() => { /* Autoplay may be refused until the viewer taps. */ })
       setWaiting(false)
     }
 
-    let current: Picked | null = null
-    // A line that carries sound but no picture shows a black rectangle. It is kept aside: once
-    // every line has been tried, a channel you can hear beats an error message.
-    let audioOnly: Picked | null = null
-    let huntForPicture = false
+    /**
+     * 这条线路到底能不能出画面。
+     *
+     * HLS 要真下下来一个分片才算数——清单 200、每个分片 404 是最常见的死法；直链让 video 自己报。
+     * 测完把用过的元素和实例全拆掉，别留一条在后台偷偷占带宽。
+     */
+    const probeLine = (picked: Picked, signal: AbortSignal): Promise<boolean> => new Promise(resolve => {
+      let settled = false
+      const tester = document.createElement('video')
+      tester.muted = true
+      tester.playsInline = true
+      const cleanup = () => {
+        instance?.destroy()
+        instance = undefined
+        tester.removeAttribute('src')
+        tester.load()
+      }
+      const finish = (ok: boolean) => {
+        if (settled) return
+        settled = true
+        signal.removeEventListener('abort', onAbort)
+        cleanup()
+        resolve(ok)
+      }
+      const onAbort = () => finish(false)
+      signal.addEventListener('abort', onAbort)
 
-    const playFrom = async () => {
+      if (playsNatively(picked.format)) {
+        tester.addEventListener('loadeddata', () => finish(tester.videoWidth > 0), { once: true })
+        tester.addEventListener('error', () => finish(false), { once: true })
+        tester.src = picked.url
+        return
+      }
+      void import('hls.js').then(module => {
+        if (settled) return
+        const Hls = module.default
+        const live = new Hls(HLS_CONFIG)
+        instance = live
+        live.on(Hls.Events.FRAG_LOADED, () => finish(true))
+        live.on(Hls.Events.ERROR, (_event, error) => { if (error.fatal) finish(false) })
+        live.loadSource(picked.url)
+        live.attachMedia(tester)
+      }).catch(() => finish(false))
+    })
+
+    /** 逐条往下试，线路自己挂了、或者上面的定时兜底触发时走这里。 */
+    const advance = async () => {
       try {
         let picked = await nextCandidate()
         if (disposed) return
@@ -275,25 +329,61 @@ function LivePlayer({ channel, sources, channels, group, phone, onPick, onBack }
           if (audioOnly) { picked = { ...audioOnly, key: 'audio-only' }; huntForPicture = false }
           else { setFailed(extra.livePlayFailed); setWaiting(false); return }
         }
-        setHops(tried.current.length - 1)
+        setHops(picked.line)
         current = picked
         await attach(picked)
       } catch {
-        if (!disposed) void playFrom().catch(() => setFailed(extra.livePlayFailed))
+        if (!disposed) void advance().catch(() => setFailed(extra.livePlayFailed))
       }
     }
 
-    void playFrom()
-    const guards = [3_000, 9_000, 16_000, 24_000].map(delay => setTimeout(() => {
+    /**
+     * 首批候选同时开，谁先出画面用谁。
+     *
+     * 上游清单里死线路极多，逐条试等于把观众钉在十几秒的黑屏上；同时开三条通常两三秒就有结果，
+     * 一旦有结果其余立刻拆掉。
+     */
+    const startPlayback = async () => {
+      const batch: Picked[] = []
+      for (let index = 0; index < RACE_WINDOW; index++) {
+        const picked = await nextCandidate()
+        if (!picked) break
+        batch.push(picked)
+      }
       if (disposed) return
-      if (element.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) void playFrom()
+      if (!batch.length) {
+        if (audioOnly) { current = { ...audioOnly, key: 'audio-only' }; await attach(current); return }
+        setFailed(extra.livePlayFailed)
+        setWaiting(false)
+        return
+      }
+      let chosen = batch[0]!
+      if (batch.length > 1) {
+        const raced = await firstPlayable(batch, (candidate, signal) => {
+          const picked = batch.find(item => item.key === candidate.key)
+          return picked ? probeLine(picked, signal) : Promise.resolve(false)
+        })
+        if (disposed) return
+        const winner = raced.winner ? batch.find(item => item.key === raced.winner) : undefined
+        if (winner) chosen = winner
+      }
+      if (disposed) return
+      setHops(chosen.line)
+      current = chosen
+      await attach(chosen)
+    }
+
+    void startPlayback()
+    const guards = [9_000, 16_000, 24_000].map(delay => setTimeout(() => {
+      if (disposed) return
+      if (element.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) void advance()
     }, delay))
     const audioGuard = setTimeout(() => {
       if (disposed || huntForPicture) return
       if (element.readyState >= 2 && element.videoWidth === 0 && current) {
         audioOnly = current
         huntForPicture = true
-        void playFrom()
+        void advance()
       }
     }, 7_000)
     const stopWaiting = () => setWaiting(false)
