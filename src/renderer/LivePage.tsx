@@ -45,11 +45,21 @@ export function LivePage() {
     }
   }, [])
 
-  // 内置源随版本播种：进页面时顺手同步一次，失败就用已有的列表。
+  // 内置源随版本播种，但第一屏不等网络。
+  //
+  // 刷新要过清单镜像、再拉每条的播放列表，冷启动能到十几秒；以前一直等它，直播页就是一片空白，
+  // 看着像根本没有这个功能。先用手上已有的源把墙立起来，网络那份回来再替换。
   useEffect(() => {
     let alive = true
     void (async () => {
-      const seeded = await window.lumi.live.refresh().catch(() => window.lumi.live.sources())
+      const existing = await window.lumi.live.sources().catch(() => [] as LiveSourceView[])
+      if (!alive) return
+      if (existing.length) {
+        setSources(existing)
+        const current = existing.find(source => source.active)
+        if (current) void openCatalogue(current.id)
+      }
+      const seeded = await window.lumi.live.refresh().catch(() => window.lumi.live.sources().catch(() => [] as LiveSourceView[]))
       if (!alive) return
       setSources(seeded)
       const active = seeded.find(source => source.active)
