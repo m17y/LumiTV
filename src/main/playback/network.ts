@@ -4,7 +4,7 @@ import dns from 'node:dns'
 import { isIP } from 'node:net'
 import { watchHandshake } from '../handshake'
 import { directEgress } from '../egress'
-import { validatePublicPort } from '../../shared/custom-route-address'
+import { isPermittedLanOrigin, validatePublicPort } from '../../shared/custom-route-address'
 import { isRegisteredTvBoxMedia } from './tvbox-media'
 
 export { allowedPort } from '../../shared/custom-route-address'
@@ -33,7 +33,8 @@ export function validatePublicUrl(raw: string | URL): URL {
   const url = new URL(raw)
   const host = url.hostname.toLowerCase().replace(/\.$/, '').replace(/^\[|\]$/g, '')
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('不支持的播放地址')
-  if (!host || /(?:^|\.)(?:localhost|local|internal|test|invalid)$/.test(host) || (isIP(host) && !isPublicAddress(host))) throw new Error(NOT_PUBLIC)
+  if (!host || (!isPermittedLanOrigin(url) &&
+    (/(?:^|\.)(?:localhost|local|internal|test|invalid)$/.test(host) || (isIP(host) && !isPublicAddress(host))))) throw new Error(NOT_PUBLIC)
   validatePublicPort(url)
   return url
 }
@@ -128,9 +129,24 @@ const publicLookup: RequestOptions['lookup'] = (hostname, options, callback) => 
   }, error => callback(error, '', 0))
 }
 
+/**
+ * A line the user added from their own network resolves through the system resolver: only that
+ * resolver knows a NAS or this machine's own name, and a public DoH answer never names one.
+ */
+const lanLookup: RequestOptions['lookup'] = (hostname, options, callback) => {
+  dns.lookup(hostname, { all: true, order: 'verbatim' }, (error, addresses) => {
+    if (error || !addresses.length) return callback(error ?? new Error(NOT_PUBLIC), '', 0)
+    if ((options as { all?: boolean }).all) return (callback as unknown as (e: null, a: typeof addresses) => void)(null, addresses)
+    const selected = addresses.find(row => row.family === options.family) ?? addresses[0]!
+    callback(null, selected.address, selected.family)
+  })
+}
+
 const route = egress ? { localAddress: egress.localAddress } : {}
 const httpAgent = new http.Agent({ keepAlive: true, maxSockets: 8, lookup: publicLookup, ...route })
 const httpsAgent = new https.Agent({ keepAlive: true, maxSockets: 12, lookup: publicLookup, ...route })
+const lanHttpAgent = new http.Agent({ keepAlive: true, maxSockets: 4, lookup: lanLookup, ...route })
+const lanHttpsAgent = new https.Agent({ keepAlive: true, maxSockets: 4, lookup: lanLookup, ...route })
 
 export interface NetworkOptions { timeoutMs?: number; /** Deadline for a new connection to finish connecting; see watchHandshake. */ handshakeMs?: number; signal?: AbortSignal; headers?: Record<string, string>; method?: 'GET' | 'HEAD' | 'POST'; body?: string; followRedirects?: boolean }
 export interface NetworkResponse { response: IncomingMessage; url: URL }
@@ -142,7 +158,8 @@ export async function openPublic(raw: string | URL, options: NetworkOptions = {}
   if (depth > 5) throw new Error('网络重定向次数过多')
   const response = await new Promise<IncomingMessage>((resolve, reject) => {
     const request = (url.protocol === 'https:' ? https : http).request(url, {
-      method: options.method ?? 'GET', agent: native ? false : url.protocol === 'https:' ? httpsAgent : httpAgent,
+      method: options.method ?? 'GET',
+      agent: native ? false : url.protocol === 'https:' ? (isPermittedLanOrigin(url) ? lanHttpsAgent : httpsAgent) : (isPermittedLanOrigin(url) ? lanHttpAgent : httpAgent),
       headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36', 'Accept': '*/*', 'Accept-Encoding': 'identity', 'Referer': `${url.origin}/`, ...options.headers },
       signal: options.signal,
     }, resolve)

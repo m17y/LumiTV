@@ -1,6 +1,6 @@
 import { extra } from '../copy.extra'
 import { catalogueRequest, parseCustomCatalogue } from './custom-catalogue'
-import { apiHeaders, cmsEndpoint, cmsFallbacks, configRow, inputRouteAddress, isNonVodCms, looksLikeRouteAddress, publishedCmsEndpoints, publishedCmsHelp, routeUrl } from './custom-route-address'
+import { apiHeaders, cmsEndpoint, cmsFallbacks, configRow, inputRouteAddress, isLocalHostName, isNonVodCms, looksLikeRouteAddress, permitLanOrigin, publishedCmsEndpoints, publishedCmsHelp, routeUrl } from './custom-route-address'
 import { sha256Hex } from './hash'
 import type { LocalSpiders, SpiderJarSpec, SpiderReview, TvBoxPlugin } from './local-spiders'
 import { parseTvBoxService } from './tvbox-service'
@@ -114,6 +114,33 @@ function configuredParses(value: unknown, base?: string): CustomParse[] {
     if (parses.length >= 32) break
   }
   return parses
+}
+
+/**
+ * Only an address the user typed may sit on their own network. A line's content never widens this:
+ * a remote subscription that names a private host keeps being refused.
+ */
+function permitRouteSource(value: string | undefined): void {
+  if (!value) return
+  for (const line of value.split(/\r?\n/)) {
+    const address = line.trim()
+    if (!address) continue
+    for (const candidate of /^https?:\/\//i.test(address) ? [address] : ['https://' + address, 'http://' + address]) {
+      try {
+        const url = new URL(candidate)
+        if (['http:', 'https:'].includes(url.protocol) && isLocalHostName(url.hostname)) permitLanOrigin(url.origin)
+      } catch { /* Not an address after all. */ }
+    }
+  }
+}
+
+/**
+ * The saved state is re-validated while it is read back, so the addresses it holds on the user's
+ * own network are registered first. Every private address in it was permitted when it was saved:
+ * a line's content can only have been stored under an origin the user typed.
+ */
+function permitSavedAddresses(encoded: string): void {
+  for (const [address] of encoded.matchAll(/https?:\/\/[^"\\\s]+/gi)) permitRouteSource(address)
 }
 
 function jarSpec(value: unknown, base?: string): SpiderJarSpec | undefined {
@@ -520,6 +547,8 @@ export class CustomRoutes implements Omit<CustomRoutesApi, 'builtInSources'> {
       if (typeof name !== 'string' || name.length > MAX_ROUTE_NAME || typeof input !== 'string' || !input.trim() ||
         input.length > MAX_ROUTE_BYTES || new TextEncoder().encode(input).byteLength > MAX_ROUTE_BYTES) throw new Error(extra.customRouteFormat)
       const value = input.trim()
+      // Registered before parsing: an address on the user's own network is what they chose to add.
+      permitRouteSource(value)
       const addresses = routeInput(value)
       const address = addresses.length === 1 && !/[\r\n]/.test(value) && /^https?:\/\//i.test(value) ? addresses[0]!.address : undefined
       const config = addresses.length ? addresses.map(entry => entry.address.href).join('\n') : value
@@ -605,6 +634,7 @@ export class CustomRoutes implements Omit<CustomRoutesApi, 'builtInSources'> {
   private load(): Promise<SavedRoutes> {
     if (this.saved) return Promise.resolve(this.saved)
     this.loading ??= Promise.resolve().then(() => this.storage.read()).then(value => {
+      if (value) permitSavedAddresses(value)
       const saved = restore(value)
       this.install(saved)
       return saved
@@ -614,6 +644,10 @@ export class CustomRoutes implements Omit<CustomRoutesApi, 'builtInSources'> {
   }
 
   private install(next: SavedRoutes): void {
+    for (const route of next.routes) {
+      permitRouteSource(route.url)
+      permitRouteSource(route.configText)
+    }
     const enabled = next.routes.flatMap(route => route.enabled ? mergeSources([route.sources, route.childSources]) : [])
     const seen = new Set<string>()
     const sources = enabled.filter(source => {

@@ -2,6 +2,33 @@ import { extra } from '../copy.extra'
 
 const LOCAL_SUFFIX = /(?:^|\.)(?:localhost|local|internal|home|lan|test|invalid|onion)$/i
 
+/**
+ * Origins the user entered themselves as a line. A self-hosted backend (a NAS, this machine) is
+ * reached by a private address, so those origins alone may resolve onto the local network; every
+ * address a line's content merely mentions stays public. Cleared by nothing: the set only grows
+ * while the process lives, and each entry is an origin the user typed.
+ */
+const permittedLanOrigins = new Set<string>()
+
+export function permitLanOrigin(origin: string): void {
+  try { permittedLanOrigins.add(new URL(origin).origin) } catch { /* An unusable origin simply stays public. */ }
+}
+
+export const isPermittedLanOrigin = (url: URL): boolean => permittedLanOrigins.has(url.origin)
+
+/** A private or single-label address: what a line may use only when the user chose it. */
+export function isLocalHostName(host: string): boolean {
+  const name = host.toLowerCase().replace(/\.$/, '').replace(/^\[|\]$/g, '')
+  if (LOCAL_SUFFIX.test(name)) return true
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(name)) {
+    const [a = 0, b = 0] = name.split('.').map(Number)
+    return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b < 128) ||
+      (a === 169 && b === 254) || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168) ||
+      (a === 198 && (b === 18 || b === 19))
+  }
+  return name === '::1' || /^f[cd]/.test(name) || /^fe[89ab]/.test(name) || name === '::'
+}
+
 /** Browsers block these service ports under the Fetch standard. Media CDNs can use ports like 65 and 18443. */
 const BAD_PORTS = new Set([
   1, 7, 9, 11, 13, 15, 17, 19, 20, 21, 22, 23, 25, 37, 42, 43, 53, 69, 77, 79, 87, 95,
@@ -30,7 +57,9 @@ export function routeUrl(raw: string, base?: string): URL {
     (a === 192 && b === 168) || (a === 198 && (b === 18 || b === 19)))
   const publicHost = host.startsWith('[') ? /^\[[23][\da-f]{0,3}:/i.test(host) && !/^\[2001:db8:/i.test(host)
     : host.includes('.') && !LOCAL_SUFFIX.test(host) && !privateV4
-  if (!['http:', 'https:'].includes(url.protocol) || !publicHost || url.username || url.password || url.href.length > 4096) {
+  // A line the user added from their own network may keep a private address; its content may not.
+  const permitted = permittedLanOrigins.has(url.origin)
+  if (!['http:', 'https:'].includes(url.protocol) || !(publicHost || permitted) || url.username || url.password || url.href.length > 4096) {
     throw new Error(extra.customRouteAddress)
   }
   url.hash = ''
