@@ -5,7 +5,7 @@ import { normalize, positive, row, text } from './normalize';
 import type { DataWarning } from './http';
 import type { MediaType } from '../../contract/types';
 
-const TYPES = new Set<MediaType>(['tv', 'movie', 'variety', 'anime', 'doc']);
+const TYPES = new Set<MediaType>(['tv', 'movie', 'variety', 'anime', 'short', 'doc']);
 const MAX_CACHE_BYTES = 12 * 1024 * 1024;
 const CACHE_PREFIX = '{"version":1,"records":[';
 const RECORD_BUDGET = MAX_CACHE_BYTES - Buffer.byteLength(CACHE_PREFIX + ']}');

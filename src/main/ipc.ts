@@ -15,12 +15,13 @@ import type { DanmuPlatform } from './danmu/types'
 import { align } from './playback/alignment-engine'
 import type { ResolvedAlignmentConfig, ResolvedBudgetConfig, ResolvedBufferConfig } from '../shared/rules/config'
 import type { AlignEndpoint, DurationSource, ScoredSample } from '../shared/rules/types'
+import type { ShortDramaCatalog } from './data/router'
 import { MAX_ROUTE_BYTES, MAX_ROUTE_NAME, type CustomRoutesApi } from '../shared/custom-routes'
 
-const types = ['tv', 'movie', 'variety', 'anime', 'doc']
+const types = ['tv', 'movie', 'variety', 'anime', 'short', 'doc']
 const danmuPlatforms: DanmuPlatform[] = ['tencent', 'iqiyi', 'youku', 'mango', 'bilibili']
 export interface Services {
-  data: DoubanDataSource
+  data: ShortDramaCatalog
   playback: PlaybackService
   routes?: Omit<CustomRoutesApi, 'builtInSources'>
   danmu?: DanmuService
@@ -121,7 +122,7 @@ function live(services: Services): import('../shared/api').LiveApi {
 }
 
 /** What the metadata record says about the work that its card does not carry. */
-function hints(data: DoubanDataSource, itemId: string): WorkHints {
+function hints(data: ShortDramaCatalog, itemId: string): WorkHints {
   const record = data.getMetadata(itemId)
   return { single: record?.kind === 'movie', aliases: record?.aliases, totalEpisodes: record?.totalEpisodes }
 }

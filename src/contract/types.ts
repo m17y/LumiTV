@@ -9,7 +9,7 @@ import type { DANMU_COLOR_MODES, QUALITIES, SPEEDS } from './constants'
 // ───────────────────────── 内容 ─────────────────────────
 
 /** 五个频道，也是内容的五种类型 */
-export type MediaType = 'tv' | 'movie' | 'variety' | 'anime' | 'doc'
+export type MediaType = 'tv' | 'movie' | 'variety' | 'anime' | 'short' | 'doc'
 
 export interface Person {
   name: string

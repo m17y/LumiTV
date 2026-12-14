@@ -11,7 +11,8 @@ import {
 import type { HistoryEntry, Settings, UserState } from '../contract/types'
 import type { StateAction } from './api'
 
-const idPattern = /^db-\d{1,16}$/
+// 豆瓣条目是 db-<数字>；短剧条目来自片源，是 sd-<片源>-<数字>。收藏和历史两种都要能存。
+const idPattern = /^(?:db-\d{1,16}|sd-[a-z0-9]{1,32}-\d{1,20})$/
 
 export function validId(value: unknown): asserts value is string {
   if (typeof value !== 'string' || !idPattern.test(value)) throw new Error('INVALID_INPUT')

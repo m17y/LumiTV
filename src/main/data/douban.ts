@@ -73,7 +73,7 @@ type HomeLists = Record<HomePart, MediaItem[]>;
 /** The lists behind each shelf of the home page, in page order. */
 const HOME_SHELVES: HomePart[][] = [['tv'], ['tvRank', 'movieRank', 'animeRank'], ['movies'], ['variety'], ['anime'], ['doc']];
 const CHANNEL_HOME_PART: Record<MediaType, HomePart> = {
-  tv: 'tv', movie: 'movies', variety: 'variety', anime: 'anime', doc: 'doc',
+  tv: 'tv', movie: 'movies', variety: 'variety', anime: 'anime', short: 'tv', doc: 'doc',
 };
 const CHANNEL_FALLBACK_COLLECTIONS: Record<MediaType, { hot: string[]; new: string[]; score: string[] }> = {
   movie: { hot: ['movie_hot_gaia', 'movie_latest'], new: ['movie_latest', 'movie_hot_gaia'], score: ['movie_hot_gaia', 'movie_latest'] },
@@ -81,6 +81,7 @@ const CHANNEL_FALLBACK_COLLECTIONS: Record<MediaType, { hot: string[]; new: stri
   variety: { hot: ['tv_variety_show'], new: ['tv_variety_show'], score: ['tv_variety_show'] },
   anime: { hot: ['tv_animation'], new: ['tv_animation'], score: ['tv_animation'] },
   doc: { hot: ['tv_documentary'], new: ['tv_documentary'], score: ['tv_documentary'] },
+  short: { hot: [], new: [], score: [] },
 };
 interface Cursor { fingerprint: string; offsets: number[]; done: boolean[] }
 

@@ -45,6 +45,7 @@ const CHANNEL_FALLBACK_COLLECTIONS: Record<MediaType, { hot: string[]; new: stri
   variety: { hot: ['tv_variety_show'], new: ['tv_variety_show'], score: ['tv_variety_show'] },
   anime: { hot: ['tv_animation'], new: ['tv_animation'], score: ['tv_animation'] },
   doc: { hot: ['tv_documentary'], new: ['tv_documentary'], score: ['tv_documentary'] },
+  short: { hot: [], new: [], score: [] },
 }
 
 const DOUBAN_HEADERS: Record<string, string> = {

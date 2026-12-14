@@ -7,6 +7,9 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { t } from '../contract/copy'
 import { extra } from '../copy.extra'
 import { DoubanDataSource } from './data/douban'
+import { ShortDramaCatalog } from './data/router'
+import { ShortDramaSource } from './data/short'
+import { getText } from './playback/network'
 import { createTransport } from './data/transport'
 import { DanmuService } from './danmu/service'
 import { MediaProxy } from './playback/proxy'
@@ -30,7 +33,7 @@ const desktopPlatform: DesktopPlatform = process.platform === 'darwin' ? 'darwin
 const rendererPath = join(__dirname, '../renderer/index.html')
 const devUrl = !app.isPackaged ? process.env.ELECTRON_RENDERER_URL : undefined
 let mainWindow: BrowserWindow | undefined
-let data: DoubanDataSource | undefined
+let data: ShortDramaCatalog | undefined
 let proxy: MediaProxy | undefined
 let health: SourceHealthStore | undefined
 let danmu: DanmuService | undefined
@@ -156,7 +159,7 @@ async function createWindow() {
     ? new OffsetCache(join(app.getPath('userData'), 'align-offsets-v1.json'), calibration.alignment.offsetTtlDays, calibration.alignment.ratioTolerance)
     : undefined
   const noticeTimes = new Map<string, number>()
-  data = new DoubanDataSource({
+  const douban = new DoubanDataSource({
     imageUrl: url => proxy!.registerImage(url),
     cacheDir: join(app.getPath('userData'), 'cache'),
     searchTitlesDir: join(app.getAppPath(), 'resources'),
@@ -171,6 +174,14 @@ async function createWindow() {
       mainWindow?.webContents.send('lumi:notice', { code: key, message: key === 'CACHED' ? extra.cachedMetadata : key === 'STORAGE' ? extra.saveError : extra.partialMetadata })
     }
   })
+  // 短剧频道不由豆瓣供片：片源自己就有「短剧 / AI漫剧 / 爽文短剧」这些分类，直接从它们取。
+  data = new ShortDramaCatalog(douban, new ShortDramaSource({
+    sources: async () => (await sourceRules.load()).sources.filter(source => source.enabled)
+      .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))
+      .map(source => ({ key: source.key, name: source.name, api: source.api, priority: source.priority })),
+    fetchText: async (url, signal) => (await getText(url, { signal })).text,
+    imageUrl: url => proxy!.registerArtwork(url),
+  }))
   // The home page is what the window opens on: read it while the window is still being built.
   void data.home().catch(() => { /* The page's own request reports the failure. */ })
   const userPath = join(app.getPath('userData'), 'user-v1.json')

@@ -18,7 +18,8 @@ const mediaKey = (url: string, scope?: string) => scope ? `${scope}\n${url}` : u
  */
 const LIVE_SOURCE: PlaySource = { key: 'live', name: '电视直播', api: '', enabled: true, priority: 0, adPaths: [], fingerprints: [] }
 
-interface Capability { url: string; kind: 'image' | 'media'; source?: PlaySource; rules?: SourceRules; preserveTimeline: boolean; usedAt: number }
+interface Capability { url: string; kind: 'image' | 'media'; source?: PlaySource; rules?: SourceRules; preserveTimeline: boolean; usedAt: number;
+  /** 片源海报、直播台标这类任意图源的图片，不受豆瓣域名白名单限制 */ artwork?: boolean }
 export interface ProxyOptions {
   rules?: SourceRules
   onDiagnostic?: (source: string, result: Omit<FilterResult, 'text'>) => void
@@ -259,7 +260,7 @@ export class MediaProxy {
   /** Artwork from anywhere — channel logos — through the same relay, since the renderer may not
    *  load a remote picture itself. */
   registerArtwork(raw: string): string {
-    return this.register({ url: validatePublicUrl(raw).href, kind: 'image', preserveTimeline: true, usedAt: Date.now() })
+    return this.register({ url: validatePublicUrl(raw).href, kind: 'image', preserveTimeline: true, usedAt: Date.now(), artwork: true })
   }
 
   /**
@@ -370,6 +371,9 @@ export class MediaProxy {
    * without its poster, and a complete image can be kept for the next run.
    */
   private async serveImage(cap: Capability, head: boolean, client: ServerResponse, signal: AbortSignal): Promise<void> {
+    // Douban posters stay Douban-only; artwork (source posters, channel logos) comes from
+    // anywhere, so only the address itself has to be public.
+    const allowed = (url: URL) => cap.artwork === true || isDoubanImage(url)
     const saved = await this.images?.get(cap.url)
     if (saved) {
       client.writeHead(200, { 'Content-Type': saved.type, 'Content-Length': saved.body.length })
@@ -395,7 +399,7 @@ export class MediaProxy {
         opened = await openPublic(cap.url, { method: head ? 'HEAD' : 'GET', headers: { Referer: 'https://movie.douban.com/' }, handshakeMs: handshake, timeoutMs: idle, signal: AbortSignal.any([signal, AbortSignal.timeout(total)]) })
         const status = opened.response.statusCode ?? 502
         if (status >= 500) { opened.response.destroy(); throw new Error('图片服务暂不可用') }
-        if (status >= 200 && status < 300 && !head && isDoubanImage(opened.url)) {
+        if (status >= 200 && status < 300 && !head && allowed(opened.url)) {
           body = await readLimited(opened.response, 12 * 1024 * 1024)
           const declared = Number(opened.response.headers['content-length'])
           if (Number.isFinite(declared) && declared !== body.length) throw new Error('图片不完整')
@@ -405,7 +409,7 @@ export class MediaProxy {
       // What Douban did answer is final: another address, an error, something that is no image.
       const { response, url } = opened
       const status = response.statusCode ?? 502
-      if (!isDoubanImage(url)) { response.destroy(); throw new Error('图片重定向来源不受支持') }
+      if (!allowed(url)) { response.destroy(); throw new Error('图片重定向来源不受支持') }
       if (status < 200 || status >= 300) { response.destroy(); client.writeHead(status, { 'Cache-Control': 'no-store' }).end(); return }
       const type = String(response.headers['content-type'] ?? '')
       if (!/^image\/(?:jpeg|png|webp|avif|gif)(?:;|$)/i.test(type)) { response.destroy(); throw new Error('图片格式无效') }

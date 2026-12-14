@@ -16,6 +16,7 @@ export const LANES: Record<MediaType, Lane[]> = {
   variety: [{ kind: 'tv', tags: ['综艺'] }],
   anime: [{ kind: 'tv', tags: ['动画'] }, { kind: 'movie', tags: ['动画'] }],
   doc: [{ kind: 'tv', tags: ['纪录片'] }, { kind: 'movie', tags: ['纪录片'] }],
+  short: [],
 };
 
 const words = (value: string) => value.split(/\s+/).filter(Boolean);
@@ -44,6 +45,8 @@ export const GENRES: Record<MediaType, string[]> = {
     传记 人物 运动 体育 足球 军事 战争 二战 考古 文物 博物馆 建筑 设计 摄影 旅行 探险 犯罪 医疗 医学 健康
     教育 经济 金融 商业 政治 科技 文化 文学 生活 纪实 真实 宗教 哲学 心理 城市 农村 女性 儿童 家庭 灾难
     生物 人类 生命 时尚 新闻 传统 航空 物理 BBC NHK 国家地理 Netflix HBO PBS Discovery CCTV 央视`),
+  // 短剧的分类由片源提供（见 data/short.ts），不走豆瓣标签
+  short: [],
 };
 
 const COUNTRIES = words(`中国大陆 中国香港 中国台湾 日本 韩国 美国 英国 法国 德国 意大利 西班牙 印度 泰国 俄罗斯 加拿大 澳大利亚
@@ -52,13 +55,13 @@ const COUNTRIES = words(`中国大陆 中国香港 中国台湾 日本 韩国 �
 /** Douban's own language groups. Their membership is Douban's; results are not re-checked. */
 export const REGION_GROUPS = ['华语', '欧美'];
 /** Countries a channel has too few titles for (fewer than six on the first page when probed). */
-const SPARSE: Record<MediaType, string> = { tv: '', movie: '', anime: '', variety: '冰岛 伊朗 越南 印度尼西亚', doc: '' };
+const SPARSE: Record<MediaType, string> = { tv: '', movie: '', anime: '', variety: '冰岛 伊朗 越南 印度尼西亚', short: '', doc: '' };
 const regions = (type: MediaType) => {
   const sparse = new Set(words(SPARSE[type]));
   return [...REGION_GROUPS, ...COUNTRIES.filter(country => !sparse.has(country))];
 };
 export const REGIONS: Record<MediaType, string[]> = {
-  tv: regions('tv'), movie: regions('movie'), anime: regions('anime'), variety: regions('variety'), doc: regions('doc'),
+  tv: regions('tv'), movie: regions('movie'), anime: regions('anime'), variety: regions('variety'), short: [], doc: regions('doc'),
 };
 
 /** Douban's decade tags, newest first. `更早` is everything before the last listed decade. */

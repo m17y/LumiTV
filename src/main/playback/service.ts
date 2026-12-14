@@ -1016,7 +1016,9 @@ export class PlaybackService {
           if (range) {
             const skip = hlsRangeOffset(range, response.statusCode ?? 0, response.headers['content-range'], length)
             if (response.statusCode === 200) stream = byteRangeChunks(response, skip, range.length)
-          } else if (response.statusCode !== 200) throw new Error('媒体分片不可用')
+          } else if (response.statusCode !== 200 && response.statusCode !== 206) throw new Error('媒体分片不可用')
+          // 有些片源对不带 Range 的请求也回 206，内容仍是从头开始的那一段，照常可用
+
         } catch (cause) {
           response.destroy()
           throw new Error(`媒体分片不可用（${response.statusCode}）`, { cause })
@@ -1118,16 +1120,49 @@ export class PlaybackService {
    * 2026-11-17 14:17: one of nine did so for a third of the titles). Once the work has been
    * found, the first result is available after the grace period; remaining replies complete the same catalogue.
    */
+  /**
+   * 短剧条目带着「从哪个片源的哪条记录来」这个身份（sd-<片源>-<记录号>）。
+   * 采集站的搜索常漏掉自家有的片子，按标题搜就白搜了，所以先按记录号直接问那个片源。
+   */
+  private async ownedCandidate(item: MediaItem): Promise<Candidate | undefined> {
+    const parsed = /^sd-([a-z0-9]+)-(.+)$/i.exec(item.id)
+    if (!parsed) return undefined
+    const [, key, vodId] = parsed
+    const rules = await this.loadDefaultRules().catch(() => undefined)
+    const source = rules && enabledSources(rules.sources).find(entry => entry.key === key)
+    if (!rules || !source) return undefined
+    try {
+      const url = new URL(source.api)
+      url.searchParams.set('ac', 'detail')
+      url.searchParams.set('ids', vodId!)
+      const payload = JSON.parse((await getText(url, { signal: AbortSignal.timeout(this.options.searchTimeoutMs ?? 9000) })).text) as { list?: RawVod[] }
+      const raw = payload.list?.find(row => String(row.vod_id) === vodId)
+      if (!raw) return undefined
+      const lines = parseLines(String(raw.vod_play_from ?? ''), String(raw.vod_play_url ?? ''))
+      if (!lines.length) return undefined
+      return { source, rules, vodId: vodId!, lines, dubbed: titleKey(String(raw.vod_name)).dubbed, weak: false }
+    } catch {
+      return undefined
+    }
+  }
+
   private async searchCandidates(item: MediaItem, hints: WorkHints, pool?: RoutePool): Promise<Catalogue> {
     let successes = 0
     let defaultRulesError: Error | undefined
     type SearchSource = { source: PlaySource; rules: SourceRules }
-    const ask = ({ source, rules }: SearchSource, queuedSignal?: AbortSignal) => (isCustomSource(source) ? this.customLimiter : this.limiter).run(async () => {
+    /** 这一轮因为冷却被跳过的片源，找不到任何结果时要再问它们一次。 */
+    const owned = await this.ownedCandidate(item)
+    checkRoutePool(pool)
+    const cooling = new Map<string, SearchSource>()
+    const ask = ({ source, rules }: SearchSource, queuedSignal?: AbortSignal, ignoreCircuit = false) => (isCustomSource(source) ? this.customLimiter : this.limiter).run(async () => {
       checkRoutePool(pool)
       const timeout = AbortSignal.timeout(this.options.searchTimeoutMs ?? 9000)
       const signal = queuedSignal ? AbortSignal.any([timeout, queuedSignal]) : timeout
-      const circuit = this.failures.get(source.key)
-      if (circuit && circuit.until > Date.now()) throw new Error('片源冷却中')
+      const circuit = ignoreCircuit ? undefined : this.failures.get(source.key)
+      if (circuit && circuit.until > Date.now()) {
+        cooling.set(source.key, { source, rules })
+        throw new Error('片源冷却中')
+      }
       const asked = Date.now()
       try {
         const found: Candidate[] = []
@@ -1183,15 +1218,16 @@ export class PlaybackService {
         throw error
       }
     }, queuedSignal)
-    const query = (sources: SearchSource[]) => {
+    const query = (sources: SearchSource[], ignoreCircuit = false) => {
       // Built-in catalogues share a short deadline. Imported repositories give each site
       // its full turn after acquiring a slot; changing routes cancels the waiting work.
       const timeout = AbortSignal.timeout(this.options.searchTimeoutMs ?? 9000)
       const signal = pool ? AbortSignal.any([timeout, pool.signal]) : timeout
-      return sources.map(entry => ask(entry, isCustomSource(entry.source) ? pool?.signal : signal))
+      return sources.map(entry => ask(entry, isCustomSource(entry.source) ? pool?.signal : signal, ignoreCircuit))
     }
     const flat = (results: PromiseSettledResult<Candidate[]>[]) => results.flatMap(result => result.status === 'fulfilled' ? result.value : [])
-    const got: Candidate[] = []
+    // 自家片源那条记录先放进来：它最快，也最可能是唯一能找到这部片子的一条。
+    const got: Candidate[] = owned ? [owned] : []
     let first: Candidate[] | undefined
     let publishHead!: (items: Candidate[]) => void
     const head = new Promise<Candidate[]>(resolve => { publishHead = resolve })
@@ -1237,6 +1273,7 @@ export class PlaybackService {
       checkRoutePool(pool)
       const answers = groups.flat()
       let found = flat(answers.map(({ result }) => result))
+      if (owned && !found.some(candidate => candidate.source.key === owned.source.key && candidate.vodId === owned.vodId)) found = [owned, ...found]
       if (found.length) return { items: first && got.length === found.length ? first : rank(found), defaultRulesError }
 
       // A catalogue can carry the only copy of the work. Give recent failures a second chance.
@@ -1252,6 +1289,15 @@ export class PlaybackService {
         checkRoutePool(pool)
         found = flat(again)
         silent = silent.filter(answer => { const at = stumbled.indexOf(answer); return at < 0 || again[at]!.status === 'rejected' })
+      }
+      if (!found.length && cooling.size) {
+        // 冷却中的线路是被跳过的，并不等于它没有这部作品。之前一被跳过就报「未找到可用片源」，
+        // 用户看着另一条线路明明有片却播不了。这里给它们一次最后的机会再下结论。
+        checkRoutePool(pool)
+        const last = await Promise.allSettled(query([...cooling.values()], true))
+        checkRoutePool(pool)
+        found = flat(last)
+        if (found.length) return { items: rank(found), defaultRulesError }
       }
       if (!found.length) {
         if (defaultRulesError) throw defaultRulesError

@@ -23,7 +23,7 @@ const WatchPlayer = lazy(() => import('./Player'))
 /** How long a detail page is looked at before its episode is prepared. */
 const DWELL_MS = 1200
 
-export const mediaTypes: MediaType[] = ['tv', 'movie', 'variety', 'anime', 'doc']
+export const mediaTypes: MediaType[] = ['tv', 'movie', 'variety', 'anime', 'short', 'doc']
 
 function Hero({ items, phone = false, sideBoard }: { items: MediaItem[]; phone?: boolean; sideBoard?: RankBoard }) {
   const [selectedId, setSelectedId] = useState<string>()
