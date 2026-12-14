@@ -348,4 +348,50 @@
   .toast__action:hover {
     color: var(--c-accent-hover);
   }
+
+  /* ── 启动更新提示：右下角一条，不打断当前操作 ── */
+  .updatenotice {
+    position: fixed;
+    right: var(--gutter);
+    bottom: var(--sp-6);
+    z-index: var(--z-toast);
+    display: flex;
+    gap: var(--sp-3);
+    align-items: center;
+    padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
+    font-size: var(--fs-13);
+    color: var(--c-text);
+    background: var(--c-glass-strong);
+    border-radius: var(--r-full);
+    box-shadow: var(--sh-3);
+    backdrop-filter: var(--blur-glass);
+  }
+
+  .updatenotice__text { white-space: nowrap; }
+
+  .updatenotice__close {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    color: var(--c-text-3);
+    background: transparent;
+    border: 0;
+    border-radius: var(--r-full);
+    cursor: pointer;
+  }
+
+  .updatenotice__close:hover {
+    color: var(--c-text);
+    background: var(--c-line-2);
+  }
+
+  /* 手机上贴着底栏上方，避免压住底部导航 */
+  .app[data-mobile] .updatenotice {
+    right: var(--sp-4);
+    left: var(--sp-4);
+    bottom: calc(var(--sp-4) + env(safe-area-inset-bottom, 0px));
+  }
+
+  .app[data-mobile] .updatenotice__text { flex: 1; }
 }

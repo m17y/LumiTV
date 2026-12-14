@@ -2,7 +2,7 @@ import { Component, lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, u
 import { createPortal } from 'react-dom'
 import type { MediaItem, MediaType } from '../contract/types'
 import { SCROLLED_PX } from '../contract/constants'
-import { t } from '../contract/copy'
+import { fmt, t } from '../contract/copy'
 import logo from './brand/logo-mark.svg?url'
 import type { WindowState } from '../shared/api'
 import { extra } from '../copy.extra'
@@ -25,6 +25,61 @@ function WindowControls({ state }: { state: WindowState }) {
     <button className="winctl__btn winctl__btn--close" aria-label={t.window.close} onClick={() => run(window.lumi.window.close)}><Icon name="win-close" size="sm" /></button>
   </div>
   return container ? createPortal(controls, container) : controls
+}
+
+/** 启动后多久做那次静默检查。放着首屏先加载完，别跟片源请求抢带宽。 */
+const UPDATE_NOTICE_DELAY_MS = 6000
+/** 用户点过「不再提示」的版本记在这里，同一版本不再打扰。 */
+const UPDATE_NOTICE_SKIP_KEY = 'lumi:update-notice-skip'
+
+function readSkipVersion(): string | undefined {
+  try {
+    return window.localStorage.getItem(UPDATE_NOTICE_SKIP_KEY) ?? undefined
+  } catch {
+    // 隐私模式等场景拿不到存储，退化成每次都提示，不该为此报错。
+    return undefined
+  }
+}
+
+function writeSkipVersion(version: string) {
+  try { window.localStorage.setItem(UPDATE_NOTICE_SKIP_KEY, version) } catch { /* 同上，存不下就算了 */ }
+}
+
+/**
+ * 启动后迟一点做一次版本检查，有新版本就摆在角上，用户可以自己决定要不要升。
+ *
+ * 只在这一处做静默检查：以前只有「设置 → 关于 → 检查更新」这一条手动路径，
+ * 装了就不管的人永远停在安装时的版本。这里刻意不自动下载、不打断当前播放，
+ * 失败也完全静默——检查更新不该是一个会弹错误框的操作。
+ */
+function UpdateNotice() {
+  const [version, setVersion] = useState<string>()
+  const [dismissed, setDismissed] = useState(false)
+  useEffect(() => {
+    let alive = true
+    const timer = setTimeout(() => {
+      void (async () => {
+        try {
+          const check = window.lumi?.app?.checkUpdate
+          if (!check) return
+          const result = await check()
+          if (!alive || result.status !== 'available') return
+          if (readSkipVersion() === result.version) return
+          setVersion(result.version)
+        } catch {
+          // 断网、被墙、限流、接口改了都不提示，用户主动点检查时才会看到失败原因。
+        }
+      })()
+    }, UPDATE_NOTICE_DELAY_MS)
+    return () => { alive = false; clearTimeout(timer) }
+  }, [])
+  if (!version || dismissed) return null
+  const skip = () => { writeSkipVersion(version); setDismissed(true) }
+  return <div className="updatenotice" role="status">
+    <span className="updatenotice__text">{fmt(extra.updateNotice, { v: version })}</span>
+    <button className="btn btn--sm" onClick={() => { setDismissed(true); go('/settings') }}>{extra.updateNoticeView}</button>
+    <button className="updatenotice__close" aria-label={fmt(extra.updateNoticeSkip, { v: version })} onClick={skip}><Icon name="close" size="sm" /></button>
+  </div>
 }
 
 function Highlight({ title, query }: { title: string; query: string }) {
@@ -381,6 +436,8 @@ function AppContent() {
     {formFactor === 'tablet' && !mobileWatch && <TabletRail path={route.path} />}
     {!playing && !mobileWatch && !hidePhoneTopbar && <Topbar path={route.path} query={route.path === '/search' ? route.query.get('q') ?? '' : ''} routeKey={route.key} scrolled={scrolled} hidden={mobile && topbarHidden} formFactor={formFactor} onSearchOpenChange={setPhoneSearchOpen} />}
     {fullStage ? page : <PageScroll pageKey={scrollKey} onScroll={handlePageScroll}>{page}</PageScroll>}
+    {/* 全屏播放时不打扰，其他页面才摆这条提示 */}
+    {!fullStage && <UpdateNotice />}
     {showBottomNav && <BottomNav path={route.path} />}
     {!mobile && platform !== 'darwin' && <WindowControls state={windowState} />}
   </div>
