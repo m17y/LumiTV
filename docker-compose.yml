@@ -1,7 +1,7 @@
 services:
   lumitv:
-    build: .
-    image: lumitv:latest
+    image: ghcr.io/m17y/lumitv:latest
+    # 想自己构建就把上面一行换成 build: .
     container_name: lumitv
     ports:
       - "6080:6080"

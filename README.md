@@ -92,21 +92,30 @@ npm test
 
 ## Docker
 
-桌面版可以打包成容器，用浏览器访问（Xvfb + x11vnc + noVNC）。适合装在 NAS 或家庭服务器上。
+桌面版可以跑在容器里，用浏览器访问（Xvfb + x11vnc + noVNC）。适合装在 NAS 或家庭服务器上。
+
+镜像由 GitHub Actions 构建并推送到 GHCR，支持 `linux/amd64` 与 `linux/arm64`。
 
 ```bash
-docker compose up -d --build
+docker compose up -d
 ```
 
-打开 <http://localhost:6080/vnc.html> 即可看到界面。线路、观看历史等数据保存在 `lumitv-data` 卷里，容器重建不丢。
+打开 <http://localhost:6080/vnc.html> 即可看到界面。
+
+线路、观看历史等数据保存在 `lumitv-data` 卷里，容器重建不丢。
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
 | `LUMI_SCREEN` | `1600x900x24` | 虚拟屏幕分辨率 |
 
+想自己构建而不是用现成镜像，把 `docker-compose.yml` 里的 `image:` 换成 `build: .`。
+
+说明：
+
 - 容器里没有 GPU，画面走软件渲染，高码率播放会更吃 CPU。
 - 容器以 root 运行，因此 Electron 关闭了沙箱（`--no-sandbox`），只应在可信网络内使用。
 - 只映射 `6080` 一个端口，VNC 的 5900 不对外暴露。
+- 没有密码保护，noVNC 只要连得上就能操作，别直接暴露到公网。
 
 ## 免责声明
 
