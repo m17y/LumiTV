@@ -516,6 +516,8 @@ class DoubanDataSource(
         MediaType.VARIETY -> listOf("tv_variety_show")
         MediaType.ANIME -> listOf("tv_animation")
         MediaType.DOC -> listOf("tv_documentary")
+        // 短剧不由豆瓣供片，没有可退的合集。
+        MediaType.SHORT -> emptyList()
     }
 
     private fun homePartFor(type: MediaType): String = when (type) {
@@ -524,6 +526,7 @@ class DoubanDataSource(
         MediaType.VARIETY -> "variety"
         MediaType.ANIME -> "anime"
         MediaType.DOC -> "doc"
+        MediaType.SHORT -> "tv"
     }
 
     private suspend fun channelFallback(type: MediaType, sort: String): Page<MediaItem>? {

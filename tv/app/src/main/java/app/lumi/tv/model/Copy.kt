@@ -23,6 +23,7 @@ object Copy {
         const val MOVIE = "电影"
         const val VARIETY = "综艺"
         const val ANIME = "动漫"
+        const val SHORT = "短剧"
         const val DOC = "纪录片"
         const val LIVE = "直播"
         const val ME = "我的"
@@ -33,6 +34,7 @@ object Copy {
             MediaType.MOVIE -> MOVIE
             MediaType.VARIETY -> VARIETY
             MediaType.ANIME -> ANIME
+            MediaType.SHORT -> SHORT
             MediaType.DOC -> DOC
         }
     }

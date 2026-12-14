@@ -742,7 +742,9 @@ export class PlaybackService {
     // The source the viewer asked for is not raced against the others: it plays if it can.
     const asked = from ?? (retry ? undefined : this.preferred.get(item.id))
     const own = asked ? attempts.filter(attempt => attempt.source.key === asked) : []
-    const rest = from ? [] : ordered.filter(attempt => !own.includes(attempt))
+    // 观众点名的那条线路先试，试不通再试别的：换线路是补救，不是背叛。
+    // 之前这里把其余线路整个排除掉，一条线路不可用就直接报「未找到可用片源」。
+    const rest = ordered.filter(attempt => !own.includes(attempt))
     const failed = new Map<typeof attempts[number], unknown>()
     // The picture that is enough: the one asked for, and nothing waits for more than 1080P.
     const enough = Math.min(qualityRank[quality ?? '1080P'], qualityRank['1080P'])
@@ -893,7 +895,8 @@ export class PlaybackService {
     if (complete) result = await complete
     const all = complete ? this.episodeAttempts(result.items, episode, single, episodeKey) : candidates
     checkRoutePool(pool)
-    const remaining = all.filter(attempt => (!from || attempt.source.key === from) && !excluded.has(attempt.candidateId) && !tried.has(attempt.candidateId))
+    // 迟到的片源记录也一并纳入：点名的线路已经试过了，这里该轮到最后才到的那些。
+    const remaining = all.filter(attempt => !excluded.has(attempt.candidateId) && !tried.has(attempt.candidateId))
     const late = remaining.filter(eligible)
     if (late.length) { try { return await contest(late) } catch { /* Try explicitly requested recovery below. */ } }
     // Automatic recovery reaches the addresses that health ranking has set back, too: a line

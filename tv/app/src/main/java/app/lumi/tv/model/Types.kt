@@ -5,6 +5,7 @@ enum class MediaType(val wire: String) {
     MOVIE("movie"),
     VARIETY("variety"),
     ANIME("anime"),
+    SHORT("short"),
     DOC("doc");
 
     companion object {

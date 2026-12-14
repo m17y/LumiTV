@@ -11,12 +11,15 @@ object Taxonomy {
         MediaType.MOVIE to listOf(Lane("movie", emptyList())),
         MediaType.VARIETY to listOf(Lane("tv", listOf("综艺"))),
         MediaType.ANIME to listOf(Lane("tv", listOf("动画")), Lane("movie", listOf("动画"))),
+        // 短剧的分类来自片源自己，不走豆瓣标签；TV 这一版还没有短剧频道，先留空。
+        MediaType.SHORT to emptyList(),
         MediaType.DOC to listOf(Lane("tv", listOf("纪录片")), Lane("movie", listOf("纪录片"))),
     )
 
     private fun words(s: String): List<String> = s.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
 
     val GENRES: Map<MediaType, List<String>> = mapOf(
+        MediaType.SHORT to emptyList(),
         MediaType.TV to words(
             "剧情 爱情 喜剧 悬疑 古装 都市 家庭 犯罪 刑侦 奇幻 科幻 武侠 仙侠 玄幻 历史 战争 年代 青春 校园 职场 " +
                 "动作 谍战 军旅 抗战 医疗 律政 商战 农村 宫廷 宫斗 权谋 穿越 重生 甜宠 偶像 励志 探案 推理 惊悚 恐怖 " +
@@ -63,8 +66,11 @@ object Taxonomy {
     )
 
     val REGIONS: Map<MediaType, List<String>> = MediaType.values().associateWith { type ->
-        val sparse = SPARSE[type] ?: emptySet()
-        REGION_GROUPS + COUNTRIES.filter { it !in sparse }
+        // 短剧按片源自己的分类浏览，没有地区这一层。
+        if (type == MediaType.SHORT) emptyList() else {
+            val sparse = SPARSE[type] ?: emptySet()
+            REGION_GROUPS + COUNTRIES.filter { it !in sparse }
+        }
     }
 
     private val DECADES = listOf(

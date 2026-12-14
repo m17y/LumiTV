@@ -802,13 +802,15 @@
       "movie": 102,
       "anime": 83,
       "variety": 62,
-      "doc": 77
+      "doc": 77,
+      "short": 0
     },
     "regionCounts": {
       "tv": 46,
       "movie": 46,
       "anime": 46,
       "variety": 42,
+      "short": 0,
       "doc": 46
     }
   },
