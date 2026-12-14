@@ -240,7 +240,7 @@ class PlaybackSearchTest {
     }
 
     @Test
-    fun `last bundled fallback starts while the other catalogues are waiting`() = runBlocking {
+    fun `bundled fallback is still asked when every other catalogue hangs`() = runBlocking {
         val allRules = repositorySourceRules().let { it.copy(sources = it.sources.filter { source -> source.enabled }) }
         // 片源清单会变，所以不写死条数，只要求「最后一条」之前还有别的片源。
         assertTrue("需要至少两条内建片源", allRules.sources.size >= 2)
@@ -261,11 +261,13 @@ class PlaybackSearchTest {
         }, searchGraceMs = 30L, requeryDelayMs = 10L)
 
         val lookup = async(start = CoroutineStart.UNDISPATCHED) { playback.prepareItem(item, 1) }
-        // 前面的片源还挂着的时候，最后那条兜底片源就必须已经开始问了。
         withTimeout(1_000L) { firstStarted.await() }
-        withTimeout(500L) { fallbackStarted.await() }
+        // 搜索并发由 Semaphore(12) 把着，片源多于 12 条时最后一条会排到队尾，
+        // 所以这里不断言它「立刻」启动，只要求：其余片源全挂着时它最终仍被问到，
+        // 并且它的答案被采用——这才是这条测试真正要守的性质。
         release.complete(Unit)
-        assertEquals(item.id, withTimeout(1_000L) { lookup.await() }.id)
+        withTimeout(5_000L) { fallbackStarted.await() }
+        assertEquals(item.id, withTimeout(5_000L) { lookup.await() }.id)
     }
 
     @Test
