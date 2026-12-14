@@ -31,18 +31,63 @@ function WindowControls({ state }: { state: WindowState }) {
 const UPDATE_NOTICE_DELAY_MS = 6000
 /** 用户点过「不再提示」的版本记在这里，同一版本不再打扰。 */
 const UPDATE_NOTICE_SKIP_KEY = 'lumi:update-notice-skip'
+/**
+ * 上次查到的结果。GitHub 的 releases 接口匿名调用每小时只有 60 次，一次检查还要翻页，
+ * 每次启动都查会把额度耗光（耗光后连手动检查都失败），所以六小时内只查一次。
+ * 缓存里带上查询当时的版本号：应用升级后缓存自动作废，免得拿旧结论误报。
+ */
+const UPDATE_NOTICE_CACHE_KEY = 'lumi:update-notice-cache'
+const UPDATE_NOTICE_INTERVAL_MS = 6 * 60 * 60 * 1000
+
+type NoticeCache = { at: number; appVersion: string; latest?: string }
+
+function readStorage(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key)
+  } catch {
+    // 隐私模式等场景拿不到存储，退化成每次都查，不该为此报错。
+    return null
+  }
+}
+
+function writeStorage(key: string, value: string) {
+  try { window.localStorage.setItem(key, value) } catch { /* 同上，存不下就算了 */ }
+}
 
 function readSkipVersion(): string | undefined {
+  return readStorage(UPDATE_NOTICE_SKIP_KEY) ?? undefined
+}
+
+function writeSkipVersion(version: string) {
+  writeStorage(UPDATE_NOTICE_SKIP_KEY, version)
+}
+
+function readCache(): NoticeCache | undefined {
+  const raw = readStorage(UPDATE_NOTICE_CACHE_KEY)
+  if (!raw) return undefined
   try {
-    return window.localStorage.getItem(UPDATE_NOTICE_SKIP_KEY) ?? undefined
+    const value = JSON.parse(raw) as Partial<NoticeCache>
+    if (typeof value?.at !== 'number' || typeof value.appVersion !== 'string') return undefined
+    return { at: value.at, appVersion: value.appVersion, latest: typeof value.latest === 'string' ? value.latest : undefined }
   } catch {
-    // 隐私模式等场景拿不到存储，退化成每次都提示，不该为此报错。
     return undefined
   }
 }
 
-function writeSkipVersion(version: string) {
-  try { window.localStorage.setItem(UPDATE_NOTICE_SKIP_KEY, version) } catch { /* 同上，存不下就算了 */ }
+/**
+ * 六小时内查过就复用结论，否则重新查一次并记下来。
+ * 查失败（断网、被限流）不写缓存，下次启动会再试。
+ */
+async function latestVersion(now: number): Promise<{ latest?: string; appVersion: string }> {
+  const appVersion = (await window.lumi.app.info()).version
+  const cached = readCache()
+  if (cached && cached.appVersion === appVersion && now - cached.at < UPDATE_NOTICE_INTERVAL_MS) {
+    return { latest: cached.latest, appVersion }
+  }
+  const result = await window.lumi.app.checkUpdate()
+  const latest = result.status === 'available' ? result.version : undefined
+  writeStorage(UPDATE_NOTICE_CACHE_KEY, JSON.stringify({ at: now, appVersion, latest }))
+  return { latest, appVersion }
 }
 
 /**
@@ -60,12 +105,11 @@ function UpdateNotice() {
     const timer = setTimeout(() => {
       void (async () => {
         try {
-          const check = window.lumi?.app?.checkUpdate
-          if (!check) return
-          const result = await check()
-          if (!alive || result.status !== 'available') return
-          if (readSkipVersion() === result.version) return
-          setVersion(result.version)
+          if (!window.lumi?.app?.checkUpdate) return
+          const { latest } = await latestVersion(Date.now())
+          if (!alive || !latest) return
+          if (readSkipVersion() === latest) return
+          setVersion(latest)
         } catch {
           // 断网、被墙、限流、接口改了都不提示，用户主动点检查时才会看到失败原因。
         }
