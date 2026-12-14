@@ -6,7 +6,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
-RUN npm run build:bundle
+# 只构建桌面产物；versions:sync 要同步 iOS/Android 工程版本号，容器里不需要。
+RUN npx electron-vite build
 
 # ---------- 运行：Electron + Xvfb + noVNC ----------
 FROM debian:bookworm-slim
