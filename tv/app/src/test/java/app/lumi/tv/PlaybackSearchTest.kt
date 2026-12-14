@@ -240,10 +240,11 @@ class PlaybackSearchTest {
     }
 
     @Test
-    fun `last bundled fallback starts while first eight catalogues are waiting`() = runBlocking {
+    fun `last bundled fallback starts while the other catalogues are waiting`() = runBlocking {
         val allRules = repositorySourceRules().let { it.copy(sources = it.sources.filter { source -> source.enabled }) }
-        assertEquals(9, allRules.sources.size)
-        val waiting = List(8) { CompletableDeferred<Unit>() }
+        // 片源清单会变，这里只要求「最后一个」之外还够排满并发窗口。
+        assertTrue("需要至少九条内建片源", allRules.sources.size >= 9)
+        val waiting = List(minOf(8, allRules.sources.size - 1)) { CompletableDeferred<Unit>() }
         val release = CompletableDeferred<Unit>()
         val fallbackStarted = CompletableDeferred<Unit>()
         val lastHost = URI(allRules.sources.last().api).host
@@ -254,7 +255,7 @@ class PlaybackSearchTest {
                 answer
             } else {
                 val index = allRules.sources.indexOfFirst { URI(it.api).host == URI(url).host }
-                waiting[index].complete(Unit)
+                if (index in waiting.indices) waiting[index].complete(Unit)
                 release.await()
                 "{\"list\":[],\"pagecount\":1}"
             }
