@@ -474,12 +474,122 @@
   .live-strip__head {
     display: flex;
     flex: none;
-    gap: var(--sp-3);
-    align-items: baseline;
-    padding: var(--sp-3) var(--sp-4);
+    gap: var(--sp-2);
+    align-items: center;
+    padding: var(--sp-5) var(--sp-3) var(--sp-2) var(--sp-4);
+  }
+
+  /* 标题本身就是分组下拉：不退出播放也能换一组。 */
+  .live-strip__picker {
+    display: flex;
+    flex: 1;
+    gap: var(--sp-1);
+    align-items: center;
+    min-width: 0;
+    padding: 4px 6px 4px 0;
+    color: var(--c-text);
+    text-align: left;
+    background: transparent;
+    border: 0;
+    border-radius: var(--r-2);
+  }
+
+  .live-strip__picker:hover {
+    color: var(--c-accent);
+  }
+
+  /* 名字再长也别把箭头顶到最右边：箭头紧跟着文字。 */
+  .live-strip__picker .live-strip__group {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .live-strip__picker .icon {
+    flex: none;
+    color: var(--c-text-3);
+  }
+
+  .live-strip__count {
+    flex: none;
+    font-size: var(--fs-12);
+    font-variant-numeric: tabular-nums;
+    color: var(--c-text-3);
+  }
+
+  /* 79 个台的分组翻着找太慢，抽屉里也给一个搜索框。 */
+  .live-strip__search {
+    display: flex;
+    flex: none;
+    gap: var(--sp-2);
+    align-items: center;
+    height: 34px;
+    margin: 0 var(--sp-4) var(--sp-3);
+    padding: 0 var(--sp-3);
+    color: var(--c-text-3);
+    background: var(--c-fill);
+    border: 1px solid var(--c-line);
+    border-radius: var(--r-pill);
+  }
+
+  .live-strip__search:focus-within {
+    border-color: var(--c-line-2);
+  }
+
+  .live-strip__search input {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    font-size: var(--fs-13);
+    color: var(--c-text);
+    background: transparent;
+    border: 0;
+    outline: 0;
+  }
+
+  .live-strip__search input::-webkit-search-cancel-button {
+    appearance: none;
+  }
+
+  /* 正在播放、但不在当前分组里的台。 */
+  .live-strip__now {
+    display: flex;
+    flex: none;
+    gap: var(--sp-2);
+    align-items: center;
+    margin: 0 var(--sp-4) var(--sp-3);
+    padding: 8px var(--sp-3);
+    background: var(--c-raised);
+    border: 1px solid var(--c-line-2);
+    border-radius: var(--r-2);
+  }
+
+  .live-strip__now-dot {
+    flex: none;
+    width: 6px;
+    height: 6px;
+    background: var(--c-accent);
+    border-radius: 50%;
+  }
+
+  .live-strip__now-name {
+    min-width: 0;
+    overflow: hidden;
+    font-size: var(--fs-13);
+    color: var(--c-text);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .live-strip__empty {
+    padding: var(--sp-6) var(--sp-4);
+    font-size: var(--fs-13);
+    color: var(--c-text-3);
+    text-align: center;
   }
 
   .live-strip__group {
+    flex: 1;
+    min-width: 0;
     overflow: hidden;
     font-size: var(--fs-14);
     font-weight: var(--fw-semibold);
@@ -527,11 +637,13 @@
       right: 0;
       bottom: 0;
       z-index: 2;
-      width: 320px;
+      width: 328px;
       border-top: 0;
       border-left: 1px solid var(--c-line);
       background: var(--c-glass-strong);
       backdrop-filter: blur(18px);
+      /* 抽屉压在画面上，靠一层影子把它和视频分开。 */
+      box-shadow: -18px 0 40px rgb(0 0 0 / 0.42);
     }
 
     .live-strip__grid {

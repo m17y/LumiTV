@@ -204,6 +204,7 @@ export const extra = {
   liveGroups: '频道分组',
   liveSearch: '搜索频道',
   liveNoMatch: '没有匹配的频道。',
+  liveStripClose: '关闭换台',
   liveLineCount: '{count} 条线路',
   livePlayFailed: '这个频道没有播出来，换一条线路试试。',
   liveLine: '线路',

@@ -6,7 +6,7 @@ import { firstPlayable, RACE_WINDOW } from '../shared/live-race'
 import { extra } from '../copy.extra'
 import { fmt, t } from '../contract/copy'
 import { useDeviceLayout } from './device'
-import { EmptyState, Icon, IconButton, Spinner } from './components'
+import { EmptyState, Icon, IconButton, SelectMenu, Spinner } from './components'
 import { go, registerBackHandler } from './router'
 import { errorText, useNotify } from './state'
 
@@ -117,8 +117,10 @@ export function LivePage() {
       sources={sources ?? []}
       channels={channels}
       group={group}
+      groups={catalogue?.groups ?? []}
       phone={formFactor === 'phone'}
       onPick={channel => play(channel.id, channel.name, 0, channel.lineCount)}
+      onGroup={setGroup}
       onBack={() => setPlaying(undefined)}
     />
   }
@@ -274,13 +276,15 @@ const HLS_CONFIG = {
   fragLoadPolicy: { default: { maxTimeToFirstByteMs: 10_000, maxLoadTimeMs: 30_000, timeoutRetry: { maxNumRetry: 1, retryDelayMs: 0, maxRetryDelayMs: 0 }, errorRetry: { maxNumRetry: 2, retryDelayMs: 500, maxRetryDelayMs: 5_000 } } },
 }
 
-function LivePlayer({ channel, sources, channels, group, phone, onPick, onBack }: {
+function LivePlayer({ channel, sources, channels, group, groups, phone, onPick, onGroup, onBack }: {
   channel: { id: string; name: string; line: number; lineCount: number }
   sources: LiveSourceView[]
   channels: LiveChannelView[]
   group: string
+  groups: { name: string; count: number }[]
   phone: boolean
   onPick(channel: LiveChannelView): void
+  onGroup(name: string): void
   onBack(): void
 }) {
   const video = useRef<HTMLVideoElement | null>(null)
@@ -295,9 +299,19 @@ function LivePlayer({ channel, sources, channels, group, phone, onPick, onBack }
   // 手机上换台就该在眼皮底下；桌面上画面才是主体，列表按需拉开。
   // 横屏例外：那时候屏幕的全部高度都该给画面，列表退成右侧抽屉。
   const [strip, setStrip] = useState(() => phone && window.innerHeight >= window.innerWidth)
+  // 抽屉里的搜索：浙江频道这种分组有 79 个台，翻着找太慢。
+  const [stripFilter, setStripFilter] = useState('')
   const [chrome, setChrome] = useState(true)
   // 每次指针动作都算一次「还在看」，用来把自动隐藏的倒计时推后。
   const [activity, setActivity] = useState(0)
+
+  // 换组之后还留着上一组的搜索词，会看到一个空抽屉。
+  useEffect(() => setStripFilter(''), [group])
+
+  const stripChannels = useMemo(() => {
+    const query = stripFilter.trim().toLowerCase()
+    return query ? channels.filter(item => item.name.toLowerCase().includes(query)) : channels
+  }, [channels, stripFilter])
 
   const candidates = useMemo(() => ({ channel, sources, start: channel.line }), [channel, sources])
   const tried = useRef<string[]>([])
@@ -584,18 +598,43 @@ function LivePlayer({ channel, sources, channels, group, phone, onPick, onBack }
 
     <section className="live-strip" data-open={strip ? '' : undefined} aria-label={extra.liveSwitchChannel}>
       <header className="live-strip__head">
-        <span className="live-strip__group">{group ? liveGroupLabel(group) : extra.liveTitle}</span>
-        <span className="muted">{fmt(extra.liveChannelCount, { n: channels.length })}</span>
+        <SelectMenu
+          className="live-strip__picker"
+          label={extra.liveGroups}
+          value={group}
+          items={groups.map(entry => ({ value: entry.name, label: `${liveGroupLabel(entry.name)} · ${entry.count}` }))}
+          onChange={onGroup}
+        >
+          <span className="live-strip__group">{group ? liveGroupLabel(group) : extra.liveTitle}</span>
+          <Icon name="chevron-down" size="sm" />
+        </SelectMenu>
+        <span className="live-strip__count">{fmt(extra.liveChannelCount, { n: channels.length })}</span>
+        <IconButton name="close" size="sm" label={extra.liveStripClose} onClick={() => setStrip(false)} />
       </header>
-      <div className="live-strip__grid">
-        {channels.map(item => <button
+      {channels.length > 12 ? <label className="live-strip__search">
+        <Icon name="search" size="sm" />
+        <input
+          type="search"
+          value={stripFilter}
+          placeholder={extra.liveSearch}
+          aria-label={extra.liveSearch}
+          onChange={event => setStripFilter(event.target.value)}
+        />
+      </label> : null}
+      {/* 正在播的台可能不在当前分组里：钉一条在最上面，换组时不会看不见自己在看什么。 */}
+      {stripChannels.some(item => item.id === channel.id) ? null : <div className="live-strip__now">
+        <span className="live-strip__now-dot" aria-hidden="true" />
+        <span className="live-strip__now-name">{channel.name}</span>
+      </div>}
+      {stripChannels.length ? <div className="live-strip__grid">
+        {stripChannels.map(item => <button
           key={item.id}
           type="button"
           className="live-strip__item"
           aria-current={item.id === channel.id ? 'true' : undefined}
           onClick={() => onPick(item)}
         >{item.name}</button>)}
-      </div>
+      </div> : <p className="live-strip__empty">{extra.liveNoMatch}</p>}
     </section>
   </main>
 }

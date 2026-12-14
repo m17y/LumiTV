@@ -178,4 +178,9 @@
   .app[data-platform='darwin']:not([data-fullscreen]) .player__top {
     padding-left: calc(var(--gutter) + 56px);
   }
+
+  /* 换台抽屉也贴着窗口顶边：标题别顶着标题栏画。 */
+  .app[data-platform='darwin']:not([data-fullscreen]) .live-strip__head {
+    padding-top: calc(var(--sp-5) + 12px);
+  }
 }
