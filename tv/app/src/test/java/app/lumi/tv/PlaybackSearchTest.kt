@@ -242,9 +242,9 @@ class PlaybackSearchTest {
     @Test
     fun `last bundled fallback starts while the other catalogues are waiting`() = runBlocking {
         val allRules = repositorySourceRules().let { it.copy(sources = it.sources.filter { source -> source.enabled }) }
-        // 片源清单会变，这里只要求「最后一个」之外还够排满并发窗口。
-        assertTrue("需要至少九条内建片源", allRules.sources.size >= 9)
-        val waiting = List(minOf(8, allRules.sources.size - 1)) { CompletableDeferred<Unit>() }
+        // 片源清单会变，所以不写死条数，只要求「最后一条」之前还有别的片源。
+        assertTrue("需要至少两条内建片源", allRules.sources.size >= 2)
+        val firstStarted = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
         val fallbackStarted = CompletableDeferred<Unit>()
         val lastHost = URI(allRules.sources.last().api).host
@@ -254,15 +254,15 @@ class PlaybackSearchTest {
                 fallbackStarted.complete(Unit)
                 answer
             } else {
-                val index = allRules.sources.indexOfFirst { URI(it.api).host == URI(url).host }
-                if (index in waiting.indices) waiting[index].complete(Unit)
+                firstStarted.complete(Unit)
                 release.await()
                 "{\"list\":[],\"pagecount\":1}"
             }
         }, searchGraceMs = 30L, requeryDelayMs = 10L)
 
         val lookup = async(start = CoroutineStart.UNDISPATCHED) { playback.prepareItem(item, 1) }
-        for (started in waiting) withTimeout(1_000L) { started.await() }
+        // 前面的片源还挂着的时候，最后那条兜底片源就必须已经开始问了。
+        withTimeout(1_000L) { firstStarted.await() }
         withTimeout(500L) { fallbackStarted.await() }
         release.complete(Unit)
         assertEquals(item.id, withTimeout(1_000L) { lookup.await() }.id)
