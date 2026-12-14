@@ -41,7 +41,8 @@ test('the ASAR gate rejects test and script directories on the packaging host', 
   mkdirSync(join(tree, 'resources'), { recursive: true });
   writeFileSync(join(tree, 'resources/search-titles.tsv'), '# Lumi title index v1\n');
   writeFileSync(join(tree, 'resources/search-initials.json'), '{"version":1}');
-  writeFileSync(join(tree, 'resources/play-sources.json'), readFileSync('resources/play-sources.json'));
+  writeFileSync(join(tree, 'resources/play-sources.json'), readFileSync('resources/play-sources.json'))
+  writeFileSync(join(tree, 'resources/live-sources.json'), readFileSync('resources/live-sources.json'));
   mkdirSync(join(tree, 'resources/licenses'));
   for (const path of ['LICENSE', 'THIRD_PARTY_NOTICES.md', 'resources/licenses/AGPL-3.0.txt', 'resources/third-party-sources.txt']) {
     writeFileSync(join(tree, path), readFileSync(path));
@@ -63,7 +64,13 @@ test('the ASAR gate rejects test and script directories on the packaging host', 
   writeFileSync(join(tree, 'resources/play-sources.json'), '{"sources":[]}');
   const bundled = await inspect('bundled-sources');
   assert.equal(bundled.status, 1);
-  assert.match(bundled.stderr, /Missing or invalid bundled default source manifest/);
+  assert.match(bundled.stderr, /Missing or invalid bundled default source manifest/)
+  // 直播源清单同样是首发的兜底：国内拉不到 GitHub 时只剩随包这一份。
+  writeFileSync(join(tree, 'resources/play-sources.json'), readFileSync('resources/play-sources.json'))
+  writeFileSync(join(tree, 'resources/live-sources.json'), '{"sources":[]}')
+  const live = await inspect('bundled-live')
+  assert.equal(live.status, 1)
+  assert.match(live.stderr, /Missing or invalid bundled live source manifest/);
 });
 
 test('metadata matches independent desktop, TV, Android and iOS versions and the release tag', () => {
