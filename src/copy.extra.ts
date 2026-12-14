@@ -35,7 +35,7 @@ export const extra = {
   defaultSourcesUnavailable: '无法下载默认片源，请检查网络后重试',
   customRouteImported: '导入的线路',
   customRouteRead: '无法读取本机线路配置',
-  customRouteAddress: '请输入有效的公网 HTTP 或 HTTPS 地址',
+  customRouteAddress: '请输入有效的 HTTP 或 HTTPS 地址',
   customRouteFormat: '线路配置格式无效，请检查地址或 JSON',
   customRouteUnsupported: '此配置没有可用的 HTTP 点播站点',
   customRouteNetwork: '无法下载线路配置，请检查地址后重试',
