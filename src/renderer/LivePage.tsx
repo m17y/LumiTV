@@ -100,6 +100,15 @@ export function LivePage() {
     return false
   }), [playing])
 
+  const [filter, setFilter] = useState('')
+  // 分组标签在桌面上铺成四行彩色小字，找台全靠眼睛扫；宽屏改成左侧竖排分组。
+  const rail = formFactor !== 'phone'
+  const visible = useMemo(() => {
+    const query = filter.trim().toLowerCase()
+    if (!query) return channels
+    return channels.filter(channel => channel.name.toLowerCase().includes(query))
+  }, [channels, filter])
+
   const play = (id: string, name: string, line = 0, lineCount = 1) => setPlaying({ id, name, line, lineCount })
 
   if (playing) {
@@ -142,30 +151,68 @@ export function LivePage() {
 
     {sources?.length && loadingCatalogue && !catalogue ? <div className="page__loading"><Spinner /><span>{extra.liveLoading}</span></div> : null}
 
-    {catalogue ? <>
-      <nav className="chips" aria-label={extra.liveTitle}>
+    {catalogue ? <div className="live-browse" data-rail={rail ? 'true' : 'false'}>
+      {rail ? <aside className="live-groups" aria-label={extra.liveGroups}>
+        <div className="live-groups__list">
+          {catalogue.groups.map(entry => <button
+            key={entry.name}
+            type="button"
+            className="live-group"
+            aria-pressed={entry.name === group}
+            onClick={() => setGroup(entry.name)}
+          >
+            <span className="live-group__name">{liveGroupLabel(entry.name)}</span>
+            <span className="live-group__count">{entry.count}</span>
+          </button>)}
+        </div>
+      </aside> : <nav className="chips" aria-label={extra.liveGroups}>
         {catalogue.groups.map(entry => <button
           key={entry.name}
           type="button"
           className="chip"
           aria-pressed={entry.name === group}
           onClick={() => setGroup(entry.name)}
-        >{entry.name} <span className="chip__count">{entry.count}</span></button>)}
-      </nav>
-      {channels.length ? <div className="live-grid">
-        {channels.map(channel => <button
-          key={channel.id}
-          type="button"
-          className="live-card"
-          onClick={() => play(channel.id, channel.name, 0, channel.lineCount)}
-        >
-          <ChannelLogo src={channel.logo} name={channel.name} />
-          <span className="live-card__name">{channel.name}</span>
-          {channel.lineCount > 1 ? <span className="live-card__lines">{channel.lineCount}</span> : null}
-        </button>)}
-      </div> : <EmptyState icon="tv" text={extra.liveNoChannel} />}
-    </> : null}
+        >{liveGroupLabel(entry.name)} <span className="chip__count">{entry.count}</span></button>)}
+      </nav>}
+
+      <div className="live-main">
+        <div className="live-toolbar">
+          <label className="live-filter">
+            <Icon name="search" size="sm" />
+            <input
+              type="search"
+              value={filter}
+              placeholder={extra.liveSearch}
+              aria-label={extra.liveSearch}
+              onChange={event => setFilter(event.target.value)}
+            />
+          </label>
+          <span className="live-toolbar__count">{fmt(extra.liveChannelCount, { n: visible.length })}</span>
+        </div>
+        {visible.length ? <div className="live-grid">
+          {visible.map(channel => <button
+            key={channel.id}
+            type="button"
+            className="live-card"
+            title={channel.lineCount > 1 ? fmt(extra.liveLineCount, { count: channel.lineCount }) : channel.name}
+            onClick={() => play(channel.id, channel.name, 0, channel.lineCount)}
+          >
+            <ChannelLogo src={channel.logo} name={channel.name} />
+            <span className="live-card__name">{channel.name}</span>
+          </button>)}
+        </div> : <EmptyState icon="tv" text={filter.trim() ? extra.liveNoMatch : extra.liveNoChannel} />}
+      </div>
+    </div> : null}
   </main>
+}
+
+/**
+ * 分组名里的表情符号是上游清单带进来的（「📺央视频道」「💰央视付费频道」）。
+ *
+ * 四十多个彩色表情铺成一片，分组之间就没法一眼分清了；显示时只留文字。
+ */
+function liveGroupLabel(name: string): string {
+  return name.replace(/^[\p{Extended_Pictographic}\p{Emoji_Component}\s]+/u, '').trim() || name
 }
 
 /**
@@ -175,12 +222,33 @@ export function LivePage() {
  * which is common, since these come from hosts nobody maintains — leaves the character showing
  * instead of an empty tile.
  */
+/**
+ * 台标取不到时显示的占位字。
+ *
+ * 直接取首字对 CCTV-1…CCTV-17 就是十七个「C」，一排看下去毫无区别；名字末尾本来就是台号，
+ * 取它更有用。中文台名没有这种后缀，仍旧取首字。
+ */
+function channelInitial(name: string): string {
+  const tail = name.split(/[-‑–\s]+/).filter(Boolean).pop() ?? name
+  return /^[A-Za-z0-9+]{1,3}$/.test(tail) ? tail : name.slice(0, 1)
+}
+
 function ChannelLogo({ src, name }: { src: string; name: string }) {
   const [broken, setBroken] = useState(false)
-  useEffect(() => setBroken(false), [src])
+  const [loaded, setLoaded] = useState(false)
+  useEffect(() => { setBroken(false); setLoaded(false) }, [src])
   return <span className="live-card__logo">
-    <span className="live-card__initial" aria-hidden="true">{name.slice(0, 1)}</span>
-    {src && !broken ? <img className="live-card__img" src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} /> : null}
+    <span className="live-card__initial" aria-hidden="true">{channelInitial(name)}</span>
+    {src && !broken ? <img
+      className="live-card__img"
+      src={src}
+      alt=""
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      data-loaded={loaded ? 'true' : 'false'}
+      onLoad={() => setLoaded(true)}
+      onError={() => setBroken(true)}
+    /> : null}
   </span>
 }
 
@@ -507,6 +575,7 @@ function LivePlayer({ channel, sources, channels, group, phone, onPick, onBack }
         <footer className="live-bar">
           <IconButton name={paused ? 'play' : 'pause'} className="icon-btn--lg" label={paused ? t.player.play : t.player.pause} onClick={toggle} />
           <IconButton name={muted ? 'volume-mute' : 'volume'} className="icon-btn--lg" label={muted ? t.player.unmute : t.player.mute} onClick={toggleMute} />
+          <IconButton name="episodes" className="icon-btn--lg" label={extra.liveSwitchChannel} aria-pressed={strip} onClick={() => setStrip(open => !open)} />
           <span className="live-bar__badge"><span className="live-bar__dot" aria-hidden="true" />{extra.liveOnAir}</span>
           <IconButton name={immersive ? 'fullscreen-exit' : 'fullscreen'} className="icon-btn--lg" label={immersive ? t.player.exitFullscreen : t.player.fullscreen} onClick={toggleFullscreen} />
         </footer>
@@ -515,7 +584,7 @@ function LivePlayer({ channel, sources, channels, group, phone, onPick, onBack }
 
     <section className="live-strip" data-open={strip ? '' : undefined} aria-label={extra.liveSwitchChannel}>
       <header className="live-strip__head">
-        <span className="live-strip__group">{group || extra.liveTitle}</span>
+        <span className="live-strip__group">{group ? liveGroupLabel(group) : extra.liveTitle}</span>
         <span className="muted">{fmt(extra.liveChannelCount, { n: channels.length })}</span>
       </header>
       <div className="live-strip__grid">

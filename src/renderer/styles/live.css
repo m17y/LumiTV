@@ -12,30 +12,167 @@
    ════════════════════════════════════════════════════════════════════ */
 
 @layer pages {
-  /* 分组标签：桌面换行铺开，手机一行横滚（见下方 mobile 层）。 */
+
+  /* 手机上的分组标签：一行横滚（见 mobile 层）。 */
   .chips {
     display: flex;
     flex-wrap: wrap;
     gap: var(--sp-2);
   }
 
+  .chip {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    flex: none;
+  }
+
+  .chip__count {
+    font-size: var(--fs-11);
+    font-variant-numeric: tabular-nums;
+    color: var(--c-text-3);
+  }
+
+  /* 分组：宽屏是左侧竖排（一屏扫完），手机仍是顶部横滚标签。 */
+  .live-browse {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+  }
+
+  .live-browse[data-rail='true'] {
+    display: grid;
+    grid-template-columns: 188px minmax(0, 1fr);
+    gap: var(--sp-5);
+    align-items: start;
+  }
+
+  .live-groups {
+    position: sticky;
+    top: calc(var(--bar-h) + var(--sp-4));
+  }
+
+  .live-groups__list {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    max-height: calc(100vh - 200px);
+    padding-right: 2px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  .live-group {
+    display: flex;
+    gap: var(--sp-2);
+    align-items: center;
+    width: 100%;
+    padding: 8px var(--sp-3);
+    font-size: var(--fs-13);
+    color: var(--c-text-2);
+    text-align: left;
+    background: transparent;
+    border: 0;
+    border-radius: var(--r-2);
+    transition:
+      background var(--dur-2) var(--ease-out),
+      color var(--dur-2) var(--ease-out);
+  }
+
+  .live-group:hover {
+    color: var(--c-text);
+    background: var(--c-fill);
+  }
+
+  .live-group[aria-pressed='true'] {
+    color: var(--c-accent);
+    background: var(--c-raised);
+  }
+
+  .live-group__name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .live-group__count {
+    flex: none;
+    font-size: var(--fs-11);
+    font-variant-numeric: tabular-nums;
+    color: var(--c-text-3);
+  }
+
+  .live-main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-4);
+    min-width: 0;
+  }
+
+  .live-toolbar {
+    display: flex;
+    gap: var(--sp-3);
+    align-items: center;
+  }
+
+  .live-filter {
+    display: flex;
+    flex: 0 1 300px;
+    gap: var(--sp-2);
+    align-items: center;
+    height: 36px;
+    padding: 0 var(--sp-3);
+    color: var(--c-text-3);
+    background: var(--c-surface);
+    border: 1px solid var(--c-line);
+    border-radius: var(--r-pill);
+  }
+
+  .live-filter:focus-within {
+    border-color: var(--c-line-2);
+  }
+
+  .live-filter input {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    font-size: var(--fs-13);
+    color: var(--c-text);
+    background: transparent;
+    border: 0;
+    outline: 0;
+  }
+
+  .live-filter input::-webkit-search-cancel-button {
+    appearance: none;
+  }
+
+  .live-toolbar__count {
+    font-size: var(--fs-12);
+    font-variant-numeric: tabular-nums;
+    color: var(--c-text-3);
+  }
+
   .live-grid {
     display: grid;
-    /* 够宽放下「CCTV-15」加线路数，再窄就只剩省略号。 */
-    grid-template-columns: repeat(auto-fill, minmax(164px, 1fr));
-    gap: 10px;
+    /* 卡宽封顶 200px：一列只有一个频道名，撑到 280px 就是一片空白。 */
+    grid-template-columns: repeat(auto-fill, minmax(148px, 200px));
+    gap: 8px;
+    justify-content: start;
   }
 
   .live-card {
     display: flex;
-    gap: var(--sp-3);
+    gap: 10px;
     align-items: center;
     min-width: 0;
-    padding: var(--sp-3);
+    padding: 10px var(--sp-3);
     text-align: left;
     background: var(--c-surface);
     border: 1px solid var(--c-line);
-    border-radius: var(--r-3);
+    border-radius: var(--r-2);
     transition:
       background var(--dur-2) var(--ease-out),
       border-color var(--dur-2) var(--ease-out);
@@ -51,26 +188,32 @@
     flex: none;
     display: grid;
     place-items: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
+    width: 26px;
+    height: 26px;
     overflow: hidden;
     background: var(--c-raised);
+    border-radius: 7px;
   }
 
   .live-card__initial {
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--c-text-2);
   }
 
-  /* 台标压首字之上：台标取不到时留下的不是空块，而是频道名首字。 */
+  /* 台标压首字之上；只有真加载出图才显示，破图不会在卡片上留一块脏东西。 */
   .live-card__img {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
     object-fit: contain;
+    opacity: 0;
+    transition: opacity var(--dur-2) var(--ease-out);
+  }
+
+  .live-card__img[data-loaded='true'] {
+    opacity: 1;
   }
 
   .live-card__name {
@@ -80,17 +223,6 @@
     color: var(--c-text);
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .live-card__lines {
-    flex: none;
-    margin-left: auto;
-    padding: 1px 6px;
-    font-size: var(--fs-11);
-    font-variant-numeric: tabular-nums;
-    color: var(--c-text-3);
-    background: var(--c-fill);
-    border-radius: var(--r-pill);
   }
 
   /* ── 设置里的源管理 ────────────────────────────────────────────── */
