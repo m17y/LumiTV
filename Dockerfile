@@ -1,20 +1,29 @@
 # syntax=docker/dockerfile:1
 
-# ---------- 构建：产出 out/ 与 resources/ ----------
+# ---------- 构建：产出 out/、resources/ 与 Electron 二进制 ----------
 FROM node:24-bookworm-slim AS build
 WORKDIR /app
+
+# Electron 45 没有 postinstall，二进制要显式下载；默认走国内镜像，可用 --build-arg 覆盖。
+ARG ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/
+ENV ELECTRON_MIRROR=${ELECTRON_MIRROR}
+
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
+
 COPY . .
-# 只构建桌面产物；versions:sync 要同步 iOS/Android 工程版本号，容器里不需要。
+# 只构建桌面产物；versions:sync 要同步 iOS/Android 工程版本号，构建上下文里没有那些工程。
 RUN npx electron-vite build
 
-# ---------- 运行：Electron + Xvfb + noVNC ----------
+RUN node node_modules/electron/install.js && test -x node_modules/electron/dist/electron
+
+# ---------- 运行：Electron + Xvfb + x11vnc + noVNC ----------
 FROM debian:bookworm-slim
 
 ENV DEBIAN_FRONTEND=noninteractive \
     DISPLAY=:99 \
-    ELECTRON_DISABLE_SECURITY_WARNINGS=1
+    ELECTRON_DISABLE_SECURITY_WARNINGS=1 \
+    LUMI_SCREEN=1600x900x24
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates tini xvfb x11vnc novnc websockify \
