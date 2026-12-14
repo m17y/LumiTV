@@ -1,0 +1,16 @@
+services:
+  lumitv:
+    build: .
+    image: lumitv:latest
+    container_name: lumitv
+    ports:
+      - "6080:6080"
+    environment:
+      LUMI_SCREEN: 1600x900x24
+    volumes:
+      - lumitv-data:/root/.config/LumiTV
+    shm_size: 512m
+    restart: unless-stopped
+
+volumes:
+  lumitv-data:

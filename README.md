@@ -90,6 +90,24 @@ npm test
 
 发版规范与品牌资源清单见 [RELEASING.md](RELEASING.md)。
 
+## Docker
+
+桌面版可以打包成容器，用浏览器访问（Xvfb + x11vnc + noVNC）。适合装在 NAS 或家庭服务器上。
+
+```bash
+docker compose up -d --build
+```
+
+打开 <http://localhost:6080/vnc.html> 即可看到界面。线路、观看历史等数据保存在 `lumitv-data` 卷里，容器重建不丢。
+
+| 变量 | 默认值 | 说明 |
+|---|---|---|
+| `LUMI_SCREEN` | `1600x900x24` | 虚拟屏幕分辨率 |
+
+- 容器里没有 GPU，画面走软件渲染，高码率播放会更吃 CPU。
+- 容器以 root 运行，因此 Electron 关闭了沙箱（`--no-sandbox`），只应在可信网络内使用。
+- 只映射 `6080` 一个端口，VNC 的 5900 不对外暴露。
+
 ## 免责声明
 
 本项目是**播放器框架**，不提供、不存储、不托管任何音视频内容。

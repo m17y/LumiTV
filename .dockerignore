@@ -1,0 +1,13 @@
+node_modules
+out
+dist-mobile
+release
+.tmp
+.git
+.github
+e2e
+android
+ios
+tv
+docs
+*.log
