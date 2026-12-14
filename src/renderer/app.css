@@ -15,6 +15,13 @@
   .app[data-platform='darwin'][data-fullscreen] .topbar {
     padding-right: var(--gutter);
   }
+
+  /*
+   * 播放器铺满整个窗口，红绿灯就压在自己的返回键上（直播和点播都一样）。
+   * 顶栏让出同样的位置，播放器里的顶栏也照做。
+   */
+
+
   .app[data-platform='darwin'] .scroll--page > .scroll__bar {
     margin-top: var(--sp-05);
   }
@@ -160,4 +167,15 @@
   }
   .player .player__panel--dialog:is([data-starting-style], [data-ending-style]) { translate: 100% 0; }
   .player .player__panel-body { scroll-padding-block: var(--sp-2); }
+}
+
+@layer pages {
+  /*
+   * 播放器铺满整个窗口，红绿灯就压在自己的返回键上（直播和点播都一样）。
+   * 顶栏让出同样的位置，播放器里的顶栏也照做。
+   */
+  .app[data-platform='darwin']:not([data-fullscreen]) .live-top,
+  .app[data-platform='darwin']:not([data-fullscreen]) .player__top {
+    padding-left: calc(var(--gutter) + 56px);
+  }
 }
