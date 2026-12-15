@@ -48,8 +48,13 @@ export async function qualityNetwork() {
     calls.push(record)
     const rulesPath = '/m17y/LumiTV/main/resources/play-sources.json'
     const rulesFallbackPath = '/gh/m17y/LumiTV@main/resources/play-sources.json'
-    if ((host === 'raw.githubusercontent.com' && url.pathname === rulesPath) ||
-        (host === 'cdn.jsdelivr.net' && url.pathname === rulesFallbackPath)) {
+    // 四个镜像都要答，否则竞速里没有答案的那几面镜子会落到通用兜底，拿到一具
+    // 200 的假清单——真实 CDN 不会这样，夹具也就不该这样。
+    const rulesMirror =
+      (host === 'raw.githubusercontent.com' && url.pathname === rulesPath) ||
+      (host === 'cdn.jsdelivr.net' || host === 'fastly.jsdelivr.net') && url.pathname === rulesFallbackPath ||
+      host === 'gh-proxy.com' && url.pathname === 'https://raw.githubusercontent.com' + rulesPath
+    if (rulesMirror) {
       json(res, { version: bundledRules.version + 1, verifiedAt: '2026-11-24T00:00:00Z', maxDropRatio: .15, foreignBlockMaxSeconds: 45,
         sources: ['a', 'b', 'c'].map((key, i) => ({
           key, name: `线路${['甲', '乙', '丙'][i]}`, api: `https://${key}.catalog.qa.example.org/api`,

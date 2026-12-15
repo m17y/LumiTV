@@ -1,4 +1,4 @@
-import { RemoteSourceRules, SOURCE_RULES_CACHE, SOURCE_RULES_TIMEOUT_MS, SOURCE_RULES_URLS } from '../shared/source-rules'
+import { RemoteSourceRules, SOURCE_RULES_CACHE, SOURCE_RULES_TIMEOUT_MS, SOURCE_RULES_URLS, validSourceRulesText } from '../shared/source-rules'
 import { firstAnswer } from '../shared/first-answer'
 import { proxyFetch, storageRead, storageWrite } from './native-bridge'
 
@@ -13,7 +13,8 @@ export function mobileSourceRules(updated: () => void) {
         signal,
       })
       if (response.status !== 200) throw new Error('Default sources HTTP ' + response.status)
-      return response.text
+      // 同桌面端：只有真清单才算答对，200 的错误页要继续等别的镜像。
+      return validSourceRulesText(response.text)
     }),
     read: () => storageRead(SOURCE_RULES_CACHE),
     bundled: async () => {

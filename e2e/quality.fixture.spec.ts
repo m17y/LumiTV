@@ -202,7 +202,13 @@ test('a multi-repository and CMS address share one desktop route and both provid
   await manage.click()
   await settings.getByRole('button', { name: extra.customRouteAdd, exact: true }).click()
   await form.getByLabel(extra.customRouteName).fill('线路 A')
-  await form.getByLabel(extra.customRouteConfig).fill(config)
+  const configBox = form.getByLabel(extra.customRouteConfig)
+  // 夹具并行跑两个 Electron 时，往受控 textarea 里一次塞整段配置偶发少/多一个字符，
+  // 存下来的就是错的配置。先确认框里真是那段字，不对就再填一次，别把输入抖动
+  // 当成线路合并的失败。
+  await configBox.fill(config)
+  if (await configBox.inputValue() !== config) await configBox.fill(config)
+  await expect(configBox).toHaveValue(config)
   await form.getByRole('button', { name: extra.customRouteAdd, exact: true }).click()
   await expect(settings.getByRole('button', { name: '启用「线路 A」' })).toBeVisible({ timeout: 12000 })
   await settings.getByRole('button', { name: '启用「线路 A」' }).click()

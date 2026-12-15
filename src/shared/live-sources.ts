@@ -263,7 +263,8 @@ async function fetchManifest(fetchText: LiveFetch): Promise<string | null> {
   // 与片源清单一样同时问所有镜像：顺序试在最慢的那个上白等两三个超时。
   return firstAnswer(LIVE_SOURCES_URLS, async url => {
     const text = await fetchText(url)
-    if (!text.trim()) throw new Error('empty live manifest')
+    // 只有能解析成直播清单的回答才算数：代理返回的 200 错误页要输给别的镜像。
+    if (!bundledLiveManifest(text)) throw new Error('invalid live manifest')
     return text
   }).catch(() => null)
 }

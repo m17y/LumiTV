@@ -54,6 +54,18 @@ export function parseSourceRules(text: string): SourceRules {
   return validateSourceRules(JSON.parse(text.replace(/^\uFEFF/, '')))
 }
 
+/**
+ * One mirror's answer, accepted only if it really is a source list.
+ *
+ * Mirrors race each other, so the first one back wins: a proxy that answers 200 with an error
+ * page or an unrelated JSON body must lose to a mirror that answered properly, instead of
+ * settling the race with a list nobody can play.
+ */
+export function validSourceRulesText(text: string): string {
+  parseSourceRules(text)
+  return text
+}
+
 export class RemoteSourceRules {
   private current?: SourceRules
   private flight?: Promise<SourceRules>
