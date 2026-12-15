@@ -10,6 +10,7 @@ import sprite from './icons/sprite.svg?url'
 import type { Credit } from '../shared/api'
 import { errorText, useNotify, useUser } from './state'
 import { episodePath, go, registerBackHandler } from './router'
+import { useAmbientBlur } from './ambient-blur'
 import { extra } from '../copy.extra'
 export { pagedEpisodeRanges } from './episode-ranges'
 
@@ -25,9 +26,10 @@ export function MediaImage({ src, className = '', eager = false, ambient = false
   const [failed, setFailed] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const ref = useRef<HTMLImageElement>(null)
-  useEffect(() => { setFailed(false); setLoaded(Boolean(ref.current?.complete && ref.current?.naturalWidth)) }, [src])
+  const blurred = useAmbientBlur(ambient ? src : null)
+  useEffect(() => { setFailed(false); setLoaded(Boolean(ref.current?.complete && ref.current?.naturalWidth)) }, [src, blurred])
   if (!src || failed) return fallback ?? null
-  return <img ref={ref} className={`img ${className}`} src={src} alt="" data-loaded={dataAttr(loaded)} data-ambient={dataAttr(ambient)}
+  return <img ref={ref} className={`img ${className}`} src={blurred ?? src} alt="" data-loaded={dataAttr(loaded)} data-ambient={ambient ? (blurred ? 'pre' : '') : undefined}
     loading={eager ? 'eager' : 'lazy'} decoding="async" onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />
 }
 

@@ -376,7 +376,7 @@ export class MediaProxy {
     const allowed = (url: URL) => cap.artwork === true || isDoubanImage(url)
     const saved = await this.images?.get(cap.url)
     if (saved) {
-      client.writeHead(200, { 'Content-Type': saved.type, 'Content-Length': saved.body.length })
+      client.writeHead(200, { 'Content-Type': saved.type, 'Content-Length': saved.body.length, 'Access-Control-Allow-Origin': '*' })
       client.end(head ? undefined : saved.body); return
     }
     let failure: unknown
@@ -417,7 +417,8 @@ export class MediaProxy {
         const length = response.headers['content-length']
         response.destroy(); client.writeHead(status, { 'Content-Type': type, ...(typeof length === 'string' ? { 'Content-Length': length } : {}) }).end(); return
       }
-      client.writeHead(200, { 'Content-Type': type, 'Content-Length': body.length })
+      // 氛围底图把海报缩成很小的位图再放大显示；要回读画布像素就必须让这张图不被跨域污染。
+      client.writeHead(200, { 'Content-Type': type, 'Content-Length': body.length, 'Access-Control-Allow-Origin': '*' })
       client.end(body)
       report(true)
       if (status === 200) await this.images?.put(cap.url, body)

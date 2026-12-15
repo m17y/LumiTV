@@ -704,8 +704,10 @@ class PlaybackService(
     private val winners = LinkedHashMap<String, String>(64, 0.75f, true)
     private val episodeCatalogues = LinkedHashMap<String, Availability>(128, 0.75f, true)
     private val behind = HashMap<String, Long>()
-    // Leave capacity for parallel catalogue searches even when high-priority sources stall.
-    private val searchLimiter = Semaphore(12)
+    // 两类工作共用同一个 FIFO 信号量会互相饿死：一次 14 站的 TVBox 检索能占满全部许可，
+    // 内建规则的目录抓取就只能排队等它超时。分成两个配额，各自按自己的并发上限跑。
+    private val siteSearchLimiter = Semaphore(16)
+    private val catalogueLimiter = Semaphore(8)
     private val probeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val searchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -1749,7 +1751,7 @@ class PlaybackService(
         // workers and let the caller's deadline cancel its wait, even during DNS.
         val connection = MediaRequestCancellation()
         val request = searchScope.async {
-            searchLimiter.withPermit {
+            catalogueLimiter.withPermit {
                 val text = catalogueFetcher?.getJson(url, timeoutMs) ?: PublicNetwork.getText(
                     url, connectTimeoutMs = timeoutMs, readTimeoutMs = timeoutMs,
                     onConnection = connection::trackConnection,
@@ -1997,7 +1999,7 @@ class PlaybackService(
 
         val jobs = sites.mapIndexed { index, site ->
             async(Dispatchers.IO) {
-                val res = runCatching { searchLimiter.withPermit { querySite(site, sites.size - index) } }
+                val res = runCatching { siteSearchLimiter.withPermit { querySite(site, sites.size - index) } }
                 currentCoroutineContext().ensureActive()
                 var completeWith: List<Candidate>? = null
                 synchronized(headLock) {

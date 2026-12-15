@@ -414,15 +414,29 @@
     scale: 1;
   }
 
-  /* 没有横版剧照时：用海报做一层模糊的氛围底 */
-  .hero__img[data-ambient],
-  .detail__bg[data-ambient] {
+  /* 没有横版剧照时：用海报做一层模糊的氛围底。
+     data-ambient="pre" 的是已缩成 192px 的小位图，浏览器放大即是模糊，
+     不再触发整屏高斯，换片时也不会重新栅格化一整屏。 */
+  .hero__img[data-ambient=""],
+  .detail__bg[data-ambient=""] {
     object-position: center;
     filter: blur(56px) saturate(1.35);
     scale: 1.5;
   }
 
-  .hero__slide[data-active] .hero__img[data-ambient] {
+  .hero__slide[data-active] .hero__img[data-ambient=""] {
+    scale: 1.5;
+  }
+
+  .hero__img[data-ambient="pre"],
+  .detail__bg[data-ambient="pre"] {
+    object-fit: cover;
+    object-position: center;
+    filter: saturate(1.35);
+    scale: 1.5;
+  }
+
+  .hero__slide[data-active] .hero__img[data-ambient="pre"] {
     scale: 1.5;
   }
 
