@@ -2,6 +2,8 @@ package app.lumi.tv.playback
 
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.net.URL
@@ -21,11 +23,15 @@ class LineLatencyTest {
         }
         val service = PlaybackService({ rules }, WarmMediaCache(), fetch, searchGraceMs = 10L, betterPictureMs = 20L)
 
-        val list = service.sources(admissionMovie, 1).list
-        val fastMs = list.first { it.key == "a" }.elapsedMs ?: error("作答的线路必须带一个读数")
-        val slowMs = list.first { it.key == "b" }.elapsedMs ?: error("作答的线路必须带一个读数")
-        assertTrue("a fast line stays fast: $fastMs", fastMs < 200)
-        assertTrue("a slow line carries its own wait: $slowMs", slowMs >= 200)
+        // 等所有线路都答完再读：这一条验的是"每条线路自己的读数"，不是搜索的抢跑策略。
+        val list = service.sources(admissionMovie, 1, complete = true).list
+        assertEquals("both routes offered", listOf("a", "b"), list.map { it.key })
+        val fastMs = list.first { it.key == "a" }.elapsedMs
+        val slowMs = list.first { it.key == "b" }.elapsedMs
+        assertNotNull("asked line reports its own time", fastMs)
+        assertNotNull("asked line reports its own time", slowMs)
+        assertTrue("a fast line stays fast: $fastMs", fastMs!! < 200)
+        assertTrue("a slow line carries its own wait: $slowMs", slowMs!! >= 200)
     }
 
     /** 只有真的被问过的线路才进菜单，也才有一个数字——不留 0 ms 的假读数。 */
@@ -34,8 +40,8 @@ class LineLatencyTest {
         val rules = admissionRules(listOf("a"))
         val service = PlaybackService({ rules }, WarmMediaCache(), admissionCatalogue(admissionMovie), searchGraceMs = 10L, betterPictureMs = 20L)
 
-        val list = service.sources(admissionMovie, 1).list
-        assertTrue("only the enabled line is offered", list.map { it.key } == listOf("a"))
-        assertTrue("the offered line carries a reading", list.single().elapsedMs != null)
+        val list = service.sources(admissionMovie, 1, complete = true).list
+        assertEquals("only the enabled line is offered", listOf("a"), list.map { it.key })
+        assertNotNull("the offered line carries a reading", list.single().elapsedMs)
     }
 }
