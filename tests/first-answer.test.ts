@@ -23,6 +23,14 @@ it('rejects once every mirror has failed', async () => {
   await expect(firstAnswer(['a', 'b', 'c'], async url => { throw new Error(url) })).rejects.toThrow()
 })
 
+it('treats a mirror that throws synchronously as one failure, not as the end of the race', async () => {
+  const answer = firstAnswer(['broken', 'fine'], (url) => {
+    if (url === 'broken') throw new Error('unconfigured transport host')
+    return Promise.resolve('done')
+  })
+  await expect(answer).resolves.toBe('done')
+})
+
 it('refuses to run without a mirror', async () => {
   await expect(firstAnswer([], async () => 'never')).rejects.toThrow('no mirror')
 })

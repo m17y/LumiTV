@@ -15,7 +15,9 @@ export async function firstAnswer<T>(
     let settled = false
     let failures = 0
     for (const url of urls) {
-      void attempt(url, controller.signal).then(
+      // 同步抛出的也算一次失败：不能因为某个镜像立刻报错就把整场竞速带走。
+      const pending = (async () => attempt(url, controller.signal))()
+      void pending.then(
         value => {
           if (settled) return
           settled = true
