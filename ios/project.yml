@@ -52,6 +52,10 @@ targets:
     type: bundle.unit-test
     platform: macOS
     sources:
+      # 这个 target 在 macOS 上跑，只收录真正与平台无关的壳层文件。
+      # 新增这类文件时必须同步加到这里，否则测试里引用它的符号会编译不过。
+      - path: App/AddressFamily.swift
+        group: App
       - path: App/LocalProxyServer.swift
         group: App
       - path: App/PublicRouteProxy.swift
