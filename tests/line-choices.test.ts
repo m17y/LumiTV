@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lineChoices } from '../src/renderer/player-model'
+import { lineChoices, lineHint } from '../src/renderer/player-model'
 
 const playable = [{ key: 'a', name: '线路 A' }, { key: 'b', name: '线路 B' }]
 const all = [{ key: 'a', name: '线路 A' }, { key: 'b', name: '线路 B' }, { key: 'c', name: '线路 C' }]
@@ -23,6 +23,21 @@ describe('lineChoices', () => {
   it('falls back to the playable routes without a route list', () => {
     expect(lineChoices(playable)).toEqual(playable)
     expect(lineChoices([], undefined)).toEqual([])
+  })
+
+  it('carries each route latency through the picker', () => {
+    const measured = [{ key: 'a', name: '线路 A', ms: 320 }, { key: 'b', name: '线路 B', carries: false }]
+    expect(lineChoices(measured, measured)).toEqual(measured)
+  })
+
+  it('shows milliseconds, seconds and a missing-episode mark', () => {
+    expect(lineHint({ ms: 320 })).toBe('320 ms')
+    expect(lineHint({ ms: 0 })).toBe('1 ms')
+    expect(lineHint({ ms: 1500 })).toBe('1.5 s')
+    expect(lineHint({ carries: false })).toBe('无此片')
+    expect(lineHint({})).toBeUndefined()
+    // A route that answered without the episode says that, not how fast it answered.
+    expect(lineHint({ carries: false, ms: 40 })).toBe('无此片')
   })
 
   it('does not repeat a route the catalogue already listed', () => {

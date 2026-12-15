@@ -207,6 +207,7 @@ export async function invokeData(method: string, args: unknown[], services: Serv
       const item = await data.subject(id(args[0]))
       return playback.sources(item, episode, hints(data, item.id), episodeKey(args[2]))
     }
+    case 'data.sourceSearch': return playback.searchByKeyword(string(args[0]))
     case 'playback.rules': {
       if (!services.alignment || !services.buffer || !services.budget) throw new DataError('UNAVAILABLE', 'Playback rules are unavailable')
       return { alignment: services.alignment, buffer: services.buffer, budget: services.budget }

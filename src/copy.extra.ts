@@ -213,6 +213,18 @@ export const extra = {
   liveLine: '线路',
   liveRetry: '重试',
   liveBackToList: '返回频道列表',
+
+  // 直接搜片源（不走豆瓣条目）：每家片源各自成组，组头带它的响应时间。
+  sourceSearchTitle: '按线路找片',
+  sourceSearchHint: '直接问每条线路，不走豆瓣条目。线路后面的数字是它这次的响应时间。',
+  sourceSearchSetting: '直接搜片源',
+  sourceSearchSettingOff: '关掉时只搜豆瓣，再按标题找线路',
+  sourceSearching: '正在问各条线路…',
+  sourceSearchEmpty: '没有线路收录这部片。',
+  sourceSearchFailed: '{name}：{reason}',
+  sourceSearchCarries: '{n} 部',
+  sourceSearchSlow: '慢',
+  sourceItemMissing: '这条线路已经没有这部片了',
 } as const
 
 export const dataCopy = {

@@ -35,6 +35,7 @@ const bridge: LumiBridge = {
     retryPlayback: (id, episode, quality, failure) => call('data.retryPlayback', id, episode, quality, failure),
     availability: (id, preferredEpisode, key) => call('data.availability', id, preferredEpisode, key),
     sources: (id, episode, key) => call('data.sources', id, episode, key),
+    sourceSearch: query => call('data.sourceSearch', query),
     playbackRules: () => call('playback.rules'),
     prepareSwitch: (id, episode, options) => call('playback.prepareSwitch', id, episode, options),
     acceptSwitch: (id, episode, selectionId, key) => call('playback.acceptSwitch', id, episode, selectionId, key),

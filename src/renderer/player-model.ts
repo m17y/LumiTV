@@ -44,8 +44,20 @@ export function qualityLevelIndex(levels: Array<{ quality?: Quality; index: numb
  * carry this episode first. The picker must keep offering the other routes even when only one
  * of them can play the current episode, otherwise choosing it strands the viewer with no way back.
  */
-export function lineChoices(playable: { key: string; name: string }[], all?: { key: string; name: string }[]): { key: string; name: string }[] {
+export function lineChoices<T extends { key: string }>(playable: T[], all?: T[]): T[] {
   if (!all?.length) return playable
   const known = new Set(playable.map(entry => entry.key))
   return [...playable, ...all.filter(entry => !known.has(entry.key))]
+}
+
+/**
+ * The number the line picker shows beside a route.
+ *
+ * A route that answered with this episode reports how long it took; one that answered without it
+ * says so outright, which is the thing the viewer actually needs to know before switching.
+ */
+export function lineHint(entry: { ms?: number; carries?: boolean }): string | undefined {
+  if (entry.carries === false) return '无此片'
+  if (entry.ms === undefined) return undefined
+  return entry.ms < 1000 ? Math.max(1, Math.round(entry.ms)) + ' ms' : (entry.ms / 1000).toFixed(1) + ' s'
 }

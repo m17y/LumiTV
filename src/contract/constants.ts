@@ -43,6 +43,7 @@ export const DEFAULT_SETTINGS: Settings = {
   speed: 1,
   volume: 0.8,
   muted: false,
+  directSourceSearch: false,
 }
 
 // ───────────────────────── 列表 ─────────────────────────

@@ -4,6 +4,81 @@
    ════════════════════════════════════════════════════════════════════ */
 
 @layer pages {
+  /* ── 按线路找片：每条线路一组，组头写它这次答了多久 ── */
+  .source-search {
+    margin-top: var(--sp-10);
+  }
+
+  .source-search__hint {
+    margin-left: var(--sp-3);
+    font-weight: var(--fw-regular);
+    color: var(--c-text-3);
+  }
+
+  .source-search__group + .source-search__group {
+    margin-top: var(--sp-8);
+  }
+
+  .source-search__head {
+    display: flex;
+    gap: var(--sp-3);
+    align-items: baseline;
+    padding-inline: var(--gutter);
+    margin-bottom: var(--sp-3);
+  }
+
+  .source-search__name {
+    font-size: var(--fs-14);
+    font-weight: var(--fw-medium);
+    color: var(--c-text-2);
+  }
+
+  .source-search__count {
+    font-size: var(--fs-12);
+    color: var(--c-text-3);
+  }
+
+  /* 线路的响应时间。等宽数字让上下两行能对齐着比。 */
+  .latency {
+    padding: 1px 6px;
+    font-size: var(--fs-12);
+    font-variant-numeric: tabular-nums;
+    line-height: var(--lh-snug);
+    color: var(--c-text-3);
+    border: 1px solid var(--c-line);
+    border-radius: var(--r-full);
+  }
+
+  .latency[data-slow] {
+    color: var(--c-text-2);
+    border-color: var(--c-line-2);
+  }
+
+  .source-search__status {
+    display: flex;
+    gap: var(--sp-3);
+    align-items: center;
+    padding-inline: var(--gutter);
+    font-size: var(--fs-13);
+    color: var(--c-text-3);
+  }
+
+  .source-search__errors {
+    padding-inline: var(--gutter);
+    margin-top: var(--sp-6);
+    font-size: var(--fs-12);
+    color: var(--c-text-3);
+  }
+
+  .source-search__errors summary {
+    cursor: pointer;
+  }
+
+  .source-search__errors ul {
+    margin: var(--sp-2) 0 0;
+    padding-left: var(--sp-6);
+  }
+
   /* ── 首页：第一个栏目压进主推图底部 ── */
   .hero + .section {
     position: relative;

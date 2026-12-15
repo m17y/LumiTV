@@ -3,8 +3,10 @@ import type { AlignInput, AlignmentResult, SourceHealthSnapshot } from './rules/
 import type { ResolvedAlignmentConfig, ResolvedBudgetConfig, ResolvedBufferConfig } from './rules/config'
 import type { DanmuCandidateSummary, DanmuFetchResult, DanmuPlatform, DanmuTuple } from '../main/danmu/types'
 import type { CustomRoutesApi } from './custom-routes'
+import type { SourceSearchResult } from './source-search'
 
 export type { DanmuCandidateSummary, DanmuFetchResult, DanmuPlatform, DanmuTuple }
+export type { SourceSearchGroup, SourceSearchResult } from './source-search'
 export type DesktopPlatform = 'win32' | 'darwin' | 'linux'
 export type MobilePlatform = 'ios' | 'ipados' | 'android'
 export type AppPlatform = DesktopPlatform | MobilePlatform
@@ -27,8 +29,13 @@ export type Credit = Person & { id?: string; photo?: string }
  */
 export type Detail = MediaItem & { people?: Credit[] }
 export type PersonInfo = { id: string; name: string; photo?: string }
+/**
+ * One route in the picker. `ms` is how long it took to answer for this work (absent when it was
+ * never asked), and `carries` is false for a route that answered without this episode.
+ */
+export type PlaySourceLine = { key: string; name: string; ms?: number; carries?: boolean }
 /** The sources that carry an episode, best first, and the one it is playing from. */
-export type PlaySources = { current?: string; list: { key: string; name: string }[]; all?: { key: string; name: string }[] }
+export type PlaySources = { current?: string; list: PlaySourceLine[]; all?: PlaySourceLine[] }
 export type WindowState = { maximized: boolean; fullscreen: boolean }
 export type StateAction =
   | { type: 'favorite'; id: string }
@@ -118,6 +125,8 @@ export interface LumiBridge {
     retryPlayback(id: string, episode: number, quality?: Quality, failure?: 'probe' | 'stall'): Promise<Playback>
     /** Which sources carry the episode; the player offers them when there is more than one. */
     sources(id: string, episode: number, episodeKey?: string): Promise<PlaySources>
+    /** 关键词直接问每条线路，不经过豆瓣条目。 */
+    sourceSearch?(query: string): Promise<SourceSearchResult>
     playbackRules(): Promise<PlaybackRuntimeRules>
     prepareSwitch(id: string, episode: number, options: { quality: Quality; retry?: boolean; userRetry?: boolean; failure?: 'probe' | 'stall'; from?: string; episodeKey?: string; failedCandidates?: string[] }): Promise<Playback>
     acceptSwitch(id: string, episode: number, selectionId: number, episodeKey?: string): Promise<boolean>

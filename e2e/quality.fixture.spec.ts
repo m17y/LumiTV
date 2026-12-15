@@ -966,3 +966,67 @@ test('desktop player loads danmu through the core bridge, renders on canvas, and
   await expect(canvas).not.toHaveAttribute('data-enabled', '')
   await expect(page.locator('.danmu-pop')).toBeHidden()
 })
+
+/** 用真的搜索框搜一次：路径是 #/search?q=<词>，不是把词拼进路径。 */
+async function searchFor(page: import('@playwright/test').Page, query: string) {
+  await page.keyboard.press('Control+k')
+  await page.getByRole('combobox').fill(query)
+  await page.keyboard.press('Enter')
+}
+
+test('line picker shows how long each route took and which routes lack the episode', async () => {
+  const { page, dir } = desktop
+  await openFixturePlayer(page)
+  await page.locator('.player').waitFor()
+  const lineButton = page.locator('.player__group .btn:has-text("线路")').first()
+  await lineButton.waitFor({ timeout: 30000 })
+  await lineButton.click()
+  await page.getByRole('menuitemradio').first().waitFor()
+  const hints = await page.locator('.menu__item-hint').evaluateAll(nodes => nodes.map(node => node.textContent ?? ''))
+  // 每条线路都答了，所以每一行都有一个真实的毫秒/秒数，而不是占位符。
+  expect(hints.length).toBeGreaterThanOrEqual(2)
+  expect(hints.every(hint => /^\d+ ms$|^\d+\.\d s$|^无此片$/.test(hint))).toBe(true)
+  await screenshot(page, join(dir, 'line-latency.png'))
+  await page.keyboard.press('Escape')
+})
+
+test('direct source search is off by default, then lists every route with its own latency', async () => {
+  const { page, dir } = desktop
+  // 默认关闭：搜索页不该出现按线路找片这一栏。
+  await searchFor(page, '回归影片')
+  await page.locator('.page__title').waitFor({ timeout: 30000 })
+  await expect(page.getByText(extra.sourceSearchTitle, { exact: true })).toHaveCount(0)
+
+  await page.locator('a[href="#/settings"]').click()
+  const toggle = page.getByRole('switch', { name: extra.sourceSearchSetting })
+  await expect(toggle).toHaveAttribute('aria-checked', 'false')
+  await toggle.click()
+  await expect.poll(() => page.evaluate(() => window.lumi.user.get().then(state => state.settings.directSourceSearch))).toBe(true)
+  await screenshot(page, join(dir, 'settings-direct-search.png'))
+
+  await searchFor(page, '回归影片')
+  const section = page.locator('.source-search')
+  await section.waitFor({ timeout: 30000 })
+  const groups = section.locator('.source-search__group')
+  await expect(groups).toHaveCount(3)
+  // 每条线路一格，格头是它的名字、它这次的响应时间，以及它收录了几部。
+  const heads = await section.locator('.source-search__head').evaluateAll(nodes => nodes.map(node => ({
+    name: node.querySelector('.source-search__name')?.textContent,
+    latency: node.querySelector('.latency')?.textContent,
+    count: node.querySelector('.source-search__count')?.textContent,
+  })))
+  expect(heads.map(head => head.name).sort()).toEqual(['线路丙', '线路乙', '线路甲'].sort())
+  expect(heads.every(head => /^\d+ ms$|^\d+\.\d s$/.test(head.latency ?? ''))).toBe(true)
+  expect(heads.every(head => head.count === '1 部')).toBe(true)
+  await section.scrollIntoViewIfNeeded()
+  await screenshot(page, join(dir, 'direct-source-search.png'))
+
+  // 直接搜到的条目点进去要能播：它记着自己的线路和 vod_id，不用再按片名搜一遍。
+  const card = section.locator('a[href^="#/detail/sf-"]').first()
+  await expect(card).toHaveAttribute('href', /^#\/detail\/sf-[a-z]+_1$/)
+  await card.click()
+  await page.locator('.detail__actions a[href^="#/play/sf-"]').waitFor({ timeout: 30000 })
+  await screenshot(page, join(dir, 'direct-source-detail.png'))
+  await page.locator('.detail__actions a[href^="#/play/sf-"]').click()
+  await playing(page, 5)
+})

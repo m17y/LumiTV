@@ -544,6 +544,58 @@ export function PersonPage({ id }: { id: string }) {
   </header><PagedGrid load={load} cacheKey={`/person/${id}`} /></main>
 }
 
+/**
+ * 按线路找片：关键词直接问每条线路，每家线路一组，组头写它的响应时间。
+ *
+ * 和上面那份豆瓣结果的区别是它不经过豆瓣条目——豆瓣没有的片子，只要某条线路收录了，
+ * 这里就能直接点进去播。数字来自线路这次真的答了多久，不是探活出来的估计值。
+ */
+function useSourceSearch(query: string) {
+  const { state } = useUser()
+  const enabled = state.settings.directSourceSearch === true
+  const supported = Boolean(window.lumi.data.sourceSearch)
+  const result = useRemote(async () => {
+    if (!enabled || !supported || !query.trim()) return undefined
+    return window.lumi.data.sourceSearch!(query.trim())
+  }, [enabled, supported, query])
+  return { enabled, supported, result }
+}
+
+type SourceSearchRemote = ReturnType<typeof useSourceSearch>
+
+function SourceSearchSection({ query, direct }: { query: string; direct: SourceSearchRemote }) {
+  const { enabled, supported, result } = direct
+  if (!enabled || !supported || !query.trim()) return null
+  const groups = result.data?.groups ?? []
+  return <section className="group source-search">
+    <h2 className="group__label">{extra.sourceSearchTitle}<span className="source-search__hint">{extra.sourceSearchHint}</span></h2>
+    {result.loading
+      ? <p className="source-search__status"><Spinner />{extra.sourceSearching}</p>
+      : result.error ? <ErrorState error={result.error} retry={result.reload} />
+        : !groups.length ? <EmptyState icon="search-x" text={extra.sourceSearchEmpty} />
+          : <>
+            {groups.map(group => <div className="source-search__group" key={group.sourceKey}>
+              <div className="source-search__head">
+                <span className="source-search__name">{group.sourceName}</span>
+                <LatencyBadge ms={group.ms} />
+                <span className="source-search__count">{fmt(extra.sourceSearchCarries, { n: group.items.length })}</span>
+              </div>
+              <div className="grid grid--poster">{group.items.map(item => <MediaCard key={item.id} item={item} />)}</div>
+            </div>)}
+            {Boolean(result.data?.errors.length) && <details className="source-search__errors">
+              <summary>{fmt(extra.sourceSearchFailed, { name: result.data!.errors[0]!.source, reason: result.data!.errors[0]!.message })}</summary>
+              <ul>{result.data!.errors.map(entry => <li key={entry.source}>{fmt(extra.sourceSearchFailed, { name: entry.source, reason: entry.message })}</li>)}</ul>
+            </details>}
+          </>}
+  </section>
+}
+
+/** 一条线路答了多久。超过两秒标成慢，因为再快也救不回观众那两秒。 */
+function LatencyBadge({ ms }: { ms: number }) {
+  const text = ms < 1000 ? Math.max(1, Math.round(ms)) + ' ms' : (ms / 1000).toFixed(1) + ' s'
+  return <span className="latency" data-slow={dataAttr(ms >= 2000)} title={text}>{text}</span>
+}
+
 export function SearchPage({ query }: { query: string }) {
   const result = useRemote<SearchResults>(async () => {
     if (!query) return { items: [] }
@@ -552,6 +604,9 @@ export function SearchPage({ query }: { query: string }) {
   }, [query])
   const formFactor = useDeviceLayout(window.lumi?.app.platform ?? 'win32')
   const isPhone = formFactor === 'phone'
+  const direct = useSourceSearch(query)
+  // 豆瓣没有这部片，但某条线路有：这时候说"没有找到"是在否认刚刚列在下面的事实。
+  const foundByRoutes = (direct.result.data?.groups.length ?? 0) > 0
   const [type, setType] = useState('')
   const { dispatch } = useUser()
   const notify = useNotify()
@@ -570,10 +625,11 @@ export function SearchPage({ query }: { query: string }) {
       <span className="setrow__label">{extra.partialSearch} · {result.data.warning.message}</span>
       <button className="btn btn--sm" onClick={result.reload}>{t.action.retry}</button>
     </div>}
-    {result.loading ? <SkeletonGrid /> : result.error ? <ErrorState error={result.error} retry={result.reload} /> : !rows.length ? !result.data?.warning && <EmptyState icon="search-x" text={t.search.empty} /> : <div className="fade-in" key={`${query}:${type}`}>
+    {result.loading ? <SkeletonGrid /> : result.error ? <ErrorState error={result.error} retry={result.reload} /> : !rows.length ? !result.data?.warning && !foundByRoutes && <EmptyState icon="search-x" text={t.search.empty} /> : <div className="fade-in" key={`${query}:${type}`}>
       {exact && <div className="feature"><a className="poster feature__poster" href={`#/detail/${best.id}`} tabIndex={-1}><MediaImage src={best.poster} fallback={<span className="card__fallback">{best.title}</span>} /></a><div><h2 className="feature__title"><a href={`#/detail/${best.id}`} title={best.title}>{best.title}</a></h2><MetaRow item={best} className="feature__meta" region />{(best.synopsis || best.tagline) && <p className="feature__tagline">{best.synopsis || best.tagline}</p>}<div className="feature__actions"><a className="btn btn--primary" href={`#/play/${best.id}`}><Icon name="play" />{t.action.play}</a><a className="btn" href={`#/detail/${best.id}`}>{t.action.detail}</a></div></div></div>}
       {cards.length > 0 && <div className="grid grid--poster">{cards.map(item => <MediaCard key={item.id} item={item} />)}</div>}
     </div>}
+    <SourceSearchSection query={query} direct={direct} />
   </main>
 }
 
@@ -729,6 +785,7 @@ export function SettingsPage() {
   return <main className="page"><header className="page__head"><h1 className="page__title">{t.settings.title}</h1></header><div className="settings__body">
     <section className="setgroup"><h2 className="setgroup__label">{t.settings.playback}</h2>
       {(['autoNext', 'skipIntro'] as const).map(key => <div className="setrow" key={key}><span className="setrow__label">{t.settings[key]}</span><Switch.Root className="switch" checked={state.settings[key]} onCheckedChange={value => change({ [key]: value })} aria-label={t.settings[key]}><Switch.Thumb className="switch__thumb" /></Switch.Root></div>)}
+      <div className="setrow"><div className="setrow__info"><span className="setrow__label">{extra.sourceSearchSetting}</span><span className="setrow__hint">{extra.sourceSearchSettingOff}</span></div><Switch.Root className="switch" checked={state.settings.directSourceSearch ?? false} onCheckedChange={value => change({ directSourceSearch: value })} aria-label={extra.sourceSearchSetting}><Switch.Thumb className="switch__thumb" /></Switch.Root></div>
       <div className="setrow"><span className="setrow__label">{extra.danmuDefaultEnabled}</span><Switch.Root className="switch" checked={state.settings.danmuEnabled ?? DEFAULT_DANMU.enabled} onCheckedChange={value => change({ danmuEnabled: value })} aria-label={extra.danmuDefaultEnabled}><Switch.Thumb className="switch__thumb" /></Switch.Root></div>
       <div className="setrow"><span className="setrow__label">{t.settings.quality}</span><SelectMenu label={t.settings.quality} items={QUALITIES.map(value => ({ value, label: value }))} value={state.settings.quality} onChange={quality => change({ quality })}><span>{state.settings.quality}</span><Icon name="chevron-down" size="sm" /></SelectMenu></div>
       <div className="setrow"><span className="setrow__label">{t.settings.speed}</span><SelectMenu label={t.settings.speed} items={SPEEDS.map(value => ({ value, label: speedLabel(value) }))} value={state.settings.speed} onChange={speed => change({ speed })}><span>{speedLabel(state.settings.speed)}</span><Icon name="chevron-down" size="sm" /></SelectMenu></div>

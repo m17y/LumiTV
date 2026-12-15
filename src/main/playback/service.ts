@@ -23,12 +23,15 @@ import { customLines, needsCustomDetail, readCustomCatalogue, readCustomDetail, 
 import { checkRoutePool, customMediaScope, enabledSources, isCustomSource, type CustomRoutes, type RoutePool } from '../../shared/custom-routes'
 import { readRoute } from './custom-routes'
 import type { LocalSpiders } from '../../shared/local-spiders'
+import { parseSourceItemId, sourceSearchItem, type SourceSearchGroup, type SourceSearchResult } from '../../shared/source-search'
 
 interface RawVod { vod_id?: string | number; vod_name?: string; vod_year?: string | number; type_name?: string; vod_area?: string; vod_play_from?: string; vod_play_url?: string }
 export interface Episode { title: string; url: string; format: 'hls' | 'mp4'; number?: number; routePlay?: { flag: string; entry: string } }
 export interface Line { name: string; episodes: Episode[] }
 interface Candidate {
   source: PlaySource; rules: SourceRules; vodId: string; lines: Line[]; dubbed: boolean
+  /** How long this route took to answer for this work, in ms. */
+  ms?: number
   /** Identified on weaker evidence than title, year and category together. */
   weak: boolean
   /** Set when the record is the whole serial: how many episodes of it are this work. */
@@ -114,6 +117,8 @@ interface ServiceOptions {
   health?: SourceHealthStore
   routes?: CustomRoutes
   spiders?: LocalSpiders
+  /** 片源海报要过图片中继，源站图片不在豆瓣白名单里。 */
+  artwork?: (url: string) => string | null
 }
 
 const LANGUAGE = /(?:国语版?|普通话版?|粤语版?|英语版?|日语版?|韩语版?|泰语版?|中字|双语|高清|完整版|未删减版)$/
@@ -652,12 +657,26 @@ export class PlaybackService {
     }
     checkRoutePool(pool)
     if (!attempts.length) throw result.defaultRulesError ?? new Error(extra.noEpisode)
-    const list = [...new Map(attempts.map(attempt => [attempt.source.key, { key: attempt.source.key, name: attempt.source.name }])).values()]
+    // 每条线路顺带记下它这次答了多久：观众靠这个数字判断这条线路是不是活的、有没有这部片。
+    const measured = new Map<string, number>()
+    for (const candidate of result.items) {
+      const ms = candidate.ms
+      if (ms === undefined) continue
+      const before = measured.get(candidate.source.key)
+      if (before === undefined || ms < before) measured.set(candidate.source.key, ms)
+    }
+    const line = (key: string, name: string) => {
+      const ms = measured.get(key)
+      return { key, name, ...(ms === undefined ? {} : { ms }) }
+    }
+    const list = [...new Map(attempts.map(attempt => [attempt.source.key, line(attempt.source.key, attempt.source.name)])).values()]
     const key = episodeKey ?? this.keyAt(result.items, episode, single)
     const current = (key ? this.selected.get(item.id + ':' + key) : undefined) ?? this.selected.get(item.id + ':' + episode)
     // Every enabled route, whether or not it carries this episode: the picker must stay reachable
     // even when only one route can play the episode, or switching away strands the viewer.
-    const all = enabledSources((await this.loadDefaultRules()).sources, pool).map(source => ({ key: source.key, name: source.name }))
+    const carrying = new Set(list.map(entry => entry.key))
+    const all = enabledSources((await this.loadDefaultRules()).sources, pool)
+      .map(source => ({ ...line(source.key, source.name), carries: carrying.has(source.key) }))
     return { list, all, ...(current && (list.some(entry => entry.key === current) || all.some(entry => entry.key === current)) ? { current } : {}) }
   }
 
@@ -1118,35 +1137,86 @@ export class PlaybackService {
   }
 
   /**
-   * The records of the work in every catalogue. Catalogues answer in a few hundred milliseconds
-   * as a rule, and now and then one takes its whole nine seconds (measured from Beijing,
-   * 2026-11-17 14:17: one of nine did so for a third of the titles). Once the work has been
-   * found, the first result is available after the grace period; remaining replies complete the same catalogue.
-   */
-  /**
-   * 短剧条目带着「从哪个片源的哪条记录来」这个身份（sd-<片源>-<记录号>）。
-   * 采集站的搜索常漏掉自家有的片子，按标题搜就白搜了，所以先按记录号直接问那个片源。
+   * 条目自带「从哪个片源的哪条记录来」这个身份时，直接按记录号问那条线路，不用再按片名搜。
+   *
+   * 短剧是 sd-<片源>-<记录号>，直接搜片源得到的条目是 sf-<片源>_<记录号>。采集站的搜索常漏掉
+   * 自家有的片子，按标题搜就白搜了；就算搜到，也可能命中同名的另一部。
    */
   private async ownedCandidate(item: MediaItem): Promise<Candidate | undefined> {
-    const parsed = /^sd-([a-z0-9]+)-(.+)$/i.exec(item.id)
+    const parsed = /^sd-([a-z0-9]+)-(.+)$/i.exec(item.id) ?? parseSourceItemId(item.id)
     if (!parsed) return undefined
-    const [, key, vodId] = parsed
+    const key = 'sourceKey' in parsed ? parsed.sourceKey : parsed[1]!
+    const vodId = 'vodId' in parsed ? parsed.vodId : parsed[2]!
     const rules = await this.loadDefaultRules().catch(() => undefined)
     const source = rules && enabledSources(rules.sources).find(entry => entry.key === key)
     if (!rules || !source) return undefined
     try {
       const url = new URL(source.api)
       url.searchParams.set('ac', 'detail')
-      url.searchParams.set('ids', vodId!)
+      url.searchParams.set('ids', vodId)
+      const asked = Date.now()
       const payload = JSON.parse((await getText(url, { signal: AbortSignal.timeout(this.options.searchTimeoutMs ?? 9000) })).text) as { list?: RawVod[] }
       const raw = payload.list?.find(row => String(row.vod_id) === vodId)
       if (!raw) return undefined
       const lines = parseLines(String(raw.vod_play_from ?? ''), String(raw.vod_play_url ?? ''))
       if (!lines.length) return undefined
-      return { source, rules, vodId: vodId!, lines, dubbed: titleKey(String(raw.vod_name)).dubbed, weak: false }
+      return { source, rules, vodId, lines, ms: Date.now() - asked, dubbed: titleKey(String(raw.vod_name)).dubbed, weak: false }
     } catch {
       return undefined
     }
+  }
+
+  /**
+   * 关键词直接问每条线路，不经过豆瓣条目。
+   *
+   * 返回的是"线路 + 这条线路上有哪些片子"：每条线路报自己的耗时，界面据此显示延迟，
+   * 观众也就知道哪条线路真的收录了这部片。命中项的 id 带着线路和记录号，能直接打开和播放。
+   */
+  async searchByKeyword(query: string): Promise<SourceSearchResult> {
+    const keyword = query.trim()
+    const started = Date.now()
+    if (!keyword) return { query: keyword, groups: [], errors: [], took: 0 }
+    const pool = await this.updateSourcePool()
+    checkRoutePool(pool)
+    const rules = await this.loadDefaultRules()
+    const sources = enabledSources(rules.sources, pool)
+    const errors: { source: string; message: string }[] = []
+    const runs = sources.map(source => (isCustomSource(source) ? this.customLimiter : this.limiter).run(async () => {
+      checkRoutePool(pool)
+      const signal = pool ? AbortSignal.any([AbortSignal.timeout(this.options.searchTimeoutMs ?? 9000), pool.signal]) : AbortSignal.timeout(this.options.searchTimeoutMs ?? 9000)
+      const asked = Date.now()
+      try {
+        const payload = isCustomSource(source)
+          ? await readCustomCatalogue(source, readRoute, { wd: keyword, pg: '1' }, signal, this.options.spiders ?? this.options.routes?.spiders)
+          : await (async () => {
+            const url = new URL(source.api)
+            url.searchParams.set('ac', 'videolist')
+            url.searchParams.set('wd', keyword)
+            url.searchParams.set('pg', '1')
+            return JSON.parse((await getText(url, { signal })).text) as { list?: RawVod[] }
+          })()
+        const rows = (Array.isArray(payload.list) ? payload.list : []).slice(0, 40)
+        const excluded = new Set(source.excludedRecordIds ?? [])
+        const items: MediaItem[] = []
+        const seen = new Set<string>()
+        for (const raw of rows) {
+          const vodId = String(raw.vod_id ?? '')
+          if (!vodId || seen.has(vodId) || excluded.has(vodId)) continue
+          const item = sourceSearchItem(source.key, raw as Record<string, unknown>, this.options.artwork)
+          if (!item) continue
+          seen.add(vodId)
+          items.push(item)
+        }
+        return { sourceKey: source.key, sourceName: source.name, ms: Date.now() - asked, items }
+      } catch (error) {
+        errors.push({ source: source.name, message: error instanceof Error ? error.message : String(error) })
+        return undefined
+      }
+    }, pool?.signal))
+    const settled = await Promise.all(runs)
+    const groups = settled.filter((entry): entry is SourceSearchGroup => entry !== undefined && entry.items.length > 0)
+    groups.sort((a, b) => a.ms - b.ms)
+    return { query: keyword, groups, errors, took: Date.now() - started }
   }
 
   private async searchCandidates(item: MediaItem, hints: WorkHints, pool?: RoutePool): Promise<Catalogue> {
@@ -1200,7 +1270,7 @@ export class PlaybackService {
               const { range } = match
               const parsed = isCustomSource(source) ? customLines(source, exact) : parseLines(String(exact.vod_play_from ?? ''), String(exact.vod_play_url ?? ''))
               const lines = parsed.flatMap(line => range ? runOf(line, range) ?? [] : line)
-              if (lines.length) found.push({ source, rules, vodId: id, lines, dubbed: titleKey(String(exact.vod_name)).dubbed,
+              if (lines.length) found.push({ source, rules, vodId: id, lines, ms: Date.now() - asked, dubbed: titleKey(String(exact.vod_name)).dubbed,
                 weak: Boolean(match.weak) || isCustomSource(source) && (!Number.parseInt(String(exact.vod_year ?? ''), 10) || !classifySourceType(exact.type_name ?? '')),
                 ...(range ? { run: range.last - range.first + 1 } : {}) })
             }

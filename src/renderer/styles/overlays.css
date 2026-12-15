@@ -103,6 +103,15 @@
     outline: none;
   }
 
+  /* 线路的延迟数字：右对齐、等宽数字，扫一眼就能比出哪条快。 */
+  .menu__item-hint {
+    margin-left: auto;
+    padding-left: var(--sp-4);
+    font-size: var(--fs-12);
+    font-variant-numeric: tabular-nums;
+    color: var(--c-text-3);
+  }
+
   .menu__item[data-highlighted] {
     color: var(--c-text);
     background: var(--c-fill);

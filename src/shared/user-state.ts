@@ -11,8 +11,9 @@ import {
 import type { HistoryEntry, Settings, UserState } from '../contract/types'
 import type { StateAction } from './api'
 
-// 豆瓣条目是 db-<数字>；短剧条目来自片源，是 sd-<片源>-<数字>。收藏和历史两种都要能存。
-const idPattern = /^(?:db-\d{1,16}|sd-[a-z0-9]{1,32}-\d{1,20})$/
+// 豆瓣条目是 db-<数字>；短剧条目来自片源，是 sd-<片源>-<数字>；直接搜片源得到的条目是
+// sf-<片源>_<片源自己的 vod_id>，vid 不一定是数字，所以那一段放宽到 id 常见字符。
+const idPattern = /^(?:db-\d{1,16}|sd-[a-z0-9]{1,32}-\d{1,20}|sf-[a-z0-9-]{1,32}_[\w.-]{1,96})$/
 
 export function validId(value: unknown): asserts value is string {
   if (typeof value !== 'string' || !idPattern.test(value)) throw new Error('INVALID_INPUT')
@@ -73,7 +74,7 @@ function settingsPatch(value: unknown): Partial<Settings> {
       result[key] = normalized
       continue
     }
-    const valid = ['autoNext', 'skipIntro', 'muted', 'danmuEnabled'].includes(key)
+    const valid = ['autoNext', 'skipIntro', 'muted', 'danmuEnabled', 'directSourceSearch'].includes(key)
       ? typeof field === 'boolean'
       : key === 'volume'
         ? finite(field, 0, 1)

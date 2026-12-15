@@ -7,6 +7,9 @@ import { MobileLiveService } from './live'
 import { MobilePlaybackService } from './playback'
 import { createMobileUpdater } from './updates'
 import { mobileUserStore } from './user-store'
+import { SOURCE_ITEM_PREFIX } from '../shared/source-search'
+
+const isSourceItemId = (id: string) => id.startsWith(SOURCE_ITEM_PREFIX)
 
 export async function installMobileBridge(): Promise<LumiBridge> {
   const cfg = await loadNativeConfig()
@@ -17,6 +20,19 @@ export async function installMobileBridge(): Promise<LumiBridge> {
   let danmu: Promise<InstanceType<typeof import('../main/danmu/service').DanmuService>> | undefined
   const danmuStarts = new Map<string, symbol>()
   const updater = createMobileUpdater()
+  // 收藏和历史里可能混着豆瓣条目和片源条目，两种都要能按原顺序取回。
+  const byIds = async (ids: string[]) => {
+    if (!ids.some(isSourceItemId)) return douban.byIds(ids)
+    const local = new Map<string, import('../contract/types').MediaItem>()
+    await Promise.allSettled(ids.filter(isSourceItemId).map(async id => { local.set(id, await playback.sourceItem(id)) }))
+    const rest = ids.filter(id => !local.has(id))
+    const base = rest.length ? await douban.byIds(rest) : []
+    const found = new Map(base.map(item => [item.id, item] as const))
+    return ids.flatMap(id => {
+      const item = local.get(id) ?? found.get(id)
+      return item ? [item] : []
+    })
+  }
 
   const windowListeners = new Set<(state: WindowState) => void>()
   const noticeListeners = new Set<(notice: AppNotice) => void>()
@@ -68,10 +84,10 @@ export async function installMobileBridge(): Promise<LumiBridge> {
       home: () => douban.home(),
       filters: type => douban.filters(type),
       channel: (type, query, cursor) => douban.channel(type, query, cursor),
-      detail: id => douban.detail(id),
-      subject: id => douban.subject(id),
-      related: id => douban.related(id),
-      byIds: ids => douban.byIds(ids),
+      detail: id => isSourceItemId(id) ? playback.sourceItem(id) : douban.detail(id),
+      subject: id => isSourceItemId(id) ? playback.sourceItem(id) : douban.subject(id),
+      related: id => isSourceItemId(id) ? Promise.resolve([]) : douban.related(id),
+      byIds: ids => byIds(ids),
       libraryPage: (ids, cursor, request, cachedOnly) => douban.libraryPage(ids, cursor, request, cachedOnly),
       cancelLibrary: async request => { douban.cancelLibrary(request) },
       search: q => douban.search(q),
@@ -85,6 +101,7 @@ export async function installMobileBridge(): Promise<LumiBridge> {
       playback: (id, episode, quality, episodeKey) => playback.playback(id, episode, quality, episodeKey),
       retryPlayback: (id, episode, quality) => playback.retryPlayback(id, episode, quality),
       sources: (id, episode, episodeKey) => playback.sources(id, episode, episodeKey),
+      sourceSearch: query => playback.searchByKeyword(query),
       playbackRules: () => playback.playbackRules(),
       prepareSwitch: (id, episode, options) => playback.prepareSwitch(id, episode, options),
       acceptSwitch: (id, episode, selectionId, episodeKey) => playback.acceptSwitch(id, episode, selectionId, episodeKey),

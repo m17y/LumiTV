@@ -206,7 +206,7 @@ export function Tabs({ items, value, onChange, variant = '' }: { items: { value:
 }
 
 export function SelectMenu<T extends string | number>({ items, value, onChange, children, className = 'select', label, side = 'bottom', align = 'end', disabled }: {
-  items: { value: T; label: string }[]; value: T; onChange: (value: T) => void; children: ReactNode; className?: string; label?: string; side?: 'top' | 'bottom'; align?: 'start' | 'center' | 'end'; disabled?: boolean
+  items: { value: T; label: string; hint?: string }[]; value: T; onChange: (value: T) => void; children: ReactNode; className?: string; label?: string; side?: 'top' | 'bottom'; align?: 'start' | 'center' | 'end'; disabled?: boolean
 }) {
   const [open, setOpen] = useState(false)
   useEffect(() => {
@@ -222,7 +222,10 @@ export function SelectMenu<T extends string | number>({ items, value, onChange, 
       <Menu.Popup className="menu">
         <Menu.RadioGroup value={value} onValueChange={next => onChange(next as T)}>
           {side === 'top' && label && <Menu.GroupLabel className="menu__label">{label}</Menu.GroupLabel>}
-          {items.map(item => <Menu.RadioItem closeOnClick className="menu__item" value={item.value} key={item.value}><span>{item.label}</span><Menu.RadioItemIndicator className="menu__check"><Icon name="check" size="sm" /></Menu.RadioItemIndicator></Menu.RadioItem>)}
+          {items.map(item => <Menu.RadioItem closeOnClick className="menu__item" value={item.value} key={item.value}><span>{item.label}</span>
+            {/* 延迟数字只给眼睛看：读屏念一串毫秒没有意义，而线路名本身要保持可精确匹配。 */}
+            {item.hint && <span className="menu__item-hint" aria-hidden="true">{item.hint}</span>}
+            <Menu.RadioItemIndicator className="menu__check"><Icon name="check" size="sm" /></Menu.RadioItemIndicator></Menu.RadioItem>)}
         </Menu.RadioGroup>
       </Menu.Popup>
     </Menu.Positioner></Menu.Portal>

@@ -1565,3 +1565,41 @@ async function revealPlayerChrome(page: Page) {
   }
   await expect(chrome).not.toHaveAttribute('data-hidden', '')
 }
+
+test('mobile direct source search stays off by default, then reports each route latency', async ({ page, browserName }) => {
+  const host = await videoHost()
+  const origin = host.origin
+  page.once('close', host.close)
+  await mobileFixture(page, browserName === 'webkit' ? 'ios' : 'android', origin)
+  await page.goto(origin + '/#/settings')
+  await expectSettingsReady(page)
+
+  // 默认关闭：开关是关的，接口压根不该被界面调用。
+  const before = await page.evaluate(() => window.lumi.user.get().then(state => state.settings.directSourceSearch))
+  expect(before).toBe(false)
+  await expect(page.getByRole('switch', { name: extra.sourceSearchSetting })).toHaveAttribute('aria-checked', 'false')
+
+  // 打开开关以后，关键词直接问每条线路，每家线路各带自己的响应时间。
+  await page.getByRole('switch', { name: extra.sourceSearchSetting }).tap()
+  await expect(page.getByRole('switch', { name: extra.sourceSearchSetting })).toHaveAttribute('aria-checked', 'true')
+  await expect.poll(() => page.evaluate(() => window.lumi.user.get().then(state => state.settings.directSourceSearch))).toBe(true)
+  // 开关的圆点是滑动着过去的，等它落位再截图，否则拍到的是半路的样子。
+  await page.waitForTimeout(500)
+  await page.screenshot({ path: join('.tmp', 'e2e-mobile-settings-direct.png'), fullPage: true })
+  const result = await page.evaluate(() => window.lumi.data.sourceSearch!('回归影片'))
+  expect(result.groups.length).toBe(3)
+  expect(result.groups.every(group => group.ms >= 0)).toBe(true)
+  expect(result.groups.flatMap(group => group.items).every(item => item.id.startsWith('sf-'))).toBe(true)
+
+  // 直接搜到的条目记着自己的线路和 vod_id：详情能打开，也能真的播出来。
+  // 挑 mp4 那条线路：HLS 那条在这个夹具里没有真的切片可放，验证的是"能打开、能起播"。
+  const first = result.groups.find(group => group.sourceKey === 'a')!.items[0]!
+  expect(first.id).toBe('sf-a_1')
+  await page.evaluate(query => { location.hash = '#/search?q=' + encodeURIComponent(query) }, '回归影片')
+  await expect(page.locator('.source-search')).toBeVisible({ timeout: 20_000 })
+  await page.screenshot({ path: join('.tmp', 'e2e-mobile-direct-search.png'), fullPage: true })
+  // 手机上详情页本身就是播放页，进去就会起播。
+  await page.evaluate(id => { location.hash = '#/detail/' + id }, first.id)
+  const video = page.locator('.player__video')
+  await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.readyState), { timeout: 20_000 }).toBeGreaterThanOrEqual(2)
+})

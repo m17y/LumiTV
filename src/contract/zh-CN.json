@@ -104,7 +104,8 @@
     "about": "关于",
     "checkUpdate": "检查更新",
     "upToDate": "已是最新版本",
-    "clearSearchesTitle": "清空搜索记录？"
+    "clearSearchesTitle": "清空搜索记录？",
+    "directSourceSearch": "直接搜片源"
   },
   "player": {
     "play": "播放",

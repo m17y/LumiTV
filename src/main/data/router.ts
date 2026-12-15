@@ -1,6 +1,7 @@
 import type { ChannelFilters, ChannelQuery, DataSource, MediaItem, MediaType, Page } from '../../contract/types'
 import type { DoubanDataSource } from './douban'
 import type { ShortDramaSource } from './short'
+import type { SourceItemCatalog } from './source-items'
 
 /**
  * 把短剧频道接到豆瓣数据源上。
@@ -9,9 +10,10 @@ import type { ShortDramaSource } from './short'
  * 拿到的仍然是一个数据源，不用知道哪一栏换了出处。
  */
 export class ShortDramaCatalog {
-  constructor(private readonly base: DoubanDataSource, private readonly short: ShortDramaSource) {}
+  constructor(private readonly base: DoubanDataSource, private readonly short: ShortDramaSource, private readonly sourceItems?: SourceItemCatalog) {}
 
   private static readonly isShort = (id: string) => id.startsWith('sd-')
+  private static readonly isSourceItem = (id: string) => id.startsWith('sf-')
 
   home() { return this.base.home() }
 
@@ -23,29 +25,39 @@ export class ShortDramaCatalog {
     return type === 'short' ? this.short.channel(query, cursor) : this.base.channel(type, query, cursor)
   }
 
-  detail(id: string) { return ShortDramaCatalog.isShort(id) ? this.short.detail(id) : this.base.detail(id) }
+  detail(id: string) {
+    if (ShortDramaCatalog.isSourceItem(id)) return this.sourceItem(id)
+    return ShortDramaCatalog.isShort(id) ? this.short.detail(id) : this.base.detail(id)
+  }
+
+  private sourceItem(id: string): Promise<MediaItem> {
+    if (!this.sourceItems) return Promise.reject(new Error('条目不存在'))
+    return this.sourceItems.detail(id)
+  }
 
   /** 播放前要拿条目本体，短剧条目只能从它自己那个片源取 */
   subject(id: string, signal?: AbortSignal) {
+    if (ShortDramaCatalog.isSourceItem(id)) return this.sourceItem(id)
     return ShortDramaCatalog.isShort(id) ? this.short.detail(id) : this.base.subject(id, signal)
   }
 
   /** 短剧没有相关推荐，宁可不显示这一栏也不凑数 */
-  related(id: string) { return ShortDramaCatalog.isShort(id) ? Promise.resolve<MediaItem[]>([]) : this.base.related(id) }
+  related(id: string) {
+    return ShortDramaCatalog.isShort(id) || ShortDramaCatalog.isSourceItem(id) ? Promise.resolve<MediaItem[]>([]) : this.base.related(id)
+  }
 
-  /** 收藏和历史里可能混着短剧，按原顺序取回，取不到的略过 */
-  async byIds(ids: string[]) {
-    if (!ids.some(ShortDramaCatalog.isShort)) return this.base.byIds(ids)
-    const short = new Map<string, MediaItem>()
-    const shortIds = ids.filter(ShortDramaCatalog.isShort)
-    await Promise.allSettled([...new Set(shortIds)].map(async id => {
-      short.set(id, await this.short.detail(id))
+  /** 收藏和历史里可能混着短剧和片源条目，按原顺序取回，取不到的略过 */
+  async byIds(ids: string[]): Promise<MediaItem[]> {
+    const local = new Map<string, MediaItem>()
+    const own = ids.filter(id => ShortDramaCatalog.isShort(id) || ShortDramaCatalog.isSourceItem(id))
+    await Promise.allSettled([...new Set(own)].map(async id => {
+      local.set(id, await this.detail(id))
     }))
-    const rest = ids.filter(id => !ShortDramaCatalog.isShort(id))
+    const rest = ids.filter(id => !local.has(id))
     const base = rest.length ? await this.base.byIds(rest) : []
-    const found = new Map(base.map(item => [item.id, item]))
+    const found = new Map<string, MediaItem>(base.map(item => [item.id, item]))
     return ids.flatMap(id => {
-      const item = found.get(id) ?? short.get(id)
+      const item = local.get(id) ?? found.get(id)
       return item ? [item] : []
     })
   }
@@ -59,7 +71,7 @@ export class ShortDramaCatalog {
   // 豆瓣专有的几个入口原样转发：影人、片单、本机片库都属于豆瓣那一侧，短剧用不到。
   /** 豆瓣元数据（别名、总集数）只对豆瓣条目有意义；短剧条目没有，问就是没有。 */
   getMetadata(id: string) {
-    return ShortDramaCatalog.isShort(id) ? undefined : this.base.getMetadata(id)
+    return ShortDramaCatalog.isShort(id) || ShortDramaCatalog.isSourceItem(id) ? undefined : this.base.getMetadata(id)
   }
   person(...args: Parameters<DoubanDataSource['person']>) { return this.base.person(...args) }
   personWorks(...args: Parameters<DoubanDataSource['personWorks']>) { return this.base.personWorks(...args) }

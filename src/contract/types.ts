@@ -232,6 +232,8 @@ export interface Settings {
   danmuColorMode?: DanmuColorMode
   /** 弹幕屏蔽词列表 */
   danmuBlockWords?: string[]
+  /** 直接搜片源（不走豆瓣条目），默认关闭 */
+  directSourceSearch?: boolean
 }
 
 export interface UserState {
