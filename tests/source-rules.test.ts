@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { extra } from '../src/copy.extra'
-import { RemoteSourceRules, parseSourceRules } from '../src/shared/source-rules'
+import { RemoteSourceRules, parseSourceRules, SOURCE_RULES_URLS } from '../src/shared/source-rules'
 import { desktopSourceRules } from '../src/main/playback/sources'
 import * as network from '../src/main/playback/network'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
@@ -144,7 +144,8 @@ it('preserves desktop environment and user-directory overrides across upgrades',
     vi.stubEnv('LUMI_SOURCE_CONFIG', '')
     await writeFile(join(dir, 'play-sources.json'), manifest)
     expect((await desktopSourceRules(dir, bundled, vi.fn()).load()).version).toBe(2)
-    expect(remote).toHaveBeenCalledOnce()
+    // 镜像是一次性全问的：慢的那个失败不代表快的那个也失败，所以每一轮都要问全部。
+    expect(remote).toHaveBeenCalledTimes(SOURCE_RULES_URLS.length)
   } finally {
     remote.mockRestore()
     vi.unstubAllEnvs()

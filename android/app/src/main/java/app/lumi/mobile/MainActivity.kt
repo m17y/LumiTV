@@ -122,12 +122,18 @@ class MainActivity : Activity() {
             val bottom = bars.bottom / density
             val left = bars.left / density
             val right = bars.right / density
+            // 系统会在 loadUrl 之前就把 insets 递过来，那时文档还不存在：
+            // documentElement 是 null，直接改它的 style 会抛
+            // "Cannot read properties of null (reading 'style')"，每启动一次记两条错误。
+            // 页面加载完成后 onPageFinished 会再应用一次，所以这里先问一句有没有文档。
             lastInsetsCss = String.format(
                 Locale.US,
-                "document.documentElement.style.setProperty('--android-sat','%.1fpx');" +
-                    "document.documentElement.style.setProperty('--android-sab','%.1fpx');" +
-                    "document.documentElement.style.setProperty('--android-sal','%.1fpx');" +
-                    "document.documentElement.style.setProperty('--android-sar','%.1fpx');",
+                "(function(){var d=document.documentElement;if(!d||!d.style)return;" +
+                    "d.style.setProperty('--android-sat','%.1fpx');" +
+                    "d.style.setProperty('--android-sab','%.1fpx');" +
+                    "d.style.setProperty('--android-sal','%.1fpx');" +
+                    "d.style.setProperty('--android-sar','%.1fpx');" +
+                    "})()",
                 top,
                 bottom,
                 left,

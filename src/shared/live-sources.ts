@@ -1,6 +1,7 @@
 import { parseLivePlaylist, parseLiveSourceManifest, splitPipeHeaders, type LiveChannel, type LiveStreamLine } from './live'
 import type { LiveCatalogue, LiveChannelView, LiveSourceView } from './api'
 import { LIVE_SOURCES_URLS } from './brand'
+import { firstAnswer } from './first-answer'
 
 /**
  * Live source bookkeeping shared by the desktop and mobile clients.
@@ -259,15 +260,12 @@ export async function applyLiveManifest(
 }
 
 async function fetchManifest(fetchText: LiveFetch): Promise<string | null> {
-  for (const url of LIVE_SOURCES_URLS) {
-    try {
-      const text = await fetchText(url)
-      if (text.trim()) return text
-    } catch {
-      // Next mirror.
-    }
-  }
-  return null
+  // 与片源清单一样同时问所有镜像：顺序试在最慢的那个上白等两三个超时。
+  return firstAnswer(LIVE_SOURCES_URLS, async url => {
+    const text = await fetchText(url)
+    if (!text.trim()) throw new Error('empty live manifest')
+    return text
+  }).catch(() => null)
 }
 
 /** The bundled manifest, read through the same parser so both paths agree on what is valid. */

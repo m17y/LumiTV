@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MediaItem } from '../src/contract/types'
 import { SOURCE_RULES_URL } from '../src/shared/source-rules'
+
+// 清单的四个镜像是同时要的，任何一个都算"拿到了清单"；测试里的假网络要认全部四个。
+const isRulesMirror = (url: string) => url.endsWith('/resources/play-sources.json')
 import { CustomRoutes } from '../src/shared/custom-routes'
 
 const mocks = vi.hoisted(() => ({
@@ -95,7 +98,7 @@ describe('MobilePlaybackService regressions', () => {
         })
         return { status: 200, url, text: '#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\n' + segmentPath + '\n#EXT-X-ENDLIST' }
       }
-      if (url === SOURCE_RULES_URL) return { status: 200, url, text: rulesManifest }
+      if (isRulesMirror(url)) return { status: 200, url, text: rulesManifest }
       throw Error('Unexpected media request')
     })
     vi.stubGlobal('fetch', async () => new Response(new Uint8Array(188).fill(0x47)))
@@ -134,7 +137,7 @@ describe('MobilePlaybackService regressions', () => {
 
   it('exposes the complete named catalogue alongside a short numbered line', async () => {
     mocks.proxyFetch.mockImplementation(async (url: string) => {
-      if (url === SOURCE_RULES_URL) return { status: 200, url, text: rulesManifest }
+      if (isRulesMirror(url)) return { status: 200, url, text: rulesManifest }
       const titles = url.includes('mixed.example') ? ['开场', '转折', '终章'] : ['第1集']
       return vodResponse(url, titles.map((title, i) => `${title}$https://media.example.org/${i + 1}.mp4`))
     })
@@ -152,7 +155,7 @@ describe('MobilePlaybackService regressions', () => {
       api: `https://s${i}.example.org/vod` }))
     const queries: string[] = []
     mocks.proxyFetch.mockImplementation(async (url: string) => {
-      if (url === SOURCE_RULES_URL) return { status: 200, url, text: JSON.stringify(config) }
+      if (isRulesMirror(url)) return { status: 200, url, text: JSON.stringify(config) }
       const api = new URL(url)
       queries.push(api.searchParams.get('wd')!)
       return vodResponse(url, api.hostname === 's6.example.org' ? ['第1集$https://media.example.org/1.mp4'] : [])
@@ -161,6 +164,28 @@ describe('MobilePlaybackService regressions', () => {
     expect(queries.slice(0, 7)).toEqual(Array(7).fill(show.title))
     expect(queries.slice(7)).toEqual(Array(6).fill('别名'))
     expect(result.list.map(entry => entry.key)).toEqual(['s6'])
+  })
+
+  it('does not re-ask an unreachable catalogue with a shorter title', async () => {
+    const config = JSON.parse(rulesManifest)
+    config.sources = [
+      { ...config.sources[0], key: 'dead', name: 'Dead', priority: 0, api: 'https://dead.example.org/api.php/provide/vod/' },
+      { ...config.sources[0], key: 'empty', name: 'Empty', priority: 1, api: 'https://empty.example.org/api.php/provide/vod/' },
+    ]
+    const asked: string[] = []
+    mocks.proxyFetch.mockImplementation(async (url: string) => {
+      if (isRulesMirror(url)) return { status: 200, url, text: JSON.stringify(config) }
+      const api = new URL(url)
+      asked.push(`${api.hostname}|${api.searchParams.get('wd')}`)
+      // 连不上的源：这次压根没给出答复。
+      if (api.hostname === 'dead.example.org') throw new Error('timeout')
+      return vodResponse(url, [])
+    })
+    await makeService(['别名']).sources(show.id, 1)
+    // 连不上的源换个更短的片名照样连不上，问一次就够了。
+    expect(asked.filter(entry => entry.startsWith('dead.example.org'))).toEqual([`dead.example.org|${show.title}`])
+    // 答了但没搜到的源值得换个片名再问一次。
+    expect(asked.filter(entry => entry.startsWith('empty.example.org'))).toHaveLength(2)
   })
 
   it('gives later imported catalogues their own timeout after waiting for a search worker', async () => {
@@ -191,7 +216,7 @@ describe('MobilePlaybackService regressions', () => {
   it('finds a work that its catalogue only lists on a later result page', async () => {
     const pages: string[] = []
     mocks.proxyFetch.mockImplementation(async (url: string) => {
-      if (url === SOURCE_RULES_URL) return { status: 200, url, text: rulesManifest }
+      if (isRulesMirror(url)) return { status: 200, url, text: rulesManifest }
       const api = new URL(url)
       pages.push(api.searchParams.get('pg')!)
       expect(api.searchParams.get('ac')).toBe('videolist')
@@ -214,7 +239,7 @@ describe('MobilePlaybackService regressions', () => {
     const config = JSON.parse(rulesManifest)
     config.sources[1].priority = 95
     mocks.proxyFetch.mockImplementation(async (url: string) => {
-      if (url === SOURCE_RULES_URL) return { status: 200, url, text: JSON.stringify(config) }
+      if (isRulesMirror(url)) return { status: 200, url, text: JSON.stringify(config) }
       return vodResponse(url, [`第1集$https://${new URL(url).host}/film.mp4`])
     })
     const now = Date.now()
@@ -231,7 +256,7 @@ describe('MobilePlaybackService regressions', () => {
 
   it.each(['full', 'short', 'wrong offset'] as const)('validates the HLS range in a %s response', async mode => {
     mocks.proxyFetch.mockImplementation(async (url: string) => {
-      if (url === SOURCE_RULES_URL) return { status: 200, url, text: rulesManifest }
+      if (isRulesMirror(url)) return { status: 200, url, text: rulesManifest }
       if (url.endsWith('.m3u8')) return { status: 200, url, text: '#EXTM3U\n#EXTINF:6,\n#EXT-X-BYTERANGE:188@32\nfile.ts\n#EXT-X-ENDLIST' }
       return vodResponse(url, url.includes('mixed.example') ? ['第1集$https://media.example.org/list.m3u8'] : [])
     })
@@ -252,7 +277,7 @@ describe('MobilePlaybackService regressions', () => {
 
   it('preserves episodeKeys for named items in mixed lists while aligning explicit episode numbers', async () => {
     mocks.proxyFetch.mockImplementation(async (url: string) => {
-      if (url === SOURCE_RULES_URL) return { status: 200, url, text: rulesManifest, headers: {} }
+      if (isRulesMirror(url)) return { status: 200, url, text: rulesManifest, headers: {} }
       if (url.startsWith('https://mixed.example.org/')) {
         return {
           status: 200,
@@ -317,7 +342,7 @@ describe('MobilePlaybackService regressions', () => {
     ].join('\n')
 
     mocks.proxyFetch.mockImplementation(async (url: string, opts?: { signal?: AbortSignal }) => {
-      if (url === SOURCE_RULES_URL) return { status: 200, url, text: rulesManifest, headers: {} }
+      if (isRulesMirror(url)) return { status: 200, url, text: rulesManifest, headers: {} }
       if (url.startsWith('https://mixed.example.org/')) {
         return {
           status: 200,

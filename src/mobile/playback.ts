@@ -343,6 +343,9 @@ export class MobilePlaybackService {
     const matched: Candidate[] = []
     const seenVod = new Set<string>()
     let failed = false
+    // 这个源这次压根没给出可用答复（连不上、超时、返回的不是 JSON）。
+    // 换个片名再问一次也不会有结果，所以不用排队重试。
+    let unreachable = false
     let detailRequests = 0
 
     const collect = async (rows: RawVod[]) => {
@@ -405,8 +408,9 @@ export class MobilePlaybackService {
       }
     } catch {
       failed = true
+      unreachable = true
     }
-    return { items: matched, failed: failed || signal.aborted }
+    return { items: matched, failed: failed || signal.aborted, unreachable: unreachable || signal.aborted }
   }
 
   private async searchSources(sources: PlaySource[], rules: SourceRules, item: MediaItem, hints: WorkHints, pool: RoutePool, onAnswer: (items: Candidate[]) => void) {
@@ -434,7 +438,9 @@ export class MobilePlaybackService {
           if (result.items.length) {
             found.set(source, result.items)
             onAnswer(result.items)
-          } else if (term + 1 < terms.length) {
+          } else if (!result.unreachable && term + 1 < terms.length) {
+            // 只有"答了但没搜到"才值得换个更短的片名再问一次；
+            // 连不上的源换片名照样连不上，重试只是把 6.5 秒的超时再花三遍。
             queue.push({ source, term: term + 1 })
           }
         } finally { slice?.dispose() }

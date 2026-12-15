@@ -5,6 +5,8 @@ import app.lumi.tv.Brand
 import app.lumi.tv.net.PublicNetwork
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -114,17 +116,31 @@ class RemoteSourceRules(
         }
     }
 
-    private suspend fun download(): String {
-        var lastError: Exception? = null
-        for (url in Brand.SOURCE_RULES_URLS) {
-            try {
-                return downloadFrom(url)
-            } catch (error: Exception) {
-                lastError = error
-                report(error.message.orEmpty())
-            }
+    /**
+     * 同时向所有镜像要清单，谁先回来用谁。
+     *
+     * 顺序试的代价在慢网络上太大：一个镜像超时就是白白等满 4.5 秒，而且慢的那个失败
+     * 并不代表快的那个也失败。并发只留第一份答案，其余立刻取消。
+     */
+    private suspend fun download(): String = coroutineScope {
+        val answers = Channel<Result<String>>(Brand.SOURCE_RULES_URLS.size)
+        val jobs = Brand.SOURCE_RULES_URLS.map { url ->
+            launch(Dispatchers.IO) { answers.send(runCatching { downloadFrom(url) }) }
         }
-        throw lastError ?: IOException("默认片源下载失败")
+        var winner: String? = null
+        var lastError: Throwable? = null
+        var remaining = Brand.SOURCE_RULES_URLS.size
+        while (remaining > 0 && winner == null) {
+            remaining -= 1
+            answers.receive()
+                .onSuccess { winner = it }
+                .onFailure { lastError = it; report(it.message.orEmpty()) }
+        }
+        jobs.forEach { it.cancel() }
+        answers.close()
+        val text = winner
+        if (text != null) return@coroutineScope text
+        throw lastError as? Exception ?: IOException("默认片源下载失败")
     }
 
     private suspend fun downloadFrom(url: String): String {

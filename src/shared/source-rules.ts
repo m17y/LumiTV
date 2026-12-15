@@ -58,6 +58,7 @@ export class RemoteSourceRules {
   private current?: SourceRules
   private flight?: Promise<SourceRules>
   private retryAt = 0
+  private failures = 0
   private stale = false
 
   get usingFallback(): boolean { return this.stale }
@@ -114,7 +115,11 @@ export class RemoteSourceRules {
       if (rules && (!best || rules.version > best.version)) best = rules
     }
     this.stale = !remote || best !== remote
-    this.retryAt = Date.now() + (remote ? 15 * 60_000 : 5_000)
+    // 失败时退避，而不是每 5 秒再撞一次：蜂窝网络上一个整月都连不上的清单，
+    // 每 5 秒重试一次只会把流量和电量烧在同一个超时上。
+    if (remote) this.failures = 0
+    else this.failures = Math.min(this.failures + 1, 6)
+    this.retryAt = Date.now() + (remote ? 15 * 60_000 : Math.min(120_000, 5_000 * 2 ** (this.failures - 1)))
     if (!best) throw new Error(extra.defaultSourcesUnavailable)
     const changed = this.current !== undefined && JSON.stringify(this.current) !== JSON.stringify(best)
     if (!this.current || changed) this.current = best

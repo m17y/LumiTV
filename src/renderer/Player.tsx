@@ -32,6 +32,12 @@ import { checkAbort } from './abort'
 const START_MS = 15_000
 /** A picture that stands still this long while nothing arrives is replaced the same way. */
 const STALL_MS = 20_000
+/**
+ * 没有横版剧照时，浏览器会去取它自带的默认海报。那个资源是 WebView/Chromium 的私有图，
+ * 在 crossOrigin="anonymous" 下过不了 CORS 检查，于是每打开一次播放器就多一条控制台错误。
+ * 给一个透明的 1×1 占位，就不会再去碰那张图。
+ */
+const BLANK_POSTER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
 // A source that could not be chosen is asked for again by itself before the viewer is told:
 // most such failures are a network that stumbled for a moment. Answers that asking again
 // cannot change (no source carries the work or the episode) are shown at once.
@@ -1210,7 +1216,7 @@ function PlayerMedia({
   const shade = <div className="player__shade" />
   const showingSourceNotice = sourceNotice === noticeKey && !error && !television
   return <Dialog.Root open={panelOpen} onOpenChange={setPanelOpen}><Shell className="player" ref={root} data-embedded={dataAttr(embedded)} data-mini={dataAttr(mini)} data-paused={dataAttr(paused)} data-waiting={dataAttr(busy && !error)} data-error={dataAttr(error)} data-idle={dataAttr(idle && !error && !busy)} onPointerDown={mobile ? undefined : wake} onFocus={wake} onKeyDown={wake}>
-    <video className="player__video" ref={video} playsInline preload="auto" crossOrigin="anonymous" poster={embedded ? undefined : (item.backdrop ?? undefined)} onClick={onVideoTap} onDoubleClick={mobile ? undefined : toggleFullscreen} />
+    <video className="player__video" ref={video} playsInline preload="auto" crossOrigin="anonymous" poster={embedded ? BLANK_POSTER : (item.backdrop ?? BLANK_POSTER)} onClick={onVideoTap} onDoubleClick={mobile ? undefined : toggleFullscreen} />
     <img className="player__handoff" ref={handoff} alt="" aria-hidden="true" />
     {mobile && shade}
     <DanmuOverlay videoRef={video} comments={danmuData?.comments} enabled={danmuEnabled && !error && !television} options={danmuOptions} mobile={mobile} mini={mini} avoidNotice={showingSourceNotice} />

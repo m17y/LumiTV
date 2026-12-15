@@ -61,7 +61,11 @@ internal class BuiltinLiveSources(
     }
 
     private fun manifestText(): String? {
+        // 镜像从两个变成四个，但总预算不跟着涨：从第一个地址开始算 9 秒，过了就不再试。
+        // 否则一个连不上的网络会把播种拖成四个超时。
+        val deadline = System.nanoTime() + 9_000_000_000L
         for (url in Brand.LIVE_SOURCES_URLS) {
+            if (System.nanoTime() >= deadline) break
             try {
                 val text = download(url)
                 if (text.isNotBlank()) return text
