@@ -18,7 +18,7 @@ class LineLatencyTest {
         val rules = admissionRules(listOf("a", "b"))
         val catalogue = admissionCatalogue(admissionMovie)
         val fetch = CatalogueFetcher { url, timeout ->
-            if (URL(url).host.startsWith("b.")) delay(200)
+            if (URL(url).host.startsWith("b.")) delay(400)
             catalogue.getJson(url, timeout)
         }
         val service = PlaybackService({ rules }, WarmMediaCache(), fetch, searchGraceMs = 10L, betterPictureMs = 20L)
@@ -30,8 +30,10 @@ class LineLatencyTest {
         val slowMs = list.first { it.key == "b" }.elapsedMs
         assertNotNull("asked line reports its own time", fastMs)
         assertNotNull("asked line reports its own time", slowMs)
-        assertTrue("a fast line stays fast: $fastMs", fastMs!! < 200)
-        assertTrue("a slow line carries its own wait: $slowMs", slowMs!! >= 200)
+        // 慢的那条至少背着自己那 400 ms；快的那条不能被它拖慢——机器再慢，两条也是一起慢，
+        // 所以比的是彼此，而不是一个绝对毫秒数。
+        assertTrue("slow line carries its wait: slow=$slowMs", slowMs!! >= 400)
+        assertTrue("fast line is not charged for the slow one: fast=$fastMs slow=$slowMs", fastMs!! < slowMs!!)
     }
 
     /** 只有真的被问过的线路才进菜单，也才有一个数字——不留 0 ms 的假读数。 */

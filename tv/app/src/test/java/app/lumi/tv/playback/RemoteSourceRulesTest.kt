@@ -9,6 +9,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -105,6 +106,8 @@ class RemoteSourceRulesTest {
         assertEquals(0, calls.get())
         legacy.writeText(manifest)
         assertEquals("Fixture", loader().load().sources.single().name)
-        assertEquals(1, calls.get())
+        // 清单是并发问所有镜像的：先到的胜出，其余立刻取消，而被取消的那几个可能已经发出了请求。
+        // 所以这里只断言"确实去问了 CDN"，断言次数会把镜像竞速的时序当成契约。
+        assertTrue(calls.get() >= 1)
     }
 }
