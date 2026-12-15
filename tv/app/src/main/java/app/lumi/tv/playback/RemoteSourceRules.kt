@@ -137,7 +137,8 @@ class RemoteSourceRules(
                 .onFailure { lastError = it; report(it.message.orEmpty()) }
         }
         jobs.forEach { it.cancel() }
-        answers.close()
+        // 不 close：取消中的子协程可能正好在 send，关掉通道会让它抛 ClosedSendChannelException，
+        // 反而把一次成功的下载变成失败。通道是局部的，随函数一起回收。
         val text = winner
         if (text != null) return@coroutineScope text
         throw lastError as? Exception ?: IOException("默认片源下载失败")
