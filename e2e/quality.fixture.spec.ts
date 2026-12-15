@@ -353,11 +353,16 @@ test('the player adds late lines and episodes while the current video keeps play
   const { page, network } = desktop
   network.state.extendedCatalogue = 'c'
   const a = network.holdCatalogue('a'), c = network.holdCatalogue('c')
+  // 已经知道的线路数。首播不再假定"只有一条"，换源补救会把探到的线路立刻收进来，
+  // 所以这里只要求迟到的目录让数量增加，不假定起始值。
+  const knownLines = () => page.evaluate(() => window.lumi.data.sources('db-2001', 1).then(value => value.list.length, () => 0))
   try {
     await openFixturePlayer(page)
-    await expect(page.getByRole('button', { name: extra.line, exact: true })).toHaveCount(0)
+    const before = await knownLines()
     const original = await page.locator('video').evaluate(v => (v as HTMLVideoElement).currentSrc)
     a(); c()
+    await expect.poll(knownLines, { timeout: 20000 }).toBeGreaterThan(before)
+    // 有两条以上线路时才提供换线入口。
     await expect(page.getByRole('button', { name: extra.line, exact: true })).toHaveCount(1)
     await clickPlayerControl(page, '选集')
     await expect(page.locator('a.ep[href="#/play/db-2001/5"]')).toBeVisible()
