@@ -107,6 +107,8 @@ data class Candidate(
     val weak: Boolean,
     val run: Int? = null,
     val defaultRules: SourceRules? = null,
+    /** 这条线路这次答了多久（毫秒）。只用来给观众看，不参与排序。 */
+    val elapsedMs: Long? = null,
 )
 
 data class RawVod(
@@ -928,10 +930,18 @@ class PlaybackService(
 
     suspend fun sources(item: MediaItem, episode: Int, hints: WorkHints = WorkHints(), complete: Boolean = false): PlaySources {
         val attempts = attempts(item, episode, hints, complete)
+        // 每条线路顺带记下它这次答了多久：观众靠这个数字判断这条线路是不是活的。
+        // 同一条线路可能命中多条记录，取最快的那次——那才是它真正的响应时间。
+        val elapsed = HashMap<String, Long>()
+        for (c in candidates(item, hints, complete).items) {
+            val ms = c.elapsedMs ?: continue
+            val before = elapsed[c.source.key]
+            if (before == null || ms < before) elapsed[c.source.key] = ms
+        }
         val seen = LinkedHashMap<String, SourceOption>()
         for (a in attempts) {
             if (!seen.containsKey(a.source.key)) {
-                seen[a.source.key] = SourceOption(a.source.key, a.source.name)
+                seen[a.source.key] = SourceOption(a.source.key, a.source.name, elapsed[a.source.key])
             }
         }
         val list = seen.values.toList()
@@ -1934,7 +1944,8 @@ class PlaybackService(
                 site.headers.mapKeys { it.key.lowercase(Locale.US) }
                     .filterKeys { it == "referer" || it == "user-agent" || it == "accept" }
             } else null
-            val asked = catalogueClock()
+            val startedAt = catalogueClock()
+            val asked = startedAt
             val sourceKey = "tvbox:${site.key}"
             return try {
                 val found = ArrayList<Candidate>()
@@ -1982,6 +1993,7 @@ class PlaybackService(
                                         dubbed = PlaybackMatchers.titleKey(fullVod.name).dubbed,
                                         weak = match.weak || fullVod.year.toIntOrNull() == null || PlaybackMatchers.classifySourceType(fullVod.typeName) == null,
                                         run = range?.let { it.last - it.first + 1 },
+                                        elapsedMs = catalogueClock() - startedAt,
                                     )
                                 )
                             }
@@ -2049,7 +2061,8 @@ class PlaybackService(
         if (enabled.isEmpty()) return@coroutineScope emptyList()
 
         suspend fun ask(source: PlaySource): List<Candidate> {
-            val asked = catalogueClock()
+            val startedAt = catalogueClock()
+            val asked = startedAt
             if (synchronized(lock) { (failures[source.key]?.until ?: 0L) > asked }) {
                 throw IllegalStateException("片源冷却中")
             }
@@ -2089,6 +2102,7 @@ class PlaybackService(
                                             weak = match.weak,
                                             run = range?.let { it.last - it.first + 1 },
                                             defaultRules = rules,
+                                            elapsedMs = catalogueClock() - startedAt,
                                         )
                                     )
                                 }

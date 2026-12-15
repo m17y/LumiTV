@@ -1637,6 +1637,13 @@ class PlayerScreen(
         loadAndStart(retry = false, fromSource = null)
     }
 
+    /** 「线路名 · 320 ms」：超过一秒改用秒，读数越小越没人愿意换算。 */
+    private fun lineLabel(name: String, elapsedMs: Long?): String = when {
+        elapsedMs == null -> name
+        elapsedMs < 1000L -> "$name · ${elapsedMs.coerceAtLeast(1)} ms"
+        else -> "$name · ${Math.round(elapsedMs / 100.0) / 10.0} s"
+    }
+
     private fun saveHistory() {
         val item = mediaItem ?: return
         val p = exoPlayer ?: return
@@ -1675,7 +1682,8 @@ class PlayerScreen(
                 count = sources.list.size
                 selected = sources.list.indexOfFirst { it.key == sources.current }
                 title = Copy.Extra.LINE
-                label = { sources.list[it].name }
+                // 线路名后面跟它这次的响应时间，跟桌面/手机上的线路菜单一致。
+                label = { index -> lineLabel(sources.list[index].name, sources.list[index].elapsedMs) }
                 pick = { index ->
                     if (index != selected) {
                         exoPlayer?.let { if (it.currentPosition > 0L) resumeAtSec = it.currentPosition / 1000.0 }

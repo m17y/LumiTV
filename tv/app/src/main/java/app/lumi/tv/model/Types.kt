@@ -188,6 +188,8 @@ data class Availability(
 data class SourceOption(
     val key: String,
     val name: String,
+    /** 这条线路这次答了多久（毫秒）。没问过就是空，界面上不编一个数字出来。 */
+    val elapsedMs: Long? = null,
 )
 
 data class PlaySources(
