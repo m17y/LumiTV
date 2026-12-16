@@ -1,5 +1,5 @@
 import { copyFileSync, cpSync, mkdirSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import cascadeLayers from '@csstools/postcss-cascade-layers'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -11,6 +11,7 @@ const outDir = resolve(rootDir, 'dist-mobile')
 
 const BUNDLED_RESOURCES = [
   'live-sources.json',
+  'live/curated.m3u',
   'play-sources.json',
   'rule-calibration.json',
   'search-initials.json',
@@ -37,7 +38,9 @@ function copyMobileResources(): Plugin {
       for (const file of [
         ...BUNDLED_RESOURCES, 'third-party-sources.txt', 'LICENSE-lucide.txt', 'LICENSE-pinyin-pro.txt',
       ]) {
-        copyFileSync(resolve(rootDir, 'resources', file), resolve(target, file))
+        const to = resolve(target, file)
+        mkdirSync(dirname(to), { recursive: true })
+        copyFileSync(resolve(rootDir, 'resources', file), to)
       }
     },
   }

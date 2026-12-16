@@ -95,3 +95,31 @@ describe('live TV on the phone', () => {
     await expect(service.stream('gone', 0)).rejects.toThrow()
   })
 })
+
+describe('the packaged live playlist', () => {
+  it('fills the channel list with the network completely down', async () => {
+    const { readFileSync } = await import('node:fs')
+    const manifest = readFileSync(new URL('../resources/live-sources.json', import.meta.url), 'utf8')
+    const curated = readFileSync(new URL('../resources/live/curated.m3u', import.meta.url), 'utf8')
+    mocks.storageRead.mockResolvedValue(null)
+    // 一个字节都出不去：蜂窝上就是这个样子。
+    mocks.proxyFetch.mockRejectedValue(new Error('NO_NETWORK'))
+    const realFetch = globalThis.fetch
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/resources/live-sources.json')) return new Response(manifest, { status: 200 })
+      if (url.endsWith('/resources/live/curated.m3u')) return new Response(curated, { status: 200 })
+      throw new Error('NO_NETWORK ' + url)
+    }) as typeof globalThis.fetch
+    try {
+      const service = new MobileLiveService()
+      await service.refresh()
+      const catalogue = await service.catalogue()
+      // 清单里的频道全在这儿，一个不少。
+      expect(catalogue.channels.length).toBeGreaterThan(50)
+      expect(catalogue.channels.every(channel => channel.name.length > 0)).toBe(true)
+    } finally {
+      globalThis.fetch = realFetch
+    }
+  })
+})

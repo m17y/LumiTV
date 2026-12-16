@@ -93,6 +93,13 @@ npm run check:rules
 npm test
 ```
 
+内置直播源里的「精选 · 手机蜂窝可用」是本仓库自己维护的清单（`resources/live/curated.m3u`）：
+只收 https 线路，且每一路在生成时都拉过播放列表和第一片切片。上游清单变了就重新生成一次：
+
+```bash
+npm run live:curate -- --write   # 不带 --write 只打印统计，不覆盖文件
+```
+
 > macOS 上如果 shell 里带 `ELECTRON_RUN_AS_NODE=1`，需先 `unset ELECTRON_RUN_AS_NODE` 再 `npm run dev`，否则 Electron 会退化为纯 Node 启动并崩溃。
 
 发版规范与品牌资源清单见 [RELEASING.md](RELEASING.md)。

@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { readFile, rename, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import { getText } from '../playback/network'
 import type { LiveApi, LiveCatalogue, LiveChannelView, LiveSourceView, LiveStream } from '../../shared/api'
-import { liveFormatOf, type LiveChannel } from '../../shared/live'
+import { bundledLiveAsset, liveFormatOf, type LiveChannel } from '../../shared/live'
 import {
   activeSourceOf, LiveCatalogueCache, LIVE_STATE_VERSION, liveCatalogueOf, liveSourceViews, loadLiveChannels,
   liveStreamOf, parseLiveState, seedLiveSources, serializeLiveState, withSourceAdded, withSourceEnabled,
@@ -68,7 +69,7 @@ export class DesktopLiveService implements LiveApi {
 
   private async channelsOf(source: LiveSourceRecord, signal?: AbortSignal): Promise<LiveChannel[]> {
     try {
-      const { channels, text } = await loadLiveChannels(source, url => fetchText(url), signal)
+      const { channels, text } = await loadLiveChannels(source, url => this.readText(url), signal)
       await this.remember(source, channels, text)
       return channels
     } catch (error) {
@@ -97,9 +98,17 @@ export class DesktopLiveService implements LiveApi {
     return readFile(this.bundled, 'utf8')
   }
 
+  /** 包内地址就地读（蜂窝上没有网络也要能出频道表），其余照常走网络。 */
+  private async readText(url: string): Promise<string> {
+    const asset = bundledLiveAsset(url)
+    if (!asset) return fetchText(url)
+    if (!this.bundled) throw new Error('没有内置直播清单')
+    return readFile(join(dirname(this.bundled), asset), 'utf8')
+  }
+
   async refresh(): Promise<LiveSourceView[]> {
     await this.load()
-    const seeded = await seedLiveSources(this.state, url => fetchText(url), () => randomUUID(), this.readBundled)
+    const seeded = await seedLiveSources(this.state, url => this.readText(url), () => randomUUID(), this.readBundled)
     if (seeded.changed || seeded.state.seededVersion !== this.state.seededVersion) {
       await this.commit(seeded.state)
       this.cache.forget()

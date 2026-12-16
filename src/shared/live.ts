@@ -38,6 +38,21 @@ export type ParsedLivePlaylist = { channels: LiveChannel[]; groups: LiveChannelG
 
 const UNGROUPED = '未分组'
 
+/**
+ * 安装包里自带的那份直播清单（`resources/` 下的相对路径）。
+ *
+ * 手机蜂窝上，远端清单本身就可能一个都拉不下来——那时候有再好的频道也白搭。
+ * 这种地址一律就地读，不产生任何网络请求。
+ */
+export const BUNDLED_LIVE_PREFIX = 'lumi://bundled/'
+
+export function bundledLiveAsset(url: string): string | null {
+  if (!url.startsWith(BUNDLED_LIVE_PREFIX)) return null
+  const path = url.slice(BUNDLED_LIVE_PREFIX.length)
+  if (!/^[a-z0-9][a-z0-9/_.-]*$/i.test(path) || path.includes('..')) return null
+  return path
+}
+
 export function looksLikeM3u(text: string): boolean {
   const head = text.replace(/^\uFEFF/, '').trimStart()
   return /^#EXTM3U/i.test(head) || /#EXTINF/i.test(head)
@@ -429,7 +444,8 @@ export function parseLiveSourceManifest(text: string): LiveSourceManifest {
     const urls = (Array.isArray(row.urls) ? row.urls : typeof row.url === 'string' ? [row.url] : [])
       .filter((url): url is string => typeof url === 'string')
       .map(url => url.trim())
-      .filter(url => /^https?:\/\//i.test(url))
+      // 包内地址（lumi://bundled/…）和远端 http(s) 地址一样是「能取到清单的地方」。
+      .filter(url => /^https?:\/\//i.test(url) || bundledLiveAsset(url) !== null)
     if (!key || !name || !urls.length || seen.has(key)) continue
     seen.add(key)
     sources.push({

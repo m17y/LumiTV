@@ -1,5 +1,5 @@
 import type { LiveApi, LiveCatalogue, LiveChannelView, LiveSourceView, LiveStream } from '../shared/api'
-import { liveFormatOf, type LiveChannel } from '../shared/live'
+import { bundledLiveAsset, liveFormatOf, type LiveChannel } from '../shared/live'
 import {
   activeSourceOf, LIVE_STATE_VERSION, LiveCatalogueCache, liveCatalogueOf, liveSourceViews, loadLiveChannels,
   liveStreamOf, parseLiveState, seedLiveSources, serializeLiveState, withSourceAdded, withSourceEnabled,
@@ -16,6 +16,13 @@ function newId(): string {
 }
 
 async function fetchText(url: string): Promise<string> {
+  const asset = bundledLiveAsset(url)
+  if (asset) {
+    // 包里的清单：和页面同一个源，直接取，一个字节的网络都不需要。
+    const response = await fetch('./resources/' + asset)
+    if (!response.ok) throw new Error('内置直播清单读取失败 HTTP ' + response.status)
+    return response.text()
+  }
   const result = await proxyFetch(url, { timeoutMs: 15_000, publicOnly: true })
   return result.text
 }

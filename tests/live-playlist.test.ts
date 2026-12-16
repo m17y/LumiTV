@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  expandProxyLiveUrl, looksLikeM3u, looksLikeTxt, mergeLivePlaylists,
+  bundledLiveAsset, expandProxyLiveUrl, looksLikeM3u, looksLikeTxt, mergeLivePlaylists,
   parseLivePlaylist, parseLiveSourceManifest, parseM3u, parseTxt, primaryLiveUrl, splitPipeHeaders,
 } from '../src/shared/live'
 
@@ -156,7 +156,15 @@ describe('built-in live source manifest', () => {
       expect(source.key).toBeTruthy()
       expect(source.name).toBeTruthy()
       expect(source.urls.length).toBeGreaterThan(0)
-      for (const url of source.urls) expect(url).toMatch(/^https:\/\//)
+      // 只有「精选」可以有包内地址（离线也能出频道表），其余必须是远端 https。
+      for (const url of source.urls) {
+        if (bundledLiveAsset(url)) {
+          expect(source.key).toBe('curated-https')
+          expect(url).toBe('lumi://bundled/live/curated.m3u')
+          continue
+        }
+        expect(url).toMatch(/^https:\/\//)
+      }
     }
   })
 
@@ -209,3 +217,40 @@ describe('built-in live source manifest', () => {
     expect(manifest.sources.map(source => [source.key, source.enabled])).toEqual([['on', true], ['off', false]])
   })
 })
+
+describe('curated live playlist', () => {
+  it('ships only https streams the phone can actually open', async () => {
+    const { readFileSync } = await import('node:fs')
+    const text = readFileSync(new URL('../resources/live/curated.m3u', import.meta.url), 'utf8')
+    const parsed = parseLivePlaylist(text)
+    // 手机蜂窝上 http:// + 裸 IP 那一类基本不通，这份清单只收 https。
+    expect(parsed.channels.length).toBeGreaterThan(50)
+    for (const channel of parsed.channels) {
+      expect(channel.name).toBeTruthy()
+      expect(channel.lines.length).toBeGreaterThan(0)
+      for (const line of channel.lines) expect(line.url).toMatch(/^https:\/\//)
+    }
+    // 上游清单里的地址常带 `...m3u8$标记`，这种拼过的地址一定拉不到。
+    const urls = parsed.channels.flatMap(channel => channel.lines.map(line => line.url))
+    expect(new Set(urls).size).toBe(urls.length)
+    for (const url of urls) expect(url).not.toMatch(/[\s$『』]/)
+  })
+
+  it('is the first source in the built-in manifest', async () => {
+    const { readFileSync } = await import('node:fs')
+    const manifest = parseLiveSourceManifest(readFileSync(new URL('../resources/live-sources.json', import.meta.url), 'utf8'))
+    expect(manifest.sources[0]!.key).toBe('curated-https')
+    expect(manifest.sources[0]!.urls.some(url => url.endsWith('/resources/live/curated.m3u'))).toBe(true)
+  })
+})
+
+
+describe('bundled live playlist', () => {
+  it('only accepts package-relative paths, never a way out of resources/', () => {
+    expect(bundledLiveAsset('lumi://bundled/live/curated.m3u')).toBe('live/curated.m3u')
+    expect(bundledLiveAsset('https://example.org/a.m3u')).toBeNull()
+    expect(bundledLiveAsset('lumi://bundled/../../etc/passwd')).toBeNull()
+    expect(bundledLiveAsset('lumi://bundled/')).toBeNull()
+  })
+})
+
