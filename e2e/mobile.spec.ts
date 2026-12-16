@@ -1607,10 +1607,12 @@ test('mobile direct source search stays off by default, then reports each route 
 test('the phone player keeps the network readout in its corner', async ({ page, browserName }) => {
   const { files } = await mobileFixture(page, browserName === 'webkit' ? 'ios' : 'android')
   // 取样走本机代理；给它一小片真字节，读数才有真数字。
+  const probed: string[] = []
   await page.route(origin + '/__lumi/fetch', route => {
-    const payload = route.request().postDataJSON() as { headers?: Record<string, string> }
+    const payload = route.request().postDataJSON() as { url: string; headers?: Record<string, string> }
     const range = payload.headers?.Range
     if (!range) return route.fallback()
+    probed.push(payload.url)
     const size = Number(/-(\d+)$/.exec(range)?.[1] ?? 0) + 1
     return route.fulfill({
       status: 206,
@@ -1634,4 +1636,8 @@ test('the phone player keeps the network readout in its corner', async ({ page, 
   expect(box!.x + box!.width).toBeGreaterThan(frame!.x + frame!.width * 0.6)
   expect(box!.y + box!.height).toBeGreaterThan(frame!.y + frame!.height * 0.55)
   if (barBox) expect(box!.y + box!.height).toBeLessThanOrEqual(barBox.y + 1)
+
+  // 读数要量的是线路，不是本机代理这一次往返。
+  expect(probed.length).toBeGreaterThan(0)
+  expect(probed.filter(url => url.includes('127.0.0.1'))).toEqual([])
 })

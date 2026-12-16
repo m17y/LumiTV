@@ -36,6 +36,7 @@ import { align } from '../shared/rules/switch-alignment'
 import type { AlignInput, AlignmentResult, SourceHealthGlobalView, SourceHealthSnapshot } from '../shared/rules/types'
 import type { AlignmentConfig, BudgetConfig, BufferConfig } from '../shared/rules/config'
 import { getNativeConfigSync, proxyFetch, proxyImageUrl, proxyMediaUrl, registerPlaylist } from './native-bridge'
+import { rememberNetTarget, upstreamTarget } from './netmeter'
 import { nativeMediaUrl } from '../shared/tvbox-service'
 import { readRoute } from './custom-routes'
 import type { LocalSpiders } from '../shared/local-spiders'
@@ -876,8 +877,9 @@ export class MobilePlaybackService {
     const tags = lines.slice(0, first)
     const duration = tags.find(line => line.startsWith('#EXTINF:'))?.slice(8).split(',')[0]
     const range = tags.find(line => line.startsWith('#EXT-X-BYTERANGE:'))
+    const firstMediaLine = lines[first]!
     return {
-      firstMedia: lines[first]!,
+      firstMedia: firstMediaLine,
       mediaRange: range ? hlsFirstByteRange(range.slice('#EXT-X-BYTERANGE:'.length)) : undefined,
       mediaSeconds: duration ? Number(duration) : undefined,
       format: 'hls',
@@ -914,6 +916,8 @@ export class MobilePlaybackService {
           localPlaylistUrl = await registerPlaylist(['#EXTM3U', header, ...trackLines, hlsTag('STREAM-INF', master.stream), localPlaylistUrl].join('\n'), publishSignal)
         }
 
+        // 原生播放拿到的是这份注册过的列表，原地址只剩在这里：读数要量线路，不是量本机代理。
+        rememberNetTarget(localPlaylistUrl, upstreamTarget(firstMediaLine))
         return {
           url: localPlaylistUrl,
           ...sourceFields,
