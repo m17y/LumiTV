@@ -11,7 +11,7 @@
 - **电视直播**：内置央卫视 / 卫视频道直播源（清单远端更新），桌面、手机、电视三端都能看；分组切换，线路失效自动换线，并回退到备用源的同名频道
 - **多片源**：同一部影片多线路自动切换，支持影片级 / 资源级优先级与失效降级
 - **播放器**：内置播放器，支持 HLS、倍速、选集、章节、跳过片头片尾
-- **弹幕**：可从 B 站 / 腾讯 / 爱奇艺 / 优酷 / 芒果 拉取弹幕并叠加
+- **弹幕**：可从 B 站 / 腾讯 / 爱奇艺 / 优酷 / 芒果 拉取弹幕并叠加。开启后进播放器就自动匹配，不用手动搜；在一部剧里挑过的弹幕源会跟着这部剧的每一集，换集不用重挑
 - **TV 遥控器适配**：Leanback 启动器、焦点导航、Android TV 原生界面
 - **局域网投送**：手机扫电视上的二维码即可推送片源配置
 
@@ -42,10 +42,16 @@
 
 **默认线路清单是动态下发的**，不需要发版即可全网生效：
 
+**四个镜像同时发问，谁先答用谁**——顺序重试在移动网络上一个超时就是白等 4.5 秒，
+而慢的那个失败并不代表快的也失败：
+
 ```
-启动 → ① raw.githubusercontent.com/<repo>/<branch>/resources/play-sources.json
-      → ② cdn.jsdelivr.net/gh/<repo>@<branch>/resources/play-sources.json
-      → ③ 安装包内置的 resources/play-sources.json（离线兜底）
+启动 → 并发请求
+      ① raw.githubusercontent.com/<repo>/<branch>/resources/play-sources.json
+      ② cdn.jsdelivr.net/gh/<repo>@<branch>/resources/play-sources.json
+      ③ fastly.jsdelivr.net/gh/<repo>@<branch>/resources/play-sources.json
+      ④ gh-proxy.com/<直接地址>
+    → 全部失败才回落到安装包内置的 resources/play-sources.json（离线兜底）
 ```
 
 改清单只需编辑 `resources/play-sources.json` 并推送到 `main` 分支。
