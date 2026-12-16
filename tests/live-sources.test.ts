@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   applyLiveManifest, activeSourceOf, EMPTY_LIVE_STATE, LiveCatalogueCache, liveCatalogueOf, liveSourceViews,
-  liveStreamOf, loadLiveChannels, parseLiveState, seedLiveSources, serializeLiveState, withSourceAdded,
+  liveStreamOf, loadLiveChannels, newerLiveManifest, parseLiveState, seedLiveSources, serializeLiveState, withSourceAdded,
   withSourceEnabled, withSourceLoaded, withSourceRemoved, withSourceSelected,
   type LiveSourceRecord, type LiveSourceState,
 } from '../src/shared/live-sources'
@@ -284,17 +284,33 @@ describe('the manifest that ships inside the app', () => {
     expect(result.state.seededVersion).toBe(7)
   })
 
-  it('never asks for the packaged list while the remote one answers', async () => {
+  it('keeps the remote list when it is the newer one', async () => {
     // 清单地址返回远端清单，播放列表地址返回频道表；其余（镜像）当它挂了。
     const fetchText = vi.fn(async (url: string) => {
       if (url === 'http://mirror.test/a.m3u') return PLAYLIST
       if (url.endsWith('live-sources.json')) return MANIFEST
       throw new Error('offline')
     })
+    // 包里那份比远端还旧：CDN 缓存还没刷，这时候不该拿旧的顶掉新的。
+    const bundled = vi.fn(async () => JSON.stringify({
+      version: 1,
+      sources: [{ key: 'stale', name: '旧源', enabled: true, urls: ['http://stale.test/a.m3u'] }],
+    }))
+    const result = await seedLiveSources({ ...EMPTY_LIVE_STATE }, fetchText, () => 'new-1', bundled)
+    expect(bundled).toHaveBeenCalled()
+    expect(result.state.sources.map(entry => entry.builtin)).toEqual(['cctv'])
+  })
+
+  it('prefers the packaged list when the CDN is still serving an older one', async () => {
+    const fetchText = vi.fn(async (url: string) => {
+      if (url === 'http://mirror.test/a.m3u') return PLAYLIST
+      if (url === 'http://packed.test/a.m3u') return PLAYLIST
+      if (url.endsWith('live-sources.json')) return MANIFEST
+      throw new Error('offline')
+    })
     const bundled = vi.fn(async () => BUNDLED)
     const result = await seedLiveSources({ ...EMPTY_LIVE_STATE }, fetchText, () => 'new-1', bundled)
-    expect(bundled).not.toHaveBeenCalled()
-    expect(result.state.sources.map(entry => entry.builtin)).toEqual(['cctv'])
+    expect(result.state.sources.map(entry => entry.builtin)).toEqual(['packed'])
   })
 
   it('stays quiet when the packaged list is missing too', async () => {
@@ -305,3 +321,19 @@ describe('the manifest that ships inside the app', () => {
     expect(result.state.sources).toEqual([])
   })
 })
+
+describe('choosing between the remote manifest and the packaged one', () => {
+  const manifest = (version: number) => JSON.stringify({ version, sources: [{ key: 'k' + version, name: '源' + version, urls: ['https://e.example/a.m3u'] }] })
+
+  it('takes whichever is newer, because a CDN can serve a stale @main for hours', async () => {
+    expect(newerLiveManifest(manifest(4), manifest(5))).toBe(manifest(5))
+    expect(newerLiveManifest(manifest(6), manifest(5))).toBe(manifest(6))
+    expect(newerLiveManifest(manifest(5), manifest(5))).toBe(manifest(5))
+    expect(newerLiveManifest(null, manifest(5))).toBe(manifest(5))
+    expect(newerLiveManifest(manifest(4), null)).toBe(manifest(4))
+    expect(newerLiveManifest(null, null)).toBeNull()
+    // 坏掉的一份不算数
+    expect(newerLiveManifest('not json', manifest(5))).toBe(manifest(5))
+  })
+})
+

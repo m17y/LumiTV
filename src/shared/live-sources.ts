@@ -186,9 +186,31 @@ export async function seedLiveSources(
   bundled?: () => Promise<string>,
 ): Promise<{ state: LiveSourceState; changed: boolean }> {
   // GitHub 拉不到（国内很常见）时退回包里那份，否则直播页在第一次启动就是空的。
-  const manifestText = (await fetchManifest(fetchText)) ?? (bundled ? await bundled().catch(() => null) : null)
+  // 两份都拿到时取 version 大的：CDN 对 @main 有长达十几小时的缓存，刚加进清单的源
+  // 常常在远端还是旧版本，只看远端会让新源晚半天才出现。
+  const [remote, local] = await Promise.all([
+    fetchManifest(fetchText),
+    bundled ? bundled().catch(() => null) : Promise.resolve(null),
+  ])
+  const manifestText = newerLiveManifest(remote, local)
   if (!manifestText) return { state, changed: false }
   return applyLiveManifest(state, manifestText, fetchText, newId)
+}
+
+function liveManifestVersion(text: string | null): number {
+  if (!text) return -1
+  try {
+    return parseLiveSourceManifest(text).version
+  } catch {
+    return -1
+  }
+}
+
+/** 两份清单都在手时用哪份：版本大的那份，版本一样就用远端的（它更新得比发版快）。 */
+export function newerLiveManifest(remote: string | null, local: string | null): string | null {
+  if (!remote) return local
+  if (!local) return remote
+  return liveManifestVersion(local) > liveManifestVersion(remote) ? local : remote
 }
 
 /** The seeding step itself, given a manifest already in hand. */
