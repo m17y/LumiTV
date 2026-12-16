@@ -416,6 +416,11 @@ export type LiveSourceSpec = {
   enabled: boolean
   priority: number
   urls: string[]
+  /**
+   * 清单推荐默认用这一档。它出现（也就是清单版本升级）的那一次会把当前源切成它——
+   * 老用户的列表里躺着上一版挑的源，不给这个信号就永远看不到新的一份。
+   */
+  fallback?: boolean
 }
 
 export type LiveSourceManifest = { version: number; sources: LiveSourceSpec[] }
@@ -454,6 +459,7 @@ export function parseLiveSourceManifest(text: string): LiveSourceManifest {
       enabled: row.enabled !== false,
       priority: Number.isFinite(Number(row.priority)) ? Number(row.priority) : 0,
       urls: [...new Set(urls)],
+      ...(row.default === true || row.fallback === true ? { fallback: true } : {}),
     })
   }
   if (!sources.length) throw new Error('直播源清单里没有可用条目')

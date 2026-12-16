@@ -337,3 +337,31 @@ describe('choosing between the remote manifest and the packaged one', () => {
   })
 })
 
+
+describe('the recommended source', () => {
+  it('replaces whatever the list had picked, but only when the manifest brings it in', async () => {
+    const playlist = ['#EXTM3U', '#EXTINF:-1,一台', 'https://one.test/a.m3u8'].join(String.fromCharCode(10))
+    const fetchText = vi.fn(async () => playlist)
+    const manifest = JSON.stringify({
+      version: 9,
+      sources: [
+        { key: 'old', name: '老源', url: 'https://old.test/a.m3u' },
+        { key: 'new', name: '新源', url: 'https://new.test/a.m3u', default: true },
+      ],
+    })
+    const before: LiveSourceState = {
+      ...EMPTY_LIVE_STATE,
+      sources: [{ id: 'old-id', name: '老源', url: 'https://old.test/a.m3u', channelCount: 1, groupCount: 1, enabled: true, builtin: 'old' }],
+      activeId: 'old-id',
+      seededVersion: 8,
+    }
+    const seeded = await applyLiveManifest(before, manifest, fetchText, () => 'new-id')
+    expect(seeded.state.activeId).toBe('new-id')
+
+    // 再跑一次同样的清单：没有新东西进来，用户自己选的那条不该被抢走。
+    const again = await applyLiveManifest({ ...seeded.state, activeId: 'old-id' }, manifest, fetchText, () => 'other')
+    expect(again.changed).toBe(false)
+    expect(again.state.activeId).toBe('old-id')
+  })
+})
+

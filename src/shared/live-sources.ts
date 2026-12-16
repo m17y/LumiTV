@@ -232,6 +232,8 @@ export async function applyLiveManifest(
   const attempted = new Set(state.attempted)
   const sources = [...state.sources]
   let changed = false
+  /** 清单这次新加的「推荐档」；老用户的列表里是上一版挑的源，有了它才会跟着换。 */
+  let promoted: string | undefined
   for (const spec of manifest.sources) {
     if (!spec.enabled) continue
     if (spec.urls.some(url => known.has(url))) continue
@@ -254,6 +256,7 @@ export async function applyLiveManifest(
         })
         known.add(url)
         changed = true
+        if (spec.fallback) promoted = sources[sources.length - 1]!.id
         break
       } catch {
         // Try the next mirror; a dead one must not cost the viewer the whole list.
@@ -266,9 +269,11 @@ export async function applyLiveManifest(
   const kept = sources.filter(source => !source.builtin || liveKeys.has(source.builtin))
   if (kept.length !== sources.length) changed = true
 
-  const activeId = kept.some(source => source.id === state.activeId && source.enabled)
-    ? state.activeId
-    : kept.find(source => source.enabled)?.id
+  const activeId = promoted && kept.some(source => source.id === promoted && source.enabled)
+    ? promoted
+    : kept.some(source => source.id === state.activeId && source.enabled)
+      ? state.activeId
+      : kept.find(source => source.enabled)?.id
   return {
     state: {
       ...state,

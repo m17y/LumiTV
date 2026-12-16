@@ -149,8 +149,9 @@ async function mobileFixture(page: Page, platform: 'android' | 'ios' | 'ipados',
         return route.fulfill({ body: '#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXTINF:10,\nsegment.ts\n#EXT-X-ENDLIST\n' })
       }
       if (upstream.href === 'https://raw.githubusercontent.com/m17y/LumiTV/main/resources/live-sources.json') {
-        return route.fulfill({ json: { version: 1, sources: [{
-          key: 'fixture-live', name: '回归直播源', priority: 10,
+        // 版本要比包里那份高：远端清单才会赢，夹具里这些台才出得来。
+        return route.fulfill({ json: { version: 999, sources: [{
+          key: 'fixture-live', name: '回归直播源', priority: 10, default: true,
           urls: ['https://live.example.org/list.m3u'],
         }] } })
       }
