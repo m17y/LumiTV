@@ -157,52 +157,66 @@ final class LocalProxyServer {
     try publicRoutes.start()
     publicTextSession = publicRoutes.makeSession(resourceTimeout: 15)
     publicMediaSession = publicRoutes.makeSession(resourceTimeout: 3600)
-    let params = NWParameters.tcp
-    params.allowLocalEndpointReuse = true
-    params.requiredLocalEndpoint = NWEndpoint.hostPort(host: .ipv4(.loopback), port: .any)
+    // 模拟器和拥挤的 CI 机器上，监听器偶尔会先停在 .waiting 再走到 .ready，
+    // 一次 5 秒的等待太短——失败一次就把整轮测试炸掉。这里给它更长的窗口，
+    // 并在一张监听器始终起不来时换一张重试。
+    var lastError: Error?
+    for attempt in 0..<3 {
+      let params = NWParameters.tcp
+      params.allowLocalEndpointReuse = true
+      params.requiredLocalEndpoint = NWEndpoint.hostPort(host: .ipv4(.loopback), port: .any)
 
-    let nwListener = try NWListener(using: params)
-    let readySem = DispatchSemaphore(value: 0)
-    var startError: Error?
-
-    nwListener.stateUpdateHandler = { [weak self] state in
-      switch state {
-      case .ready:
-        if let actualPort = nwListener.port?.rawValue {
-          self?.port = actualPort
+      let nwListener = try NWListener(using: params)
+      let readySem = DispatchSemaphore(value: 0)
+      // 只认第一次终结信号：.ready 之后不会再被 .failed 改掉。
+      var settled = false
+      var startError: Error?
+      // .waiting 只是还没拿到可用的网络路径，监听器仍然可能变成就绪；不能当失败处理。
+      nwListener.stateUpdateHandler = { [weak self] state in
+        switch state {
+        case .ready:
+          if let actualPort = nwListener.port?.rawValue {
+            self?.port = actualPort
+          }
+          guard !settled else { return }
+          settled = true
+          readySem.signal()
+        case .failed(let error):
+          guard !settled else { return }
+          settled = true
+          startError = error
+          readySem.signal()
+        default:
+          break
         }
-        readySem.signal()
-      case .failed(let error):
-        startError = error
-        readySem.signal()
-      default:
-        break
       }
-    }
 
-    nwListener.newConnectionHandler = { [weak self] connection in
-      self?.handleConnection(connection)
-    }
+      nwListener.newConnectionHandler = { [weak self] connection in
+        self?.handleConnection(connection)
+      }
 
-    self.listener = nwListener
-    nwListener.start(queue: queue)
+      self.listener = nwListener
+      nwListener.start(queue: queue)
 
-    if readySem.wait(timeout: .now() + 5) == .timedOut {
+      // 第一次多给点余量；最后一轮再放宽，覆盖模拟器冷启动的情况。
+      _ = readySem.wait(timeout: .now() + (attempt == 2 ? 15 : 8))
+      if let err = startError {
+        lastError = err
+      } else if port != 0 {
+        return port
+      } else {
+        lastError = NSError(domain: "LocalProxyServer", code: -1, userInfo: [NSLocalizedDescriptionKey: "Timed out starting loopback proxy"])
+      }
       nwListener.cancel()
-      stop()
-      throw NSError(domain: "LocalProxyServer", code: -1, userInfo: [NSLocalizedDescriptionKey: "Timed out starting loopback proxy"])
+      self.listener = nil
+      port = 0
     }
-    if let err = startError {
-      nwListener.cancel()
-      stop()
-      throw err
-    }
-    guard port != 0 else {
-      nwListener.cancel()
-      stop()
-      throw NSError(domain: "LocalProxyServer", code: -2, userInfo: [NSLocalizedDescriptionKey: "Failed to bind loopback port"])
-    }
-    return port
+    publicRoutes.stop()
+    publicTextSession?.invalidateAndCancel()
+    publicMediaSession?.invalidateAndCancel()
+    publicTextSession = nil
+    publicMediaSession = nil
+    throw lastError ?? NSError(domain: "LocalProxyServer", code: -1, userInfo: [NSLocalizedDescriptionKey: "Timed out starting loopback proxy"])
   }
 
   func stop() {
