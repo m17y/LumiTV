@@ -18,6 +18,8 @@ const SKIP_KEYWORDS = ['中配版', '抢先看', '非正片', '解读', '揭秘'
 const YOUKU_SALT = 'MkmC9SoIw6xCkSKHhJ7b5D2r51kBiREr'
 const YOUKU_APP_KEY = '24679788'
 const YOUKU_CLIENT_ID = '53e6cc67237fc59a'
+/** 优酷的 show_id 是 20 位小写十六进制；带替换字符的 id 一定是坏数据。 */
+const YOUKU_SHOW_ID = /^[0-9a-f]{20}$/
 
 function generateLocalCna(): string {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
@@ -101,6 +103,9 @@ export async function searchYouku(keyword: string, signal?: AbortSignal): Promis
       const cd = comp.commonData
       if (!cd?.showId || !cd.titleDTO?.displayName || seen.has(cd.showId)) continue
       if (cd.isYouku !== 1 && cd.hasYouku !== 1) continue
+      // Youku 的搜索偶尔会吐一个坏掉的 showId：字段里混进了 U+FFFD 替换字符，
+      // 分集接口对它永远返回 0 集，这条线路就成了"有结果但永远没弹幕"的死项。
+      if (!YOUKU_SHOW_ID.test(String(cd.showId))) continue
       const rawTitle = cd.titleDTO.displayName
       if (SKIP_KEYWORDS.some(k => rawTitle.includes(k))) continue
       const title = rawTitle.replace(/<[^>]+>/g, '').replace(/【.+?】/g, '').trim().replace(/:/g, '：')

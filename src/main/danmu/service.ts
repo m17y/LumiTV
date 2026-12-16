@@ -32,6 +32,10 @@ const DEFAULT_ADAPTERS: Record<DanmuPlatform, ProviderAdapter> = {
   bilibili: { platform: 'bilibili', search: searchBilibili, episodes: getBilibiliEpisodes, comments: fetchBilibiliComments },
 }
 
+/** One search can answer with candidates that lead nowhere; keep looking but stay bounded. */
+const MAX_CANDIDATES_TRIED = 8
+const TRY_BUDGET_MS = 12_000
+const DEAD_LIST_TTL_MS = 90_000
 const MAX_EPISODE_CACHE = 8
 const MAX_SEARCH_CACHE = 24
 const MAX_EPISODE_LIST_CACHE = 24
@@ -89,6 +93,7 @@ export class DanmuService {
   private readonly episodeCache = new Map<string, CacheEntry<DanmuFetchResult>>()
   private readonly searchCache = new Map<string, CacheEntry<DanmuCandidate[]>>()
   private readonly episodeListCache = new Map<string, CacheEntry<DanmuEpisodeLink[]>>()
+  private readonly deadListCache = new Map<string, number>()
   private readonly candidateIndex = new Map<string, CacheEntry<DanmuCandidate>>()
   private readonly inflight = new Map<string, AbortController>()
   private readonly adapters: Record<DanmuPlatform, ProviderAdapter>
@@ -116,6 +121,7 @@ export class DanmuService {
     this.episodeCache.clear()
     this.searchCache.clear()
     this.episodeListCache.clear()
+    this.deadListCache.clear()
     this.candidateIndex.clear()
   }
 
@@ -162,9 +168,13 @@ export class DanmuService {
   private async getCandidateEpisodes(candidate: DanmuCandidate, signal?: AbortSignal): Promise<DanmuEpisodeLink[]> {
     const cached = lruGet(this.episodeListCache, candidate.id)
     if (cached) return cached
+    // 一条线路要是连分集都问不出来，短时间内别再问它一遍：每换一集都白等几百毫秒。
+    const dead = this.deadListCache.get(candidate.id)
+    if (dead !== undefined && dead > Date.now()) return []
     const links = await this.adapters[candidate.platform].episodes(candidate, signal)
-    if (!signal?.aborted && links.length) {
-      lruSet(this.episodeListCache, candidate.id, links, MAX_EPISODE_LIST_CACHE)
+    if (!signal?.aborted) {
+      if (links.length) lruSet(this.episodeListCache, candidate.id, links, MAX_EPISODE_LIST_CACHE)
+      else this.deadListCache.set(candidate.id, Date.now() + DEAD_LIST_TTL_MS)
     }
     return links
   }
@@ -223,18 +233,17 @@ export class DanmuService {
         .sort((a, b) => b.score - a.score || a.orderIndex - b.orderIndex)
 
       // Deduplicate keeping top candidates across platforms (max 15 shown to user).
+      // Order stays the search order even when a source was picked by hand: moving the
+      // picked chip to the front makes the list jump under the pointer after every click.
       const uniqueCandidates: DanmuCandidate[] = []
       const seenIds = new Set<string>()
-      if (explicitCandidate) {
-        uniqueCandidates.push(explicitCandidate)
-        seenIds.add(explicitCandidate.id)
-      }
       for (const entry of scored) {
         if (seenIds.has(entry.cand.id)) continue
         seenIds.add(entry.cand.id)
         uniqueCandidates.push(entry.cand)
         if (uniqueCandidates.length >= 15) break
       }
+      if (explicitCandidate && !seenIds.has(explicitCandidate.id)) uniqueCandidates.push(explicitCandidate)
 
       ranked = request.platform
         ? uniqueCandidates.filter(c => c.platform === request.platform).concat(uniqueCandidates.filter(c => c.platform !== request.platform))
@@ -242,21 +251,31 @@ export class DanmuService {
 
       const summaries = uniqueCandidates.map(toSummary)
       if (!ranked.length) {
-        const empty: DanmuFetchResult = { comments: [], candidates: summaries, totalRaw: 0 }
+        const empty: DanmuFetchResult = { comments: [], candidates: summaries, totalRaw: 0, emptyReason: 'no-match' }
         lruSet(this.episodeCache, cacheKey, empty, MAX_EPISODE_CACHE, 2 * 60_000)
         return empty
       }
 
-      // Try up to 3 top candidates (or just the explicitly requested candidate) until one yields comments.
-      const tryList = explicitCandidate ? [explicitCandidate] : ranked.slice(0, 3)
+      // An explicitly picked source is honoured alone: the viewer asked for that one.
+      // Otherwise walk every scored candidate — a line that answers the search but has
+      // no episodes for the work (dead show id, region-locked show) must not hide the
+      // line behind it, which is how automatic matching used to come back empty.
+      const tryList = explicitCandidate ? [explicitCandidate] : ranked.slice(0, MAX_CANDIDATES_TRIED)
       const isMovie = request.type === 'movie'
+      const deadline = Date.now() + TRY_BUDGET_MS
+      let seenEpisode = false
+      // 连分集都问不出来的线路，让面板标出来：观众不该点了才发现是空的。
+      const dead: string[] = []
 
       for (const candidate of tryList) {
         if (signal.aborted) return { comments: [], candidates: summaries, totalRaw: 0 }
+        if (Date.now() > deadline) break
         const episodes = await this.getCandidateEpisodes(candidate, signal)
         if (signal.aborted) return { comments: [], candidates: summaries, totalRaw: 0 }
+        if (!episodes.length) dead.push(candidate.id)
         const link = pickEpisodeLink(episodes, request.episode, request.episodeTitle, isMovie)
         if (!link) continue
+        seenEpisode = true
 
         const raw = await this.adapters[candidate.platform].comments(link.url, signal)
         if (signal.aborted) return { comments: [], candidates: summaries, totalRaw: 0 }
@@ -273,12 +292,19 @@ export class DanmuService {
           candidateId: candidate.id,
           candidates: summaries,
           totalRaw,
+          ...(dead.length ? { dead } : {}),
         }
         lruSet(this.episodeCache, cacheKey, result, MAX_EPISODE_CACHE)
         return result
       }
 
-      const empty: DanmuFetchResult = { comments: [], candidates: summaries, totalRaw: 0 }
+      const empty: DanmuFetchResult = {
+        comments: [],
+        candidates: summaries,
+        totalRaw: 0,
+        emptyReason: seenEpisode ? 'no-comments' : 'no-episode',
+        ...(dead.length ? { dead } : {}),
+      }
       lruSet(this.episodeCache, cacheKey, empty, MAX_EPISODE_CACHE, 2 * 60_000)
       return empty
     } finally {

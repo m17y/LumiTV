@@ -68,7 +68,17 @@ export interface DanmuFetchResult {
   candidateId?: string
   candidates: DanmuCandidateSummary[]
   totalRaw: number
+  /**
+   * Why an empty result came back. The player has to tell "this line simply has
+   * no danmu for that episode" apart from "nothing was asked yet", otherwise the
+   * viewer just sees an empty screen and cannot tell whether to retry.
+   */
+  emptyReason?: DanmuEmptyReason
+  /** 已经问过、但一条分集都拿不到的弹幕源：面板上要标成"无此片"，别让人白点。 */
+  dead?: string[]
 }
+
+export type DanmuEmptyReason = 'no-match' | 'no-episode' | 'no-comments'
 
 export const PLATFORM_LABELS: Record<DanmuPlatform, string> = {
   tencent: '腾讯视频',

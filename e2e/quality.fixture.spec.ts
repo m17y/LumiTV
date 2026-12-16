@@ -967,6 +967,35 @@ test('desktop player loads danmu through the core bridge, renders on canvas, and
   await expect(page.locator('.danmu-pop')).toBeHidden()
 })
 
+
+test('the danmu source picked for one episode keeps playing the next one', async () => {
+  const { page, dir } = desktop
+  await openFixturePlayer(page)
+  await playing(page, 2)
+  // 打开播放器就该有弹幕，不用先搜一次。
+  await expect(page.locator('canvas.player__danmu')).toHaveAttribute('data-enabled', '')
+  await clickPlayerLocator(page, page.locator('.player__danmu-cfg'))
+  await expect(page.locator('.danmu-pop__status')).toContainText('6 条弹幕', { timeout: 15000 })
+
+  const alt = page.locator('.danmu-pop__sources button', { hasText: '回归剧集 特别版' }).first()
+  await alt.waitFor({ timeout: 15000 })
+  await alt.click()
+  await expect(alt).toHaveAttribute('aria-pressed', 'true')
+  // 换线路之后立刻有这条线路自己的弹幕。
+  await expect(page.locator('.danmu-pop__status')).toContainText('2 条弹幕', { timeout: 15000 })
+  await screenshot(page, join(dir, 'danmu-source-picked.png'))
+
+  await page.keyboard.press('Escape')
+  await clickPlayerControl(page, '下一集')
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/play/db-2001/2')
+  await playing(page, 2)
+  await clickPlayerLocator(page, page.locator('.player__danmu-cfg'))
+  // 换集只该换数据：选择还在，状态栏还是这条线路的 2 条弹幕。
+  await expect(page.locator('.danmu-pop__status')).toContainText('2 条弹幕', { timeout: 15000 })
+  await expect(page.locator('.danmu-pop__sources button', { hasText: '回归剧集 特别版' }).first()).toHaveAttribute('aria-pressed', 'true')
+  await screenshot(page, join(dir, 'danmu-source-after-episode.png'))
+})
+
 /** 用真的搜索框搜一次：路径是 #/search?q=<词>，不是把词拼进路径。 */
 async function searchFor(page: import('@playwright/test').Page, query: string) {
   await page.keyboard.press('Control+k')

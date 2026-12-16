@@ -199,4 +199,95 @@ describe('danmu core parsers & codecs (adapted from huangxd-/danmu_api)', () => 
     await service.fetch({ workId: 'db-11', title: '剧集11', year: 2024, type: 'tv', episode: 1 })
     expect(fetchCalls).toBe(before)
   })
+
+  it('keeps looking past a source that answers the search but has no episodes', async () => {
+    const asked: string[] = []
+    const service = new DanmuService({
+      adapters: {
+        tencent: {
+          platform: 'tencent',
+          search: async () => [{
+            id: 'tencent:dead',
+            platform: 'tencent',
+            platformLabel: '腾讯视频',
+            title: '测试剧集',
+            year: 2024,
+            type: '电视剧',
+            mediaId: 'dead',
+          }],
+          episodes: async () => [],
+          comments: async () => {
+            asked.push('tencent')
+            return []
+          },
+        },
+        youku: {
+          platform: 'youku',
+          search: async () => [{
+            id: 'youku:alive',
+            platform: 'youku',
+            platformLabel: '优酷',
+            title: '测试剧集',
+            year: 2024,
+            type: '电视剧',
+            mediaId: 'alive',
+          }],
+          episodes: async () => [{ number: 1, title: '第1集', url: 'https://v.youku.com/v_show/id_alive.html' }],
+          comments: async () => {
+            asked.push('youku')
+            return [{ time: 1, mode: 1 as const, color: 0xffffff, text: '优酷弹幕' }]
+          },
+        },
+        iqiyi: { platform: 'iqiyi', search: async () => [], episodes: async () => [], comments: async () => [] },
+        mango: { platform: 'mango', search: async () => [], episodes: async () => [], comments: async () => [] },
+        bilibili: { platform: 'bilibili', search: async () => [], episodes: async () => [], comments: async () => [] },
+      },
+    })
+
+    const result = await service.fetch({ workId: 'db-1', title: '测试剧集', year: 2024, type: 'tv', episode: 1 })
+    expect(result.comments).toHaveLength(1)
+    expect(result.platform).toBe('youku')
+    // 腾讯排前面，但它没有分集——必须继续往下问，而不是空手回来。
+    expect(asked).not.toContain('tencent')
+  })
+
+  it('says why an empty answer came back', async () => {
+    let commentCalls = 0
+    const service = new DanmuService({
+      adapters: {
+        tencent: {
+          platform: 'tencent',
+          search: async () => [{
+            id: 'tencent:quiet',
+            platform: 'tencent',
+            platformLabel: '腾讯视频',
+            title: '测试剧集',
+            year: 2024,
+            type: '电视剧',
+            mediaId: 'quiet',
+          }],
+          episodes: async () => [{ number: 1, title: '第1集', url: 'https://v.qq.com/x/cover/quiet/v1.html' }],
+          comments: async () => {
+            commentCalls++
+            return []
+          },
+        },
+        iqiyi: { platform: 'iqiyi', search: async () => [], episodes: async () => [], comments: async () => [] },
+        youku: { platform: 'youku', search: async () => [], episodes: async () => [], comments: async () => [] },
+        mango: { platform: 'mango', search: async () => [], episodes: async () => [], comments: async () => [] },
+        bilibili: { platform: 'bilibili', search: async () => [], episodes: async () => [], comments: async () => [] },
+      },
+    })
+
+    const empty = await service.fetch({ workId: 'db-2', title: '测试剧集', year: 2024, type: 'tv', episode: 1 })
+    expect(empty.comments).toEqual([])
+    expect(empty.emptyReason).toBe('no-comments')
+    expect(commentCalls).toBe(1)
+
+    const missing = await service.fetch({ workId: 'db-3', title: '测试剧集', year: 2024, type: 'tv', episode: 9 })
+    expect(missing.emptyReason).toBe('no-episode')
+
+    const unmatched = await service.fetch({ workId: 'db-4', title: '完全没有的片子', year: 2024, type: 'tv', episode: 1 })
+    expect(unmatched.emptyReason).toBe('no-match')
+  })
 })

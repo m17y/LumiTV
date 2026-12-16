@@ -16,6 +16,7 @@ import { shouldTakeOver } from '../shared/rules/buffer'
 import type { BufferSample, BufferScene, FrameSample, SwitchEvent } from '../shared/rules/types'
 import { dataAttr, EpisodeCells, EpisodeRangeBar, Icon, IconButton, pagedEpisodeRanges, SelectMenu } from './components'
 import { DanmuOverlay } from './DanmuOverlay'
+import { readDanmuChoice, writeDanmuChoice } from './danmu-memory'
 import { AirPlayCasting, DlnaCasting } from './PlayerCasting'
 import { countBlockedDanmu } from './danmu-engine'
 import { errorText, useCatalogueRevision, useNotify, useRemote, useUser } from './state'
@@ -522,6 +523,11 @@ function PlayerMedia({
   const clearDanmuBlockWords = () => {
     if (danmuBlockWords.length) updateDanmuSetting({ danmuBlockWords: [] })
   }
+  /** 记住这一次挑选：同一部作品的后续分集都要用它，而不是回到自动匹配。 */
+  const chooseDanmu = (next: { candidateId?: string; keyword?: string }) => {
+    writeDanmuChoice(item.id, next)
+    setDanmuQuery(q => ({ ...next, revision: q.revision + 1 }))
+  }
   const toggleDanmu = () => {
     const nextEnabled = !(latest.current.settings.danmuEnabled ?? DEFAULT_DANMU.enabled)
     updateDanmuSetting({ danmuEnabled: nextEnabled })
@@ -650,11 +656,17 @@ function PlayerMedia({
     wake()
   }, [panelOpen, danmuOpen])
 
+  // 换集只换数据，不换选择：观众在这部剧里挑过的弹幕源要跟着每一集走，
+  // 否则每换一集都得重新找一遍，而重新自动匹配经常挑到另一条线路。
   useEffect(() => {
     setDanmuData(null)
-    setDanmuKeyword('')
-    setDanmuQuery({ revision: 0 })
   }, [item.id, episode])
+
+  useEffect(() => {
+    const remembered = readDanmuChoice(item.id)
+    setDanmuKeyword(remembered?.keyword ?? '')
+    setDanmuQuery({ keyword: remembered?.keyword, candidateId: remembered?.candidateId, revision: 0 })
+  }, [item.id])
 
   useEffect(() => {
     if (!danmuEnabled || !window.lumi?.danmu) {
@@ -1150,7 +1162,11 @@ function PlayerMedia({
     <div className="danmu-pop__head">
       <span className="danmu-pop__title">{extra.danmuSettings}</span>
       <span className="danmu-pop__status">
-        {danmuLoading ? extra.danmuLoading : danmuData?.comments.length ? `${danmuData.platformLabel ?? ''} · ${fmt(extra.danmuCount, { n: danmuData.comments.length })}` : extra.danmuEmpty}
+        {danmuLoading ? extra.danmuLoading : danmuData?.comments.length
+          ? `${danmuData.platformLabel ?? ''} · ${fmt(extra.danmuCount, { n: danmuData.comments.length })}`
+          : danmuData?.emptyReason === 'no-comments' ? extra.danmuSourceEmpty
+            : danmuData?.emptyReason === 'no-episode' ? extra.danmuNoEpisode
+              : extra.danmuEmpty}
       </span>
       {mobile && <button type="button" className="icon-btn danmu-pop__close" aria-label={t.action.close} onClick={() => setDanmuOpen(false)}><Icon name="close" size="sm" /></button>}
     </div>
@@ -1202,12 +1218,14 @@ function PlayerMedia({
     {danmuData && danmuData.candidates.length > 0 && <div className="danmu-pop__row danmu-pop__row--col">
       <span className="danmu-pop__label">{extra.danmuSource}</span>
       <div className="danmu-pop__sources">{danmuData.candidates.slice(0, 6).map(cand => (
-        <button key={cand.id} type="button" className="chip" aria-pressed={danmuData.candidateId === cand.id} onClick={() => setDanmuQuery(q => ({ ...q, candidateId: cand.id, revision: q.revision + 1 }))}>
+        <button key={cand.id} type="button" className="chip" data-dead={dataAttr(danmuData.dead?.includes(cand.id))} aria-pressed={danmuQuery.candidateId === cand.id} onClick={() => chooseDanmu({ candidateId: cand.id })}>
           {cand.platformLabel} · {cand.title.slice(0, 14)}{cand.year ? ` (${cand.year})` : ''}
+          {danmuData.dead?.includes(cand.id) && <span className="danmu-pop__chip-tag">{extra.danmuNoEpisodeTag}</span>}
         </button>
       ))}</div>
     </div>}
-    <form className="danmu-pop__search" onSubmit={e => { e.preventDefault(); const kw = danmuKeyword.trim(); if (kw) setDanmuQuery(q => ({ keyword: kw, candidateId: undefined, revision: q.revision + 1 })) }}>
+    {danmuData && !danmuData.comments.length && !danmuLoading && <p className="danmu-pop__hint">{extra.danmuEmptyHint}</p>}
+    <form className="danmu-pop__search" onSubmit={e => { e.preventDefault(); const kw = danmuKeyword.trim(); if (kw) chooseDanmu({ keyword: kw }) }}>
       <input className="danmu-pop__input" type="text" value={danmuKeyword} placeholder={extra.danmuSearchPlaceholder} aria-label={extra.danmuSearchPlaceholder} onChange={e => setDanmuKeyword(e.target.value)} />
       <button type="submit" className="btn btn--sm btn--primary">{extra.danmuRematch}</button>
     </form>

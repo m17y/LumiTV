@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { createServer, type ServerResponse } from 'node:http'
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import bundledRules from '../resources/play-sources.json'
@@ -39,6 +39,12 @@ export async function qualityNetwork() {
   let segmentsAfterFirst: Promise<void> | undefined
   const probeGates = new Map<string, Promise<void>>()
   const catalogueGates = new Map<Source, Promise<void>>()
+  const requestBody = async (req: IncomingMessage) => {
+    if (req.method !== 'POST') return ''
+    const chunks: Buffer[] = []
+    for await (const chunk of req) chunks.push(Buffer.from(chunk))
+    return Buffer.concat(chunks).toString('utf8')
+  }
   const json = (res: ServerResponse, value: unknown, status = 200) => { const body = Buffer.from(JSON.stringify(value)); res.writeHead(status, { 'content-type': 'application/json', 'content-length': body.length }); res.end(body) }
   const server = createServer(async (req, res) => {
     const host = String(req.headers.host).split(':')[0]
@@ -83,6 +89,7 @@ export async function qualityNetwork() {
       return
     }
     if (host === 'pbaccess.video.qq.com') {
+      const posted = await requestBody(req)
       if (url.pathname.includes('MbSearch')) {
         json(res, {
           ret: 0,
@@ -101,22 +108,35 @@ export async function qualityNetwork() {
                   title: '回归影片', year: 2023, typeName: '电影',
                   playSites: [{ enName: 'qq' }],
                 },
+              }, {
+                // 第二条线路：分集和弹幕都与正片不同，用来验"换集之后选择还在"。
+                doc: { id: 'cid_fixture_alt' },
+                videoInfo: {
+                  title: '回归剧集 特别版', year: 2023, typeName: '电视剧',
+                  playSites: [{ enName: 'qq' }], subjectDoc: { videoNum: 3 },
+                },
               }],
             }],
           },
         })
         return
       }
+      const altCover = posted.includes('cid_fixture_alt')
       json(res, {
         ret: 0,
         data: {
           module_list_datas: [{
             module_datas: [{
               item_data_lists: {
-                item_datas: [
-                  { item_params: { vid: 'vid_fixture_ep1', title: '1', play_title: '回归剧集 第1集', is_trailer: '0' } },
-                  { item_params: { vid: 'vid_fixture_ep2', title: '2', play_title: '回归剧集 第2集', is_trailer: '0' } },
-                ],
+                item_datas: altCover
+                  ? [
+                      { item_params: { vid: 'vid_fixture_alt1', title: '1', play_title: '回归剧集 特别版 第1集', is_trailer: '0' } },
+                      { item_params: { vid: 'vid_fixture_alt2', title: '2', play_title: '回归剧集 特别版 第2集', is_trailer: '0' } },
+                    ]
+                  : [
+                      { item_params: { vid: 'vid_fixture_ep1', title: '1', play_title: '回归剧集 第1集', is_trailer: '0' } },
+                      { item_params: { vid: 'vid_fixture_ep2', title: '2', play_title: '回归剧集 第2集', is_trailer: '0' } },
+                    ],
               },
             }],
           }],
@@ -125,6 +145,19 @@ export async function qualityNetwork() {
       return
     }
     if (host === 'dm.video.qq.com') {
+      if (url.pathname.includes('vid_fixture_alt')) {
+        if (url.pathname.startsWith('/barrage/base/')) {
+          json(res, { segment_index: { '0': { segment_name: '0/30000', segment_start: 0 } } })
+          return
+        }
+        json(res, {
+          barrage_list: [
+            { time_offset: 800, content: '特别版的弹幕', content_style: JSON.stringify({ color: '#79d4a1' }), up_count: 3 },
+            { time_offset: 1600, content: '换集之后还该是这一条线路', content_style: JSON.stringify({ color: '#ffffff' }), up_count: 2 },
+          ],
+        })
+        return
+      }
       if (url.pathname.startsWith('/barrage/base/')) {
         json(res, { segment_index: { '0': { segment_name: '0/30000', segment_start: 0 } } })
         return
