@@ -256,9 +256,14 @@ function PlayerMedia({
   const [danmuOpen, setDanmuOpen] = useState(false)
   const [danmuLoading, setDanmuLoading] = useState(false)
   const [danmuData, setDanmuData] = useState<DanmuFetchResult | null>(null)
-  const [danmuKeyword, setDanmuKeyword] = useState('')
+  // 记住的选择要在第一次渲染就生效：否则挂载时会先用"自动匹配"发一次请求，
+  // 再因为读到记录而作废重发，白等一个来回。
+  const [danmuKeyword, setDanmuKeyword] = useState(() => readDanmuChoice(item.id)?.keyword ?? '')
   const [danmuBlockInput, setDanmuBlockInput] = useState('')
-  const [danmuQuery, setDanmuQuery] = useState<{ keyword?: string; candidateId?: string; revision: number }>({ revision: 0 })
+  const [danmuQuery, setDanmuQuery] = useState<{ keyword?: string; candidateId?: string; revision: number }>(() => {
+    const remembered = readDanmuChoice(item.id)
+    return { keyword: remembered?.keyword, candidateId: remembered?.candidateId, revision: 0 }
+  })
   const [cancelled, setCancelled] = useState(false)
   const [fullscreen, setFullscreen] = useState(false)
   const [idle, setIdle] = useState(false)
