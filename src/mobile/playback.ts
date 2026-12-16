@@ -248,6 +248,7 @@ function selectedMaster(manifest: { text: string; url: URL }, picked: { url: str
 
 export class MobilePlaybackService {
   private readonly sourceRules = mobileSourceRules(() => this.clearCatalogues())
+  private subjectResolver?: (id: string) => Promise<MediaItem>
   /** The rules the catalogue last loaded, so the line picker can list every route without awaiting them. */
   private rulesSnapshot?: SourceRules
   private runtimeRulesFlight?: Promise<PlaybackRuntimeRules>
@@ -293,6 +294,22 @@ export class MobilePlaybackService {
 
   async builtInSources(): Promise<string[]> {
     return enabledSources((await this.sourceRules.load()).sources).map(source => source.name)
+  }
+
+  /**
+   * 短剧频道要用到的片源清单。和内置片源同一份规则，只是这里要带着接口地址，
+   * 频道要直接去问它们各自的分类。
+   */
+  async channelSources(): Promise<Array<{ key: string; name: string; api: string; priority: number }>> {
+    return enabledSources((await this.sourceRules.load()).sources)
+      .map(source => ({ key: source.key, name: source.name, api: source.api, priority: source.priority }))
+  }
+
+  /**
+   * 豆瓣之外的条目（短剧、片源条目）只能从别处取，播放前拿条目本体的那一步要能问别人。
+   */
+  setSubjectResolver(resolve: (id: string) => Promise<MediaItem>) {
+    this.subjectResolver = resolve
   }
 
   async playbackRules(): Promise<PlaybackRuntimeRules> {
@@ -579,7 +596,7 @@ export class MobilePlaybackService {
         defaultRulesError = error instanceof Error ? error : new Error(extra.defaultSourcesUnavailable)
         return EMPTY_SOURCE_RULES
       }) : Promise.resolve(EMPTY_SOURCE_RULES)
-      const item = await this.douban.subject(id)
+      const item = await (this.subjectResolver ?? (id => this.douban.subject(id)))(id)
       const meta = this.douban.getMetadata(id)
       const single = item.type === 'movie'
       const hints: WorkHints = {

@@ -6,6 +6,7 @@ import { loadNativeConfig, nativeAction } from './native-bridge'
 import { MobileLiveService } from './live'
 import { probeMobile } from './netmeter'
 import { MobilePlaybackService } from './playback'
+import { isShortId, mobileShortChannel } from './short'
 import { createMobileUpdater } from './updates'
 import { mobileUserStore } from './user-store'
 import { SOURCE_ITEM_PREFIX } from '../shared/source-search'
@@ -22,10 +23,16 @@ export async function installMobileBridge(): Promise<LumiBridge> {
   const danmuStarts = new Map<string, symbol>()
   const updater = createMobileUpdater()
   // 收藏和历史里可能混着豆瓣条目和片源条目，两种都要能按原顺序取回。
+  // 短剧频道的条目也是片源来的，但分类由频道自己取，和「片源条目」不是一套。
+  const short = mobileShortChannel(() => playback.channelSources())
+  const subjectOf = (id: string) => isShortId(id) ? short.detail(id) : douban.subject(id)
+  playback.setSubjectResolver(subjectOf)
+
   const byIds = async (ids: string[]) => {
-    if (!ids.some(isSourceItemId)) return douban.byIds(ids)
+    if (!ids.some(id => isSourceItemId(id) || isShortId(id))) return douban.byIds(ids)
     const local = new Map<string, import('../contract/types').MediaItem>()
     await Promise.allSettled(ids.filter(isSourceItemId).map(async id => { local.set(id, await playback.sourceItem(id)) }))
+    await Promise.allSettled(ids.filter(isShortId).map(async id => { local.set(id, await short.detail(id)) }))
     const rest = ids.filter(id => !local.has(id))
     const base = rest.length ? await douban.byIds(rest) : []
     const found = new Map(base.map(item => [item.id, item] as const))
@@ -33,6 +40,30 @@ export async function installMobileBridge(): Promise<LumiBridge> {
       const item = local.get(id) ?? found.get(id)
       return item ? [item] : []
     })
+  }
+
+  /**
+   * 收藏和历史里可能躺着短剧条目——豆瓣不认识它们，豆瓣那边只会回一条失败。
+   * 这里把失败的那几条就地换成短剧自己的条目，分页的偏移一点没动。
+   */
+  const libraryPage = async (ids: string[], cursor?: string, request?: string, cachedOnly?: boolean) => {
+    const shorts = ids.filter(isShortId)
+    // 豆瓣看到 sd- 开头的 id 会直接报错，所以它们根本不进豆瓣那一边；
+    // 剩下的顺序不变，游标照样对得上。
+    const page = await douban.libraryPage(ids.filter(id => !isShortId(id)), cursor, request, cachedOnly)
+    if (cursor || !shorts.length) return page
+    const items: import('../contract/types').MediaItem[] = []
+    const failures = [...page.failures]
+    for (let at = 0; at < shorts.length; at += 6) {
+      await Promise.all(shorts.slice(at, at + 6).map(async id => {
+        try {
+          items.push(await short.detail(id))
+        } catch (error) {
+          failures.push({ id, code: String((error as { code?: string }).code ?? 'NOT_FOUND') })
+        }
+      }))
+    }
+    return { ...page, items: [...page.items, ...items], failures }
   }
 
   const windowListeners = new Set<(state: WindowState) => void>()
@@ -83,13 +114,14 @@ export async function installMobileBridge(): Promise<LumiBridge> {
     },
     data: {
       home: () => douban.home(),
-      filters: type => douban.filters(type),
-      channel: (type, query, cursor) => douban.channel(type, query, cursor),
-      detail: id => isSourceItemId(id) ? playback.sourceItem(id) : douban.detail(id),
-      subject: id => isSourceItemId(id) ? playback.sourceItem(id) : douban.subject(id),
-      related: id => isSourceItemId(id) ? Promise.resolve([]) : douban.related(id),
+      // 短剧不由豆瓣供片：分类和列表都来自片源自己那两个分类（见 mobile/short.ts）。
+      filters: type => type === 'short' ? short.filters() : douban.filters(type),
+      channel: (type, query, cursor) => type === 'short' ? short.channel(query, cursor) : douban.channel(type, query, cursor),
+      detail: id => isSourceItemId(id) ? playback.sourceItem(id) : isShortId(id) ? short.detail(id) : douban.detail(id),
+      subject: id => isSourceItemId(id) ? playback.sourceItem(id) : subjectOf(id),
+      related: id => isSourceItemId(id) || isShortId(id) ? Promise.resolve([]) : douban.related(id),
       byIds: ids => byIds(ids),
-      libraryPage: (ids, cursor, request, cachedOnly) => douban.libraryPage(ids, cursor, request, cachedOnly),
+      libraryPage: (ids, cursor, request, cachedOnly) => libraryPage(ids, cursor, request, cachedOnly),
       cancelLibrary: async request => { douban.cancelLibrary(request) },
       search: q => douban.search(q),
       searchResults: q => douban.searchResults(q),

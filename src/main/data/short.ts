@@ -1,5 +1,4 @@
 import type { ChannelFilters, ChannelQuery, MediaItem, Page } from '../../contract/types'
-import { getText } from '../playback/network'
 import { list, positive, row, text } from './normalize'
 
 /**

@@ -108,6 +108,34 @@ async function mobileFixture(page: Page, platform: 'android' | 'ios' | 'ipados',
         return route.fulfill({ json: { items, total: items.length, count: items.length } })
       }
       const source = sources.find(entry => new URL(entry.api).host === upstream.host)
+      const shortQuery = upstream.searchParams.get('ac')
+      if (source && upstream.pathname === '/vod' && shortQuery === 'list') {
+        // 每一家的分类表：'a' 的「短剧」是空的（内容都在古装仙侠里），和线上那几家一个样。
+        return route.fulfill({ json: { class: source.key === 'a'
+          ? [{ type_id: 38, type_name: '短剧' }, { type_id: 43, type_name: '古装仙侠' }, { type_id: 1, type_name: '电影' }]
+          : [{ type_id: 38, type_name: '短剧' }, { type_id: 54, type_name: '爽文短剧' }, { type_id: 1, type_name: '电影' }] } })
+      }
+      if (source && upstream.pathname === '/vod' && shortQuery === 'detail') {
+        const type = upstream.searchParams.get('t')
+        const record = (id: string, index: number) => ({
+          vod_id: id,
+          vod_name: `${source.key}号短剧${index + 1}`,
+          type_name: source.key === 'a' ? '古装仙侠' : '短剧',
+          vod_year: '2026',
+          vod_remarks: '全集',
+          vod_pic: 'https://img1.doubanio.com/view/photo/s_ratio_poster/public/p1001.jpg',
+          vod_play_url: '第1集$https://media.fixture.example.org/' + source.key + '.mp4#第2集$https://media.fixture.example.org/' + source.key + '.mp4',
+        })
+        // 详情按 vod_id 取一条：频道列表和详情必须能对上，否则点进去是「条目不存在」。
+        // 只有短剧的 id 走这条；普通片源条目的 ac=detail 还是下面那条通用响应。
+        const ids = upstream.searchParams.get('ids')
+        if (ids && /^[abc](38|43|54)\d$/.test(ids)) return route.fulfill({ json: { list: [record(ids, Number(ids.slice(-1)) || 0)] } })
+        if (ids) return route.fulfill({ json: { list: [{ vod_id: ids, vod_name: '回归影片', vod_year: '2023', type_name: '电影', vod_play_from: 'fixture', vod_play_url: '正片$https://media.fixture.example.org/' + source.key + (source.key === 'b' ? '.m3u8' : '.mp4') }] } })
+        const filled = type === '43' || type === '38' || type === '54'
+        const items = filled ? Array.from({ length: 4 }, (_, i) => record(source.key + type + i, i)) : []
+        // 'a' 的「短剧」档是空的：频道得换到古装仙侠，而不是交一张白卷。
+        return route.fulfill({ json: { pagecount: 2, list: source.key === 'a' && type === '38' ? [] : items } })
+      }
       if (source && upstream.pathname === '/vod') {
         return route.fulfill({ json: { list: [{
           vod_id: '1', vod_name: '回归影片', vod_year: '2023', type_name: '电影', vod_play_from: 'fixture',
@@ -1640,4 +1668,35 @@ test('the phone player keeps the network readout in its corner', async ({ page, 
   // 读数要量的是线路，不是本机代理这一次往返。
   expect(probed.length).toBeGreaterThan(0)
   expect(probed.filter(url => url.includes('127.0.0.1'))).toEqual([])
+})
+
+test('the phone short channel lists cards instead of refusing the channel', async ({ page, browserName }) => {
+  await mobileFixture(page, browserName === 'webkit' ? 'ios' : 'android')
+  await page.goto(origin + '/#/channel/short')
+
+  // 以前这一页直接报 Invalid channel：手机端的频道白名单里没有短剧。
+  const links = page.locator('a[href^="#/detail/sd-"]')
+  await expect(links.first()).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator('body')).not.toContainText('Invalid channel')
+  // 三家片源：'a' 的「短剧」档是空的，得靠古装仙侠那一档出片，所以三家都要有内容。
+  await expect.poll(() => links.count(), { timeout: 20_000 }).toBeGreaterThan(9)
+  await expect(page.locator('body')).toContainText('a号短剧1')
+  await page.screenshot({ path: join('.tmp', 'e2e-mobile-short-channel.png'), fullPage: true })
+
+  // 分类筛选项来自片源自家的分类，不是豆瓣那套。
+  const genres = await page.evaluate(() => window.lumi.data.filters('short').then(filters => filters.genres))
+  expect(genres).toContain('短剧')
+  expect(genres).toContain('古装')
+
+  // 条目记着自己的片源和 vod_id：详情能打开。
+  const first = await page.evaluate(() => window.lumi.data.channel('short', { sort: 'hot' }).then(page => page.items[0]!))
+  expect(first.id.startsWith('sd-')).toBe(true)
+  const detail = await page.evaluate(id => window.lumi.data.detail(id), first.id)
+  expect(detail.title).toBe(first.title)
+  expect(detail.episodes).toBe(2)
+
+  // 收藏、历史里存的是同一个 id：豆瓣不认识它，得由短剧频道自己认领回来。
+  const library = await page.evaluate(id => window.lumi.data.libraryPage([id]), first.id)
+  expect(library.items.map(item => item.id)).toContain(first.id)
+  expect(library.failures).toHaveLength(0)
 })
