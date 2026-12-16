@@ -1744,6 +1744,11 @@
     display: none;
   }
 
+  /* 手机上的控件行更矮（42px），读数跟着往下贴一点，别飘在画面中间。 */
+  .app[data-mobile] .player__netmeter {
+    inset: auto max(var(--sp-3), var(--sar)) calc(max(var(--sp-3), var(--sab)) + 42px + 20px + var(--sp-1)) auto;
+  }
+
   .app[data-mobile] .player__bottom {
     padding: 0 max(var(--sp-3), var(--sar)) max(var(--sp-3), var(--sab)) max(var(--sp-3), var(--sal));
   }

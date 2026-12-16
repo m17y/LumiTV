@@ -17,6 +17,8 @@ import type { ResolvedAlignmentConfig, ResolvedBudgetConfig, ResolvedBufferConfi
 import type { AlignEndpoint, DurationSource, ScoredSample } from '../shared/rules/types'
 import type { ShortDramaCatalog } from './data/router'
 import { MAX_ROUTE_BYTES, MAX_ROUTE_NAME, type CustomRoutesApi } from '../shared/custom-routes'
+import { sampleNetwork } from '../shared/netmeter'
+import { probeNetwork } from './health/netmeter'
 
 const types = ['tv', 'movie', 'variety', 'anime', 'short', 'doc']
 const danmuPlatforms: DanmuPlatform[] = ['tencent', 'iqiyi', 'youku', 'mango', 'bilibili']
@@ -298,6 +300,17 @@ export async function invokeData(method: string, args: unknown[], services: Serv
       const requestKey = args[0] === undefined ? undefined : string(args[0], 80)
       services.danmu?.cancel(requestKey)
       return
+    }
+    case 'netmeter.probe': {
+      const url = string(args[0], 2048)
+      if (!/^https?:\/\//i.test(url)) return invalid()
+      const raw = args[1] && typeof args[1] === 'object' && !Array.isArray(args[1]) ? args[1] as Record<string, unknown> : {}
+      const options = {
+        ...(raw.bytes === undefined ? {} : { bytes: finiteNumber(raw.bytes) }),
+        ...(raw.timeoutMs === undefined ? {} : { timeoutMs: finiteNumber(raw.timeoutMs) }),
+      }
+      // 量不到不是错误：界面上显示「—」，不该弹出播放失败。
+      return sampleNetwork(url, probeNetwork, options).catch(() => null)
     }
     case 'live.sources': return live(services).sources()
     case 'live.refresh': return live(services).refresh()

@@ -52,6 +52,9 @@ const bridge: LumiBridge = {
     fetch: input => call('danmu.fetch', input),
     cancel: requestKey => call('danmu.cancel', requestKey),
   },
+  netmeter: {
+    probe: (url, options) => call('netmeter.probe', url, options),
+  },
   live: {
     sources: () => call('live.sources'),
     refresh: () => call('live.refresh'),

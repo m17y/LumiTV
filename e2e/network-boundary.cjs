@@ -18,7 +18,8 @@ const fixtures = new Set([
   'mobileso.bz.mgtv.com', 'pcweb.api.mgtv.com', 'galaxy.bz.mgtv.com',
   'api.bilibili.com',
 ])
-const allowed = host => fixtures.has(host) || /^[abc]\.(?:catalog|media)\.qa\.example\.org$/.test(host)
+// 夹具服务器自己就是所有上游的替身；回环地址上问的仍然是这份夹具，不是外网。
+const allowed = host => fixtures.has(host) || /^[abc]\.(?:catalog|media)\.qa\.example\.org$/.test(host) || host === '127.0.0.1' || host === 'localhost'
 function wrap(original) {
   return function request(input, options, callback) {
     if (typeof options === 'function') { callback = options; options = undefined }

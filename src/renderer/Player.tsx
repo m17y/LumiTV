@@ -17,6 +17,7 @@ import type { BufferSample, BufferScene, FrameSample, SwitchEvent } from '../sha
 import { dataAttr, EpisodeCells, EpisodeRangeBar, Icon, IconButton, pagedEpisodeRanges, SelectMenu } from './components'
 import { DanmuOverlay } from './DanmuOverlay'
 import { readDanmuChoice, writeDanmuChoice } from './danmu-memory'
+import { latencyLabel, netSpeedLabel, useNetMeter, type HlsNetSample } from './net-meter'
 import { AirPlayCasting, DlnaCasting } from './PlayerCasting'
 import { countBlockedDanmu } from './danmu-engine'
 import { errorText, useCatalogueRevision, useNotify, useRemote, useUser } from './state'
@@ -160,6 +161,8 @@ function PlayerMedia({
   const panel = useRef<HTMLDivElement>(null)
   const panelClose = useRef<HTMLButtonElement>(null)
   const hls = useRef<Hls | null>(null)
+  // hls.js 每下一块分片就报一次真实字节数和耗时，右下角读数直接拿它用，不额外花流量。
+  const netSample = useRef<HlsNetSample | undefined>(undefined)
   const initialHistory = useRef(state.history.find(entry => entry.id === item.id))
   // Requested playhead on the last presented source's timeline during a handoff.
   const retryPosition = useRef<number | null>(null)
@@ -987,6 +990,17 @@ function PlayerMedia({
           const preferred = qualityLevelIndex(actual, sessionPreferences.quality ?? quality)
           if (preferred !== undefined) { instance.currentLevel = preferred; instance.autoLevelCapping = preferred }
         })
+        instance.on(Hls.Events.FRAG_LOADED, (_event, data) => {
+          const stats = data.frag.stats
+          const { start, first, end } = stats.loading
+          if (!stats.total || !start || !first || !end) return
+          const body = end - first
+          netSample.current = {
+            at: performance.now(),
+            rttMs: Math.max(0, first - start),
+            ...(body > 0 ? { bytesPerSecond: Math.round((stats.total * 1000) / body) } : {}),
+          }
+        })
         instance.on(Hls.Events.LEVEL_SWITCHED, (_event, event) => {
           const level = instance.levels[event.level]
           if (level) setActualQuality(resolutionQuality(level.width, level.height))
@@ -1163,6 +1177,8 @@ function PlayerMedia({
     return bounds.width ? clamp((event.clientX - bounds.left) / bounds.width) : 0
   }
   const Shell = embedded ? 'div' : 'main'
+  const netmeterOn = (state.settings.netmeter ?? false) && !mini && !television
+  const netMeter = useNetMeter({ enabled: netmeterOn, url: currentMedia?.url, sample: netSample })
   const danmuPanel = danmuOpen ? <div className="danmu-pop" role="region" aria-label={extra.danmuSettings} data-embedded={dataAttr(embedded)} data-fullscreen={dataAttr(fullscreen)}>
     <div className="danmu-pop__head">
       <span className="danmu-pop__title">{extra.danmuSettings}</span>
@@ -1272,6 +1288,10 @@ function PlayerMedia({
     <div className="osd" role="status" data-open={dataAttr(osd)}>{osd && <><Icon name={osd.name} /><span>{osd.text}</span></>}</div>
     <button className="btn btn--glass player__skip" data-open={dataAttr(!television && showSkipIntro(time.position, currentMedia ?? {}, state.settings) && upNext === null && !panelOpen)} onClick={() => { if (currentMedia?.intro) seekTo(currentMedia.intro.end) }}>{t.player.skipIntro}</button>
     <div className="upnext" data-open={dataAttr(upNext !== null && !panelOpen)}><div className="upnext__label">{upNext !== null && fmt(t.player.upNext, { n: upNext })}</div><div className="upnext__title">{upcoming !== undefined && episodeHeading(item, upcoming)}</div><div className="upnext__actions"><button className="btn btn--primary btn--sm" onClick={next}>{t.player.playNow}</button><button className="btn btn--ghost btn--sm" onClick={() => setCancelled(true)}>{t.action.cancel}</button></div></div>
+    {netmeterOn && <div className="player__netmeter" role="status" aria-label={extra.netmeterSetting} data-loading={dataAttr(!netMeter.speed && !netMeter.latency)}>
+      <span className="player__netmeter-item" title={extra.netmeterSpeed}><Icon name="download" size="sm" />{netSpeedLabel(netMeter.speed, netMeter.speedFloor) ?? extra.netmeterUnknown}</span>
+      <span className="player__netmeter-item" title={extra.netmeterLatency}>{latencyLabel(netMeter.latency) ?? extra.netmeterUnknown}</span>
+    </div>}
     <div className="player__bottom" hidden={Boolean(television)} inert={Boolean(television) || (idle && !error && !busy)} onPointerDown={mobile ? wake : undefined}>
       <div className="seek" role="slider" tabIndex={ready ? 0 : -1} aria-label={t.player.seek} aria-disabled={!ready} aria-valuemin={0} aria-valuemax={time.duration} aria-valuenow={Math.floor(position)} aria-valuetext={clock(position)} data-dragging={dataAttr(dragPosition !== null)}
         style={{ '--p': (time.duration ? 100 * position / time.duration : 0) + '%', '--h': hover * 100 + '%' } as CSSProperties}

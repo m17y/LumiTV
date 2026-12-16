@@ -44,6 +44,7 @@ export const DEFAULT_SETTINGS: Settings = {
   volume: 0.8,
   muted: false,
   directSourceSearch: false,
+  netmeter: false,
 }
 
 // ───────────────────────── 列表 ─────────────────────────

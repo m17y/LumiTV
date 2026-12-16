@@ -4,6 +4,7 @@ import { mobileCustomRoutes } from './custom-routes'
 import { MobileDoubanService } from './douban'
 import { loadNativeConfig, nativeAction } from './native-bridge'
 import { MobileLiveService } from './live'
+import { probeMobile } from './netmeter'
 import { MobilePlaybackService } from './playback'
 import { createMobileUpdater } from './updates'
 import { mobileUserStore } from './user-store'
@@ -156,6 +157,9 @@ export async function installMobileBridge(): Promise<LumiBridge> {
         const service = await danmu?.catch(() => undefined)
         service?.cancel(requestKey)
       },
+    },
+    netmeter: {
+      probe: (url, options) => probeMobile(url, options),
     },
     user: mobileUserStore(),
     window: {

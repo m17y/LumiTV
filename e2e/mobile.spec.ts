@@ -1603,3 +1603,35 @@ test('mobile direct source search stays off by default, then reports each route 
   const video = page.locator('.player__video')
   await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.readyState), { timeout: 20_000 }).toBeGreaterThanOrEqual(2)
 })
+
+test('the phone player keeps the network readout in its corner', async ({ page, browserName }) => {
+  const { files } = await mobileFixture(page, browserName === 'webkit' ? 'ios' : 'android')
+  // 取样走本机代理；给它一小片真字节，读数才有真数字。
+  await page.route(origin + '/__lumi/fetch', route => {
+    const payload = route.request().postDataJSON() as { headers?: Record<string, string> }
+    const range = payload.headers?.Range
+    if (!range) return route.fallback()
+    const size = Number(/-(\d+)$/.exec(range)?.[1] ?? 0) + 1
+    return route.fulfill({
+      status: 206,
+      headers: { 'x-upstream-status': '206', 'content-type': 'video/mp2t' },
+      body: Buffer.alloc(size, 7),
+    })
+  })
+  files.set('user-state', JSON.stringify({ favorites: [], history: [], searches: [], settings: { netmeter: true } }))
+  await page.goto(`${origin}/#/play/${work}/1`)
+  const meter = page.locator('.player__netmeter')
+  await expect(meter).toBeVisible({ timeout: 20000 })
+  await expect(meter).toContainText(/\d+ (B|KB|MB)\/s/, { timeout: 20000 })
+  await expect(meter).toContainText(/\d+ ms/, { timeout: 20000 })
+
+  // 读数要贴在右下角，并且不压住控件那一行。
+  const box = await meter.boundingBox()
+  const frame = await page.locator('.player').boundingBox()
+  const bar = page.locator('.player__bar')
+  const barBox = (await bar.count()) ? await bar.boundingBox() : null
+  expect(box && frame).toBeTruthy()
+  expect(box!.x + box!.width).toBeGreaterThan(frame!.x + frame!.width * 0.6)
+  expect(box!.y + box!.height).toBeGreaterThan(frame!.y + frame!.height * 0.55)
+  if (barBox) expect(box!.y + box!.height).toBeLessThanOrEqual(barBox.y + 1)
+})

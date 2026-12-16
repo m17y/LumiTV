@@ -996,6 +996,55 @@ test('the danmu source picked for one episode keeps playing the next one', async
   await screenshot(page, join(dir, 'danmu-source-after-episode.png'))
 })
 
+
+test('the network readout is off by default and sits in the corner when enabled', async () => {
+  const { page, dir } = desktop
+  await openFixturePlayer(page)
+  await playing(page, 2)
+  // 默认关闭：右下角不该有读数。
+  await expect(page.locator('.player__netmeter')).toHaveCount(0)
+
+  await page.evaluate(() => { location.hash = '#/settings' })
+  const toggle = page.getByRole('switch', { name: extra.netmeterSetting })
+  await expect(toggle).toHaveAttribute('aria-checked', 'false', { timeout: 30000 })
+  await toggle.click()
+  await expect.poll(() => page.evaluate(() => window.lumi.user.get().then(state => state.settings.netmeter))).toBe(true)
+  await screenshot(page, join(dir, 'netmeter-setting.png'))
+
+  await openFixturePlayer(page)
+  await playing(page, 2)
+  const meter = page.locator('.player__netmeter')
+  await expect(meter).toBeVisible({ timeout: 15000 })
+  // 两个读数都得是真数字：量不到就显示「—」，这里等它至少先拿到延迟。
+  await expect(meter).toContainText(/\d+ ms/, { timeout: 20000 })
+  await expect(meter.locator('.player__netmeter-item').first()).not.toHaveText(extra.netmeterUnknown, { timeout: 20000 })
+
+  // 位置：画面右下角，压在控件行上方。
+  const box = await meter.boundingBox()
+  const frame = await page.locator('.player').boundingBox()
+  expect(box && frame).toBeTruthy()
+  expect(box!.x + box!.width).toBeGreaterThan(frame!.x + frame!.width * 0.75)
+  expect(box!.y + box!.height).toBeGreaterThan(frame!.y + frame!.height * 0.6)
+  await screenshot(page, join(dir, 'netmeter-player.png'))
+
+  // 控件出来时也不能压住进度条和按钮那一行。
+  await page.mouse.move(frame!.x + frame!.width / 2, frame!.y + frame!.height / 2)
+  await page.waitForFunction(() => !document.querySelector('.player')?.hasAttribute('data-idle'))
+  const bar = await page.locator('.player__bar').boundingBox()
+  const raised = await meter.boundingBox()
+  expect(bar && raised).toBeTruthy()
+  expect(raised!.y + raised!.height).toBeLessThanOrEqual(bar!.y + 2)
+  await screenshot(page, join(dir, 'netmeter-controls.png'))
+
+  // 关掉之后立刻消失，不用重新进播放器。
+  await page.evaluate(() => { location.hash = '#/settings' })
+  await page.getByRole('switch', { name: extra.netmeterSetting }).click()
+  await expect.poll(() => page.evaluate(() => window.lumi.user.get().then(state => state.settings.netmeter))).toBe(false)
+  await openFixturePlayer(page)
+  await playing(page, 2)
+  await expect(page.locator('.player__netmeter')).toHaveCount(0)
+})
+
 /** 用真的搜索框搜一次：路径是 #/search?q=<词>，不是把词拼进路径。 */
 async function searchFor(page: import('@playwright/test').Page, query: string) {
   await page.keyboard.press('Control+k')

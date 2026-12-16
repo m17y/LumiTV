@@ -4,8 +4,10 @@ import type { ResolvedAlignmentConfig, ResolvedBudgetConfig, ResolvedBufferConfi
 import type { DanmuCandidateSummary, DanmuFetchResult, DanmuPlatform, DanmuTuple } from '../main/danmu/types'
 import type { CustomRoutesApi } from './custom-routes'
 import type { SourceSearchResult } from './source-search'
+import type { NetProbeOptions, NetSample } from './netmeter'
 
 export type { DanmuCandidateSummary, DanmuFetchResult, DanmuPlatform, DanmuTuple }
+export type { NetProbeOptions, NetSample } from './netmeter'
 export type { SourceSearchGroup, SourceSearchResult } from './source-search'
 export type DesktopPlatform = 'win32' | 'darwin' | 'linux'
 export type MobilePlatform = 'ios' | 'ipados' | 'android'
@@ -146,6 +148,10 @@ export interface LumiBridge {
   danmu: {
     fetch(input: DanmuRequestInput): Promise<DanmuFetchResult>
     cancel(requestKey?: string): Promise<void>
+  }
+  /** 播放器右下角那个读数：量一次这条线路，量不到就是 null。 */
+  netmeter: {
+    probe(url: string, options?: NetProbeOptions): Promise<NetSample | null>
   }
   /** Live TV: the playlist list, the channels in it, and one address to play. */
   live: LiveApi

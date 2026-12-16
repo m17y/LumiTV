@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Switch } from '@base-ui/react/switch'
 import type { ChannelFilters, ChannelQuery, ChannelSort, HistoryEntry, HomeFeed, MediaItem, MediaType, Page, RankBoard, Settings } from '../contract/types'
-import { DEFAULT_DANMU, QUALITIES, SPEEDS } from '../contract/constants'
+import { DEFAULT_DANMU, DEFAULT_SETTINGS, QUALITIES, SPEEDS } from '../contract/constants'
 import { avatarText, continuing, episodeRanges, episodeToPlay, groupHistory, playLabel, rangeOf, rankSub, speedLabel, statusText } from '../contract/rules'
 import { fmt, t } from '../contract/copy'
 import logo from './brand/logo-mark.svg?url'
@@ -787,6 +787,7 @@ export function SettingsPage() {
       {(['autoNext', 'skipIntro'] as const).map(key => <div className="setrow" key={key}><span className="setrow__label">{t.settings[key]}</span><Switch.Root className="switch" checked={state.settings[key]} onCheckedChange={value => change({ [key]: value })} aria-label={t.settings[key]}><Switch.Thumb className="switch__thumb" /></Switch.Root></div>)}
       <div className="setrow"><div className="setrow__info"><span className="setrow__label">{extra.sourceSearchSetting}</span><span className="setrow__hint">{extra.sourceSearchSettingOff}</span></div><Switch.Root className="switch" checked={state.settings.directSourceSearch ?? false} onCheckedChange={value => change({ directSourceSearch: value })} aria-label={extra.sourceSearchSetting}><Switch.Thumb className="switch__thumb" /></Switch.Root></div>
       <div className="setrow"><span className="setrow__label">{extra.danmuDefaultEnabled}</span><Switch.Root className="switch" checked={state.settings.danmuEnabled ?? DEFAULT_DANMU.enabled} onCheckedChange={value => change({ danmuEnabled: value })} aria-label={extra.danmuDefaultEnabled}><Switch.Thumb className="switch__thumb" /></Switch.Root></div>
+      <div className="setrow"><div className="setrow__info"><span className="setrow__label">{extra.netmeterSetting}</span><span className="setrow__hint">{extra.netmeterHint}</span></div><Switch.Root className="switch" checked={state.settings.netmeter ?? DEFAULT_SETTINGS.netmeter} onCheckedChange={value => change({ netmeter: value })} aria-label={extra.netmeterSetting}><Switch.Thumb className="switch__thumb" /></Switch.Root></div>
       <div className="setrow"><span className="setrow__label">{t.settings.quality}</span><SelectMenu label={t.settings.quality} items={QUALITIES.map(value => ({ value, label: value }))} value={state.settings.quality} onChange={quality => change({ quality })}><span>{state.settings.quality}</span><Icon name="chevron-down" size="sm" /></SelectMenu></div>
       <div className="setrow"><span className="setrow__label">{t.settings.speed}</span><SelectMenu label={t.settings.speed} items={SPEEDS.map(value => ({ value, label: speedLabel(value) }))} value={state.settings.speed} onChange={speed => change({ speed })}><span>{speedLabel(state.settings.speed)}</span><Icon name="chevron-down" size="sm" /></SelectMenu></div>
       <RouteSettings />

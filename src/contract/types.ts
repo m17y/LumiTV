@@ -234,6 +234,8 @@ export interface Settings {
   danmuBlockWords?: string[]
   /** 直接搜片源（不走豆瓣条目），默认关闭 */
   directSourceSearch?: boolean
+  /** 播放器右下角显示网速与延迟，默认关闭 */
+  netmeter?: boolean
 }
 
 export interface UserState {

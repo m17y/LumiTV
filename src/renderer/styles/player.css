@@ -506,6 +506,39 @@
     display: none;
   }
 
+  /* 网速与延迟读数：贴在右下角，压在控件那一行上面，免得挡住选区间的滑动条。
+     控件淡出时它照旧留着——它本来就是一直要看的东西。 */
+  .player__netmeter {
+    position: absolute;
+    inset: auto calc(var(--gutter) - var(--sp-2)) calc(var(--sp-4) + 52px + 20px + var(--sp-1) + var(--sp-2)) auto;
+    display: flex;
+    gap: var(--sp-2);
+    align-items: center;
+    padding: 2px var(--sp-2);
+    font-size: var(--fs-12);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.6;
+    color: var(--c-text-2);
+    pointer-events: none;
+    background: rgb(0 0 0 / 45%);
+    border-radius: var(--r-sm);
+  }
+
+  .player__netmeter-item {
+    display: flex;
+    gap: 3px;
+    align-items: center;
+    white-space: nowrap;
+  }
+
+  .player__netmeter-item .icon {
+    --icon: 12px;
+  }
+
+  .player[data-idle] .player__netmeter {
+    opacity: 0.7;
+  }
+
   .player__bar {
     display: flex;
     align-items: center;

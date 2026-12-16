@@ -74,7 +74,7 @@ function settingsPatch(value: unknown): Partial<Settings> {
       result[key] = normalized
       continue
     }
-    const valid = ['autoNext', 'skipIntro', 'muted', 'danmuEnabled', 'directSourceSearch'].includes(key)
+    const valid = ['autoNext', 'skipIntro', 'muted', 'danmuEnabled', 'directSourceSearch', 'netmeter'].includes(key)
       ? typeof field === 'boolean'
       : key === 'volume'
         ? finite(field, 0, 1)
