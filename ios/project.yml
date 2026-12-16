@@ -7,8 +7,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.2.6"
-    CURRENT_PROJECT_VERSION: "31"
+    MARKETING_VERSION: "1.2.7"
+    CURRENT_PROJECT_VERSION: "32"
 targets:
   Lumi:
     type: application

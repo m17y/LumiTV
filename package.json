@@ -1,6 +1,6 @@
 {
   "name": "lumitv-desktop",
-  "version": "1.2.6",
+  "version": "1.2.7",
   "private": true,
   "description": "LumiTV 影视桌面客户端",
   "author": "LumiTV",
@@ -39,7 +39,8 @@
     "check:android-runtime": "node scripts/check-android-runtime.mjs",
     "probe:sources": "esbuild scripts/probe-sources.ts --bundle --platform=node --format=cjs --log-level=warning --outfile=.tmp/probe-sources.cjs && node .tmp/probe-sources.cjs",
     "probe:startup": "node scripts/probe-startup.mjs",
-    "sync:search-titles": "esbuild scripts/sync-search-titles.ts --bundle --platform=node --format=cjs --log-level=warning --outfile=.tmp/sync-search-titles.cjs && node .tmp/sync-search-titles.cjs"
+    "sync:search-titles": "esbuild scripts/sync-search-titles.ts --bundle --platform=node --format=cjs --log-level=warning --outfile=.tmp/sync-search-titles.cjs && node .tmp/sync-search-titles.cjs",
+    "probe:short": "esbuild scripts/probe-short.ts --bundle --platform=node --format=cjs --log-level=warning --outfile=.tmp/probe-short.cjs && node .tmp/probe-short.cjs"
   },
   "build": {
     "appId": "com.liuying.desktop",
