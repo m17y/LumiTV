@@ -25,6 +25,8 @@ export interface NetMeterReading {
 
 export interface NetMeterOptions {
   enabled: boolean
+  /** 正在播放：暂停时不量速度，免得白花流量去读一个没人看的数 */
+  playing?: boolean
   /** 量哪条线路：播放器当前这一集的地址 */
   url?: string
   /** hls.js 最近一次分片统计（Apple 手机上走原生播放，没有这一路） */
@@ -40,7 +42,7 @@ const blend = (previous: number | undefined, next: number, weight: number) =>
  * 延迟每次都用一次只取 1 字节的请求量——那才是这条线路此刻的往返时间；
  * 速度优先用 hls.js 已经下过的分片统计（不额外花流量），没有这一路才去探 32 KB。
  */
-export function useNetMeter({ enabled, url, sample }: NetMeterOptions): NetMeterReading {
+export function useNetMeter({ enabled, playing = true, url, sample }: NetMeterOptions): NetMeterReading {
   const [reading, setReading] = useState<NetMeterReading>({})
   const smoothed = useRef<NetMeterReading>({})
 
@@ -63,19 +65,35 @@ export function useNetMeter({ enabled, url, sample }: NetMeterOptions): NetMeter
       setReading(merged)
     }
 
+    let misses = 0
+
     const measure = async () => {
       const probe = window.lumi?.netmeter
-      if (!probe) return
+      if (!probe || !url) return
       const fresh = sample?.current !== undefined && performance.now() - sample.current.at < HLS_SAMPLE_FRESH_MS
       // 延迟：1 字节就够，问的是往返时间不是带宽。
-      const latencySample = await probe.probe(url ?? '', { bytes: 1 }).catch(() => null)
+      const latencySample = await probe.probe(url, { bytes: 1 }).catch(() => null)
       const latency = latencySample?.rttMs
-      if (fresh && sample?.current) {
-        apply({ latency, speed: sample.current.bytesPerSecond })
+      const live = sample?.current
+      if (fresh && live) {
+        misses = 0
+        apply({ latency, speed: live.bytesPerSecond })
         return
       }
-      // 没有 hls.js 的统计（Apple 手机走原生播放）才多花 32 KB 量一次速度。
-      const speedSample: NetSample | null = await probe.probe(url ?? '', { bytes: NET_SAMPLE_BYTES }).catch(() => null)
+      // 暂停时量速度没有意义（也白花流量），只留着延迟。
+      const speedSample: NetSample | null = playing
+        // 没有 hls.js 的统计（Apple 手机走原生播放）才多花 32 KB 量一次速度。
+        ? await probe.probe(url, { bytes: NET_SAMPLE_BYTES }).catch(() => null)
+        : null
+      if (latency === undefined && !speedSample) {
+        // 连续量不到就别把旧数字挂在那儿当成现在：读数归零，显示「—」。
+        if (++misses >= 3) {
+          smoothed.current = {}
+          setReading({})
+        }
+        return
+      }
+      misses = 0
       apply({ latency, speed: speedSample?.bytesPerSecond, speedFloor: speedSample?.speedFloor })
     }
 
@@ -93,7 +111,7 @@ export function useNetMeter({ enabled, url, sample }: NetMeterOptions): NetMeter
       active = false
       if (timer) clearTimeout(timer)
     }
-  }, [enabled, url, sample])
+  }, [enabled, playing, url, sample])
 
   return reading
 }

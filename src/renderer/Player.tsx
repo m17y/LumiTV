@@ -1178,7 +1178,7 @@ function PlayerMedia({
   }
   const Shell = embedded ? 'div' : 'main'
   const netmeterOn = (state.settings.netmeter ?? false) && !mini && !television
-  const netMeter = useNetMeter({ enabled: netmeterOn, url: currentMedia?.url, sample: netSample })
+  const netMeter = useNetMeter({ enabled: netmeterOn, playing: !paused && !busy, url: currentMedia?.url, sample: netSample })
   const danmuPanel = danmuOpen ? <div className="danmu-pop" role="region" aria-label={extra.danmuSettings} data-embedded={dataAttr(embedded)} data-fullscreen={dataAttr(fullscreen)}>
     <div className="danmu-pop__head">
       <span className="danmu-pop__title">{extra.danmuSettings}</span>
