@@ -54,7 +54,7 @@ test('the recommended live source is the one already selected', async () => {
   expect(cards).toBeGreaterThan(5)
 
   // 央视频道是这次补的重点：以前这一档只有两个台。
-  const cctv = info.groups.find(group => group.startsWith('央视:'))
+  const cctv = (info.groups as string[]).find(group => group.startsWith('央视:'))
   expect(Number(cctv?.split(':')[1] ?? 0)).toBeGreaterThanOrEqual(15)
   await page.getByRole('button', { name: /^央视/ }).first().click()
   await page.waitForTimeout(600)
