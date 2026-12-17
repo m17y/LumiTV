@@ -49,8 +49,14 @@ test('the recommended live source is the one already selected', async () => {
   await page.evaluate(() => { location.hash = '#/live' })
   await page.locator('.live-card').first().waitFor({ timeout: 60000 })
   const cards = await page.locator('.live-card').count()
-  const groups = await page.locator('.live-groups button, .live-group, [role="tab"]').count()
-  console.log('CARDS ' + cards + ' GROUPS ' + groups)
+  console.log('CARDS ' + cards)
   await page.screenshot({ path: join(dir, 'live.png') })
   expect(cards).toBeGreaterThan(5)
+
+  // 央视频道是这次补的重点：以前这一档只有两个台。
+  const cctv = info.groups.find(group => group.startsWith('央视:'))
+  expect(Number(cctv?.split(':')[1] ?? 0)).toBeGreaterThanOrEqual(15)
+  await page.getByRole('button', { name: /^央视/ }).first().click()
+  await page.waitForTimeout(600)
+  await page.screenshot({ path: join(dir, 'live-cctv.png') })
 })

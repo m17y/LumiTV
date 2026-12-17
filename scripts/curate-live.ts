@@ -24,6 +24,16 @@ const LISTS = [
   'https://raw.githubusercontent.com/wwb521/live/main/tv.m3u',
   'https://raw.githubusercontent.com/zbefine/iptv/main/iptv.m3u',
   'https://raw.githubusercontent.com/suxuang/myIPTV/main/ipv4.m3u',
+  // 央视的 https 线路在别处更全。这几份是逐个仓库翻出来的，它们的央视多走运营商 CDN。
+  'https://raw.githubusercontent.com/best-fan/iptv-sources/main/cn_all.m3u8',
+  'https://raw.githubusercontent.com/best-fan/iptv-sources/main/cn_cctv.m3u8',
+  'https://raw.githubusercontent.com/qwerttvv/Beijing-IPTV/master/IPTV-Mobile.m3u',
+  'https://raw.githubusercontent.com/suxuang/myIPTV/main/%E7%A7%BB%E5%8A%A8IPTV.m3u',
+  'https://raw.githubusercontent.com/suxuang/myIPTV/main/APTV%E6%89%8B%E6%9C%BA%E4%B8%93%E4%BA%AB.m3u',
+  'https://raw.githubusercontent.com/hujingguang/ChinaIPTV/main/cnTV1_ALL.m3u8',
+  'https://raw.githubusercontent.com/akiralereal/iptv/main/IPTV.m3u',
+  'https://raw.githubusercontent.com/BurningC4/Chinese-IPTV/master/TV-IPV4.m3u',
+  'https://raw.githubusercontent.com/xisohi/CHINA-IPTV/main/TV/live.txt',
 ]
 
 const TARGET = resolve('resources/live/curated.m3u')
@@ -51,17 +61,36 @@ const sanitizeUrl = (url: string): string | null => {
   return clean
 }
 
+/**
+ * 上游清单爱在台名后面挂画质和可用性标记（`CCTV13 (1080p)`、`农安新闻 [Geo-blocked]`），
+ * 那是给看清单的人用的，进了播放器的频道表只是噪声。
+ */
+const normalizeName = (name: string) => name
+  .replace(/\s*[([][^)\]]*[)\]]\s*/g, ' ')
+  .replace(/\s+/g, ' ')
+  .trim()
+  // 「CCTV1」和「CCTV-1」是同一个台，统一写法，同名线路才会合成一条。
+  .replace(/^CCTV-?(\d{1,2})$/i, (_, number: string) => 'CCTV-' + number)
+
 const harvest = (text: string, into: Entry[]) => {
   const lines = text.split(/\r?\n/)
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i]!.trim()
-    if (!line.startsWith('#EXTINF')) continue
-    const url = (lines[i + 1] ?? '').trim()
-    if (!url || url.startsWith('#')) continue
-    const name = (/,([^,]*)$/.exec(line)?.[1] ?? '').replace(/\s+/g, ' ').trim()
-    const group = /group-title="([^"]*)"/.exec(line)?.[1]
-    const clean = sanitizeUrl(url)
-    if (name && clean && name.length <= 24) into.push({ name, url: clean, group })
+    if (line.startsWith('#EXTINF')) {
+      const url = (lines[i + 1] ?? '').trim()
+      if (!url || url.startsWith('#')) continue
+      const name = normalizeName(/,([^,]*)$/.exec(line)?.[1] ?? '')
+      const group = /group-title="([^"]*)"/.exec(line)?.[1]
+      const clean = sanitizeUrl(url)
+      if (name && clean && name.length <= 24) into.push({ name, url: clean, group })
+      continue
+    }
+    // 另一种常见的纯文本清单：一行一个「台名,地址」，分类写成「台名,#genre#」。
+    if (line.startsWith('#') || !line.includes(',')) continue
+    const cut = line.lastIndexOf(',')
+    const name = normalizeName(line.slice(0, cut))
+    const clean = sanitizeUrl(line.slice(cut + 1).trim())
+    if (name && clean && name.length <= 24) into.push({ name, url: clean })
   }
 }
 
@@ -188,11 +217,13 @@ const main = async () => {
     .filter(matchesItsHost)
   console.log(`剔除一个地址挂多个台名、或名字和地址对不上的 ${alive_.length - trustworthy.length} 条`)
   alive_.splice(0, alive_.length, ...trustworthy)
-  // 同一个台多条线路时留最快的那条
+  // 同一个台多条线路时留最快的那条。名字按小写比较：上游有的写「苏州4k」有的写「苏州4K」，
+  // 当成两个台会落进播放列表里同一个 id，最后只会显示一个。
   const best = new Map<string, Entry & { ms: number }>()
   for (const entry of alive_) {
-    const current = best.get(entry.name)
-    if (!current || entry.ms < current.ms) best.set(entry.name, entry)
+    const key = entry.name.toLowerCase()
+    const current = best.get(key)
+    if (!current || entry.ms < current.ms) best.set(key, entry)
   }
   const channels = [...best.values()].sort((a, b) => groupOf(a.name).localeCompare(groupOf(b.name)) || a.name.localeCompare(b.name))
   console.log(`去重后 ${channels.length} 个台（央视 ${channels.filter(c => groupOf(c.name) === '央视').length}，卫视 ${channels.filter(c => groupOf(c.name) === '卫视').length}）`)
