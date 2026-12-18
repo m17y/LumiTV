@@ -25,6 +25,12 @@ const DWELL_MS = 1200
 
 export const mediaTypes: MediaType[] = ['tv', 'movie', 'variety', 'anime', 'short', 'doc']
 
+/** 顶栏频道入口；红果短剧跟在「短剧」后面，它是自己的一条源，不是豆瓣分类。 */
+export const channelEntries: { path: string; label: string }[] = mediaTypes.flatMap(type => {
+  const entry = { path: `/channel/${type}`, label: t.nav[type] }
+  return type === 'short' ? [entry, { path: '/hongguo', label: extra.navHongguo }] : [entry]
+})
+
 function Hero({ items, phone = false, sideBoard }: { items: MediaItem[]; phone?: boolean; sideBoard?: RankBoard }) {
   const [selectedId, setSelectedId] = useState<string>()
   const [paused, setPaused] = useState(false)

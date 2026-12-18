@@ -55,6 +55,11 @@ const bridge: LumiBridge = {
   netmeter: {
     probe: (url, options) => call('netmeter.probe', url, options),
   },
+  hongguo: {
+    list: (kind, page) => call('hongguo.list', kind, page),
+    detail: seriesId => call('hongguo.detail', seriesId),
+    open: seriesId => call('hongguo.open', seriesId),
+  },
   live: {
     sources: () => call('live.sources'),
     refresh: () => call('live.refresh'),

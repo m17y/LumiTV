@@ -458,3 +458,71 @@
     margin-left: auto;
   }
 }
+
+/* ════════════════════════════════════════════════════════════════════
+   红果短剧：目录说明、详情页封面 + 试看片段
+   官方网页版只给前几集，所以这里没有播放器页，只有一段预览。
+   ════════════════════════════════════════════════════════════════════ */
+
+@layer components {
+  .hongguo__note {
+    margin: 0 0 var(--sp-4);
+    font-size: var(--fs-13);
+    line-height: var(--lh-normal);
+    color: var(--c-text-3);
+  }
+
+  .hongguo__more {
+    display: flex;
+    justify-content: center;
+    padding: var(--sp-8) 0;
+  }
+
+  .hongguo__head {
+    display: grid;
+    grid-template-columns: 180px 1fr;
+    gap: var(--sp-6);
+    align-items: start;
+    margin-bottom: var(--sp-8);
+  }
+
+  .hongguo__poster {
+    aspect-ratio: 3 / 4;
+  }
+
+  .hongguo__meta {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+    min-width: 0;
+  }
+
+  .hongguo__actions {
+    display: flex;
+    gap: var(--sp-3);
+    align-items: center;
+    margin-top: var(--sp-3);
+  }
+
+  /* 试看只有 360p 的竖屏片段：铺满整屏只会更糊，也把选集挤到看不见。 */
+  .hongguo__video {
+    display: block;
+    margin: 0 auto;
+    height: min(60vh, 640px);
+    width: auto;
+    max-width: 100%;
+    border-radius: var(--r-3);
+    background: #000;
+  }
+
+  .app[data-mobile] .hongguo__head {
+    grid-template-columns: 116px 1fr;
+    gap: var(--sp-4);
+    margin-bottom: var(--sp-6);
+  }
+
+  .app[data-mobile] .hongguo__video {
+    height: min(42vh, 420px);
+  }
+}
+

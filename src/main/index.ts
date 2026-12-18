@@ -10,6 +10,7 @@ import { DoubanDataSource } from './data/douban'
 import { ShortDramaCatalog } from './data/router'
 import { ShortDramaSource } from './data/short'
 import { SourceItemCatalog } from './data/source-items'
+import { HongguoService } from './data/hongguo'
 import { getText } from './playback/network'
 import { createTransport } from './data/transport'
 import { DanmuService } from './danmu/service'
@@ -200,11 +201,13 @@ async function createWindow() {
     url => proxy!.registerArtwork(url),
     join(app.getAppPath(), 'resources/live-sources.json'),
   )
+  const hongguo = new HongguoService(url => proxy!.registerLive(url), url => proxy!.registerArtwork(url), async url => { await shell.openExternal(url) })
   danmu = new DanmuService()
   const services: Services = {
     data,
     routes,
     live: liveTv,
+    hongguo,
     playback: new PlaybackService({ proxy, loadDefaultRules: () => sourceRules.load(), health, routes,
       artwork: url => proxy!.registerArtwork(url),
       onSourceFailure: (source, reason, ms) => console.info('[source]', source, reason, ms + 'ms'),

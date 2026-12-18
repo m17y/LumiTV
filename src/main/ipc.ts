@@ -28,6 +28,7 @@ export interface Services {
   routes?: Omit<CustomRoutesApi, 'builtInSources'>
   danmu?: DanmuService
   live?: import('../shared/api').LiveApi
+  hongguo?: import('../shared/api').HongguoApi
   health?: SourceHealthStore
   offsets?: OffsetCache
   alignment?: ResolvedAlignmentConfig
@@ -121,6 +122,11 @@ function query(value: unknown): ChannelQuery {
 function live(services: Services): import('../shared/api').LiveApi {
   if (!services.live) return invalid()
   return services.live
+}
+
+function hongguo(services: Services): import('../shared/api').HongguoApi {
+  if (!services.hongguo) return invalid()
+  return services.hongguo
 }
 
 /** What the metadata record says about the work that its card does not carry. */
@@ -312,6 +318,13 @@ export async function invokeData(method: string, args: unknown[], services: Serv
       // 量不到不是错误：界面上显示「—」，不该弹出播放失败。
       return sampleNetwork(url, probeNetwork, options).catch(() => null)
     }
+    case 'hongguo.list': {
+      const page = args[1] === undefined || args[1] === null ? 1 : Number(args[1])
+      if (!Number.isInteger(page) || page < 1 || page > 200) return invalid()
+      return hongguo(services).list(string(args[0], 40), page)
+    }
+    case 'hongguo.detail': return hongguo(services).detail(string(args[0], 32))
+    case 'hongguo.open': return hongguo(services).open(args[0] === undefined || args[0] === null ? undefined : string(args[0], 32))
     case 'live.sources': return live(services).sources()
     case 'live.refresh': return live(services).refresh()
     case 'live.add': return live(services).add(string(args[0], 60), string(args[1], 2048))

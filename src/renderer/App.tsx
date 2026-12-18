@@ -10,7 +10,8 @@ import { dataAttr, EmptyState, ErrorState, Icon, IconButton, Spinner, Tip, Toolt
 import { errorText, UiProvider, useNotify, useRemote, UserProvider, useUser, useWindowControlsContainer } from './state'
 import { back, go, handleBack, onRouteLeave, registerBackHandler, useRoute } from './router'
 import { pageMemory, pageMemoryKey } from './page-memory'
-import { ChannelPage, DetailPage, HomePage, LibraryPage, mediaTypes, PersonPage, MobileWatchPage, RecoveryPage, SearchPage, SettingsPage } from './pages'
+import { channelEntries, ChannelPage, DetailPage, HomePage, LibraryPage, mediaTypes, PersonPage, MobileWatchPage, RecoveryPage, SearchPage, SettingsPage } from './pages'
+import { HongguoDetailPage, HongguoPage } from './HongguoPage'
 import { isMobilePlatform, useDeviceLayout, type FormFactor } from './device'
 const Player = lazy(() => import('./Player'))
 const LivePage = lazy(() => import('./LivePage').then(module => ({ default: module.LivePage })))
@@ -238,7 +239,7 @@ function Topbar({ path, query, routeKey, scrolled, hidden, formFactor, onSearchO
     return () => observer.disconnect()
   }, [path, formFactor])
   if (isPhone) {
-    const phoneChannels = [{ path: '/', label: extra.navRecommend }, ...mediaTypes.map(type => ({ path: `/channel/${type}`, label: t.nav[type] }))]
+    const phoneChannels = [{ path: '/', label: extra.navRecommend }, ...channelEntries]
     return <header className="topbar" inert={hidden} data-scrolled={dataAttr(scrolled)} data-has-tabs={dataAttr(showPhoneTabs)} data-topbar-hidden={dataAttr(hidden)}>
       <div className="topbar__row">
         <SearchBox currentQuery={query} routeKey={routeKey} onOpenChange={onSearchOpenChange} phoneRootTab={isRootTab} />
@@ -258,13 +259,13 @@ function Topbar({ path, query, routeKey, scrolled, hidden, formFactor, onSearchO
         <SearchBox currentQuery={query} routeKey={routeKey} />
       </div>
       {hasCategories && <nav className="tablet-categories" aria-label={extra.channelSwitcher}>
-        {[{ path: '/', label: extra.navRecommend }, ...mediaTypes.map(type => ({ path: `/channel/${type}`, label: t.nav[type] }))].map(entry => <a key={entry.path} href={`#${entry.path}`} aria-current={path === entry.path ? 'page' : undefined}>{entry.label}</a>)}
+        {[{ path: '/', label: extra.navRecommend }, ...channelEntries].map(entry => <a key={entry.path} href={`#${entry.path}`} aria-current={path === entry.path ? 'page' : undefined}>{entry.label}</a>)}
       </nav>}
     </header>
   }
   return <header className="topbar" inert={hidden} data-scrolled={dataAttr(scrolled)} data-topbar-hidden={dataAttr(hidden)}>
     {isRootTab ? <a className="topbar__logo" href="#/" aria-label={t.nav.home}><img src={logo} alt="" /></a> : <IconButton name="arrow-left" label={t.action.back} className="topbar__back" onClick={() => back()} />}
-    <nav className="nav" ref={nav}>{[{ path: '/', label: t.nav.home }, ...mediaTypes.map(type => ({ path: `/channel/${type}`, label: t.nav[type] })), { path: '/live', label: extra.liveTitle }].map(entry => <a className="nav__item" key={entry.path} href={`#${entry.path}`} aria-current={entry.path === path ? 'page' : undefined}>{entry.label}</a>)}<span className="nav__indicator" ref={indicator} /></nav>
+    <nav className="nav" ref={nav}>{[{ path: '/', label: t.nav.home }, ...channelEntries, { path: '/live', label: extra.liveTitle }].map(entry => <a className="nav__item" key={entry.path} href={`#${entry.path}`} aria-current={entry.path === path ? 'page' : undefined}>{entry.label}</a>)}<span className="nav__indicator" ref={indicator} /></nav>
     <div className="topbar__spacer" /><SearchBox currentQuery={query} routeKey={routeKey} />
     <div className="topbar__actions"><Tip label={t.nav.me}><a className="icon-btn" href="#/me" aria-label={t.nav.me} aria-current={path.startsWith('/me') ? 'page' : undefined}><Icon name="user" /></a></Tip><Tip label={t.nav.settings}><a className="icon-btn" href="#/settings" aria-label={t.nav.settings} aria-current={path === '/settings' ? 'page' : undefined}><Icon name="settings" /></a></Tip></div>
   </header>
@@ -397,6 +398,7 @@ function AppContent() {
   const isPhone = formFactor === 'phone'
   const playing = route.path.match(/^\/play\/([^/]+)(?:\/(\d+))?$/)
   const detailing = route.path.match(/^\/detail\/([^/]+)$/)
+  const hongguoing = route.path.match(/^\/hongguo\/(\d{6,})$/)
   const mobileWatch = mobile && Boolean(playing || detailing)
   const [phoneSearchOpen, setPhoneSearchOpen] = useState(false)
   const phoneSearchActive = isPhone && (phoneSearchOpen || route.path === '/search')
@@ -470,10 +472,12 @@ function AppContent() {
   else if (/^\/person\/\d+$/.test(route.path)) page = <PersonPage id={route.path.slice(8)} key={route.path} />
   else if (route.path === '/search') page = <SearchPage query={route.query.get('q')?.trim() ?? ''} />
   else if (['/me', '/me/favorites', '/me/history'].includes(route.path)) page = <LibraryPage historyTab={route.path === '/me/history'} />
+  else if (route.path === '/hongguo') page = <HongguoPage key={route.path + route.query.toString()} params={route.query} />
+  else if (hongguoing) page = <HongguoDetailPage id={hongguoing[1]} key={route.path} />
   else if (route.path === '/live') page = <Suspense fallback={<main className="page" aria-busy="true"><Spinner /></main>}><LivePage key="live" /></Suspense>
   else if (route.path === '/settings') page = <SettingsPage />
   else page = <main className="page"><EmptyState text={extra.pageNotFound}><a className="btn" href="#/">{t.nav.home}</a></EmptyState></main>
-  const showTabs = mobile && !mobileWatch && (route.path === '/' || route.path.startsWith('/channel/'))
+  const showTabs = mobile && !mobileWatch && (route.path === '/' || route.path.startsWith('/channel/') || route.path.startsWith('/hongguo'))
   const hidePhoneTopbar = isPhone && !mobileWatch && ['/me', '/me/favorites', '/me/history', '/settings'].includes(route.path)
   const fullStage = (Boolean(playing) || mobileWatch) && user.ready && !user.error
   return <div className="app" data-platform={platform} data-mobile={dataAttr(mobile)} data-form-factor={formFactor} data-fullscreen={dataAttr(windowState.fullscreen)} data-search-active={dataAttr(phoneSearchActive)} data-topbar={hidePhoneTopbar ? 'none' : showTabs ? 'tabs' : undefined}>

@@ -5,9 +5,11 @@ import type { DanmuCandidateSummary, DanmuFetchResult, DanmuPlatform, DanmuTuple
 import type { CustomRoutesApi } from './custom-routes'
 import type { SourceSearchResult } from './source-search'
 import type { NetProbeOptions, NetSample } from './netmeter'
+import type { HongguoDetail, HongguoList } from './hongguo'
 
 export type { DanmuCandidateSummary, DanmuFetchResult, DanmuPlatform, DanmuTuple }
 export type { NetProbeOptions, NetSample } from './netmeter'
+export type { HongguoDetail, HongguoKind, HongguoList, HongguoSeries } from './hongguo'
 export type { SourceSearchGroup, SourceSearchResult } from './source-search'
 export type DesktopPlatform = 'win32' | 'darwin' | 'linux'
 export type MobilePlatform = 'ios' | 'ipados' | 'android'
@@ -108,9 +110,24 @@ export interface LiveApi {
   stream(channelId: string, line?: number, sourceId?: string): Promise<LiveStream>
 }
 
+/**
+ * 红果短剧的目录。数据来自官方网页版（hongguoduanju.com），不需要签名；
+ * App 接口那套取流要 X-Gorgon / X-Argus 签名，未签名一律回空，所以这里只有
+ * 「目录 + 简介 + 前几集试看」，看全集要去官方客户端。
+ */
+export interface HongguoApi {
+  /** 一页目录；kind 是网页上的分类段（real-drama / comic-drama / ai-drama）。 */
+  list(kind: string, page?: number): Promise<HongguoList>
+  detail(seriesId: string): Promise<HongguoDetail>
+  /** 打开红果官网那一部剧的页面——网页版给不了的整集，只能去官方那边看。 */
+  open(seriesId?: string): Promise<void>
+}
+
 export interface LumiBridge {
   cast?: MobileCast
   routes: CustomRoutesApi
+  /** 红果短剧栏目；手机端和桌面端都有。 */
+  hongguo?: HongguoApi
   data: Omit<DataSource, 'detail'> & {
     detail(id: string): Promise<Detail>
     /** Primary verified metadata, without waiting for optional credits and photos. */

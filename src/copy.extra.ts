@@ -235,6 +235,22 @@ export const extra = {
   sourceSearchCarries: '{n} 部',
   sourceSearchSlow: '慢',
   sourceItemMissing: '这条线路已经没有这部片了',
+
+  // 红果短剧：官方网页版只给目录、简介和前三集试看，看全集得去官方客户端。
+  navHongguo: '红果',
+  hongguoIntro: '红果短剧的官方网页版只放出前几集试看，看全集请到红果短剧 App。',
+  hongguoKindReal: '真人剧',
+  hongguoKindComic: '漫剧',
+  hongguoKindAi: 'AI剧',
+  hongguoEpisodes: '共 {n} 集',
+  hongguoFreeEpisodes: '可试看 {n} 集',
+  hongguoPreviewOnly: '试看',
+  hongguoPreviewHint: '这是官方放出的试看片段，整集请在红果短剧 App 观看。',
+  hongguoOpenApp: '去红果看全集',
+  hongguoEmpty: '红果这一页没有内容，稍后再试。',
+  hongguoLoadMore: '再看一页',
+  hongguoLoading: '正在读取红果的目录…',
+  hongguoNoPreview: '这部剧没有放出试看片段。',
 } as const
 
 export const dataCopy = {
