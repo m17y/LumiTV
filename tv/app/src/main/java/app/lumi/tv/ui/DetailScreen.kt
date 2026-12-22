@@ -271,7 +271,7 @@ class DetailScreen(ctx: Context, nav: Navigator, private val id: String, saved: 
         val scrim = View(ctx).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(0x590E0D0B, 0xD40E0D0B.toInt(), Theme.INK_950),
+                intArrayOf(0x590B0A12, 0xD40B0A12.toInt(), Theme.INK_950),
             )
         }
         backdropFrame.addView(scrim, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -337,7 +337,7 @@ class DetailScreen(ctx: Context, nav: Navigator, private val id: String, saved: 
         Rules.scoreText(item)?.let { sc ->
             scoreRow.addView(Theme.label(ctx, sc, sp = 14.5f, color = Theme.AMBER_400, bold = true).apply {
                 setPadding(Theme.dp(ctx, 8), Theme.dp(ctx, 2), Theme.dp(ctx, 8), Theme.dp(ctx, 2))
-                background = Theme.box(0x33F4BD62, 0, radiusDp = 6, ctx = ctx)
+                background = Theme.box(0x33FFD79A, 0, radiusDp = 6, ctx = ctx)
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                     rightMargin = Theme.dp(ctx, 12)
                 }

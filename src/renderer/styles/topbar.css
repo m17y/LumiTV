@@ -112,7 +112,7 @@
     left: 0;
     width: 16px;
     height: 3px;
-    background: var(--c-accent);
+    background: var(--lumi-gradient);
     border-radius: var(--r-full);
     translate: calc(var(--x, 0px) + var(--w, 0px) / 2 - 8px) 0;
     transition:

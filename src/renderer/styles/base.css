@@ -118,7 +118,7 @@
     overscroll-behavior: none;
   }
 
-  /* 焦点：只在键盘操作时出现，统一为竹青色描边 */
+  /* 焦点：只在键盘操作时出现，统一为兰紫色描边 */
   :focus {
     outline: none;
   }

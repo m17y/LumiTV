@@ -66,7 +66,12 @@
     position: relative;
     height: 100%;
     overflow: hidden;
-    background: var(--c-bg);
+    /* 夜色里的一层 lumi 极光：桃 / 兰紫 / 青，很淡，只做氛围，不抢内容。 */
+    background:
+      radial-gradient(120% 70% at 16% 0%, rgb(124 116 255 / 0.18) 0%, transparent 58%),
+      radial-gradient(90% 55% at 100% 6%, rgb(62 214 228 / 0.1) 0%, transparent 55%),
+      radial-gradient(90% 60% at 50% 110%, rgb(217 91 228 / 0.09) 0%, transparent 55%),
+      var(--c-bg);
   }
 
   /* ── 滚动容器（Base UI ScrollArea）：滚动条浮在内容上，不占宽度 ── */

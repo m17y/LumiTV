@@ -381,7 +381,7 @@ class HomeScreen(ctx: Context, nav: Navigator, saved: android.os.Bundle? = null)
         }
         private val counterTv = Theme.label(ctx, sp = 12f, color = Theme.PAPER_70).apply {
             setPadding(Theme.dp(ctx, 10), Theme.dp(ctx, 4), Theme.dp(ctx, 10), Theme.dp(ctx, 4))
-            background = Theme.box(0x990E0D0B.toInt(), Theme.LINE, radiusDp = 999, ctx = ctx)
+            background = Theme.box(0x990B0A12.toInt(), Theme.LINE, radiusDp = 999, ctx = ctx)
         }
         private var currentItems: List<MediaItem> = emptyList()
 
@@ -397,13 +397,13 @@ class HomeScreen(ctx: Context, nav: Navigator, saved: android.os.Bundle? = null)
             val sideScrim = View(ctx).apply {
                 background = GradientDrawable(
                     GradientDrawable.Orientation.LEFT_RIGHT,
-                    intArrayOf(0xEC0E0D0B.toInt(), 0x990E0D0B.toInt(), 0x0D0E0D0B),
+                    intArrayOf(0xEC0B0A12.toInt(), 0x990B0A12.toInt(), 0x0D0B0A12),
                 )
             }
             val bottomScrim = View(ctx).apply {
                 background = GradientDrawable(
                     GradientDrawable.Orientation.BOTTOM_TOP,
-                    intArrayOf(0xCC0E0D0B.toInt(), Color.TRANSPARENT),
+                    intArrayOf(0xCC0B0A12.toInt(), Color.TRANSPARENT),
                 )
             }
             card.addView(sideScrim, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -428,7 +428,7 @@ class HomeScreen(ctx: Context, nav: Navigator, saved: android.os.Bundle? = null)
             }
             scoreTv.apply {
                 setPadding(Theme.dp(ctx, 7), Theme.dp(ctx, 2), Theme.dp(ctx, 7), Theme.dp(ctx, 2))
-                background = Theme.box(0x33F4BD62, 0, radiusDp = 6, ctx = ctx)
+                background = Theme.box(0x33FFD79A, 0, radiusDp = 6, ctx = ctx)
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                     rightMargin = Theme.dp(ctx, 10)
                 }

@@ -24,7 +24,7 @@ object QrCodeRenderer {
             val w = matrix.width
             val h = matrix.height
             val pixels = IntArray(w * h)
-            val dark = 0xFF0E0D0B.toInt()
+            val dark = 0xFF0B0A12.toInt()
             val light = Color.WHITE
             for (y in 0 until h) {
                 val offset = y * w

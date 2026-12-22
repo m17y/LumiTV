@@ -641,7 +641,7 @@
 
   .seek__played {
     width: var(--p, 0%);
-    background: var(--c-accent);
+    background: var(--lumi-gradient);
   }
 
   .seek__thumb {

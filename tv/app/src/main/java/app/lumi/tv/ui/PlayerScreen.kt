@@ -156,7 +156,7 @@ class PlayerScreen(
         clipChildren = false
         clipToPadding = false
         setPadding(m.pageH, m.safeV + Theme.dp(ctx, 4), m.pageH, Theme.dp(ctx, 20))
-        background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xE00E0D0B.toInt(), Color.TRANSPARENT))
+        background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xE00B0A12.toInt(), Color.TRANSPARENT))
     }
     private val titleTv = Theme.label(ctx, sp = 20f, color = Theme.PAPER_100, bold = true, maxLines = 1)
     private val epTv = Theme.label(ctx, sp = 13.5f, color = Theme.PAPER_70, maxLines = 1)
@@ -181,7 +181,7 @@ class PlayerScreen(
         clipChildren = false
         clipToPadding = false
         setPadding(m.pageH, Theme.dp(ctx, 20), m.pageH, m.safeV + Theme.dp(ctx, 3))
-        background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0xEB0E0D0B.toInt(), Color.TRANSPARENT))
+        background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0xEB0B0A12.toInt(), Color.TRANSPARENT))
     }
     private val seekBar = TvSeekBar(ctx)
     private val timeTv = Theme.label(ctx, "00:00 / --:--", sp = 13.5f, color = Theme.PAPER_100).apply {
@@ -246,7 +246,7 @@ class PlayerScreen(
 
     private val errorBox = FrameLayout(ctx).apply {
         visibility = View.GONE
-        setBackgroundColor(0xE00E0D0B.toInt())
+        setBackgroundColor(0xE00B0A12.toInt())
     }
 
     private val itemId = initialItem.id

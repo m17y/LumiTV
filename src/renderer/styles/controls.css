@@ -44,14 +44,15 @@
     margin-right: -4px;
   }
 
-  /* 主按钮：纸色实心。一个视图里最多一个 */
+  /* 主按钮：lumi 字标的渐变。一个视图里最多一个 */
   .btn--primary {
     color: var(--c-on-primary);
-    background: var(--c-primary);
+    background: var(--lumi-gradient);
   }
 
   .btn--primary:hover {
-    background: var(--c-primary-hover);
+    background: var(--lumi-gradient);
+    filter: brightness(1.08);
   }
 
   /* 玻璃按钮：只放在图片 / 视频上 */
@@ -112,7 +113,7 @@
     opacity: 0.4;
   }
 
-  /* 「收藏」按钮：已收藏时图标变成竹青色的勾，并轻轻弹一下 */
+  /* 「收藏」按钮：已收藏时图标变成兰紫色的勾，并轻轻弹一下 */
   .btn[data-favorited] > .icon {
     color: var(--c-accent);
     animation: pop var(--dur-3) var(--ease-pop);

@@ -9,26 +9,34 @@
     color-scheme: dark;
 
     /* ── 1. 原始色：只在本文件里被引用，组件一律用下面的语义色 ── */
-    --ink-950: #0e0d0b;
-    --ink-900: #151412;
-    --ink-850: #1d1c19;
-    --ink-800: #262421;
-    --ink-700: #35322f;
-    --ink-600: #4a4743;
-    --paper-100: #efeae2;
-    --paper-50: #fcfaf6;
-    --bamboo-300: #a5e6bf;
-    --bamboo-400: #79d4a1;
-    --bamboo-500: #4fb680;
-    --amber-400: #f4bd62;
-    --cinnabar-400: #f3705e;
-    --cinnabar-500: #e24a3c;
+    --ink-950: #0b0a12;
+    --ink-900: #14121d;
+    --ink-850: #1c1929;
+    --ink-800: #262236;
+    --ink-700: #37314c;
+    --ink-600: #4e4667;
+    --paper-100: #f2eef9;
+    --paper-50: #fbf9ff;
+    --bamboo-300: #d0c4ff;
+    --bamboo-400: #b6a4ff;
+    --bamboo-500: #9784ff;
+    --amber-400: #ffd79a;
+    --cinnabar-400: #ff8f80;
+    --cinnabar-500: #e56f63;
+
+    /* 品牌渐变：取自 lumi 字标（暖桃 → 珊瑚 → 兰紫 → 蓝紫 → 青）。只给"被选中/主操作"用。 */
+    --lumi-peach: #ffd79a;
+    --lumi-coral: #ff8f80;
+    --lumi-orchid: #d95be4;
+    --lumi-violet: #7c74ff;
+    --lumi-aqua: #3ed6e4;
+    --lumi-gradient: linear-gradient(105deg, var(--lumi-peach) 0%, var(--lumi-coral) 22%, var(--lumi-orchid) 48%, var(--lumi-violet) 74%, var(--lumi-aqua) 100%);
 
     /* 带透明度时使用的 RGB 通道 */
-    --ink-rgb: 14 13 11;
-    --paper-rgb: 239 234 226;
-    --bamboo-rgb: 121 212 161;
-    --cinnabar-rgb: 243 112 94;
+    --ink-rgb: 11 10 18;
+    --paper-rgb: 242 238 249;
+    --bamboo-rgb: 182 164 255;
+    --cinnabar-rgb: 255 143 128;
 
     /* ── 2. 语义色 ── */
     /* 背景层级：数字越大越"浮" */
@@ -71,8 +79,8 @@
 
     /* 遮罩与毛玻璃 */
     --c-scrim: rgb(var(--ink-rgb) / 0.62); /* 对话框背后 */
-    --c-glass: rgb(24 23 20 / 0.74); /* 顶栏、浮层的玻璃底 */
-    --c-glass-strong: rgb(20 19 17 / 0.9);
+    --c-glass: rgb(19 17 29 / 0.72); /* 顶栏、浮层的玻璃底 */
+    --c-glass-strong: rgb(13 12 21 / 0.9);
     --c-media-dim: rgb(var(--ink-rgb) / 0.42); /* 图片上的小控件底 */
     --blur-glass: blur(24px) saturate(1.5);
     --blur-soft: blur(12px) saturate(1.3);

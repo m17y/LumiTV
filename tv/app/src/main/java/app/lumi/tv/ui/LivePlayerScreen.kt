@@ -76,7 +76,7 @@ class LivePlayerScreen(
         clipChildren = false
         clipToPadding = false
         setPadding(m.pageH, m.safeV + Theme.dp(ctx, 4), m.pageH, Theme.dp(ctx, 20))
-        background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xE00E0D0B.toInt(), Color.TRANSPARENT))
+        background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xE00B0A12.toInt(), Color.TRANSPARENT))
     }
     private val titleTv = Theme.label(ctx, "", sp = 21f, color = Theme.PAPER_100, bold = true, maxLines = 1)
     private val subtitleTv = Theme.label(ctx, "", sp = 13f, color = Theme.PAPER_70, maxLines = 1)
@@ -86,7 +86,7 @@ class LivePlayerScreen(
         clipChildren = false
         clipToPadding = false
         setPadding(m.pageH, Theme.dp(ctx, 20), m.pageH, m.safeV + Theme.dp(ctx, 4))
-        background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0xEB0E0D0B.toInt(), Color.TRANSPARENT))
+        background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0xEB0B0A12.toInt(), Color.TRANSPARENT))
     }
     private val hintTv = Theme.label(ctx, Copy.Live.PLAYER_HINT, sp = 13f, color = Theme.PAPER_70, maxLines = 1)
     private val osdBox = LinearLayout(ctx).apply {
@@ -103,7 +103,7 @@ class LivePlayerScreen(
     private val osdTv = Theme.label(ctx, sp = 15f, color = Theme.PAPER_100, bold = true, maxLines = 1)
     private val errorBox = FrameLayout(ctx).apply {
         visibility = View.GONE
-        setBackgroundColor(0xE00E0D0B.toInt())
+        setBackgroundColor(0xE00B0A12.toInt())
     }
     private val drawerScrim = View(ctx).apply {
         visibility = View.GONE

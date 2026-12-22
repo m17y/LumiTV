@@ -489,7 +489,7 @@
     width: 18px;
     height: 3px;
     content: '';
-    background: var(--c-accent);
+    background: var(--lumi-gradient);
     border-radius: var(--r-full);
     translate: -50% 0;
   }
@@ -568,6 +568,15 @@
     --icon: 20px;
   }
 
+  /* 五个图标的墨迹外框本来大小不一（我的只有 13.3px 宽，频道/直播 16.7px），
+     并排时看起来一大一小、重心不齐。按外框统一到 16px 的视觉高度再各自居中，
+     位置仍然全部落在每格的几何中心。 */
+  .app[data-mobile] .bottom-nav__item:nth-child(1) .icon { scale: 1.011; translate: 0 0.4px; }
+  .app[data-mobile] .bottom-nav__item:nth-child(2) .icon { scale: 0.96; }
+  .app[data-mobile] .bottom-nav__item:nth-child(3) .icon { scale: 1.011; }
+  .app[data-mobile] .bottom-nav__item:nth-child(4) .icon { scale: 1.067; }
+  .app[data-mobile] .bottom-nav__item:nth-child(5) .icon { scale: 0.962; }
+
   .app[data-mobile] .bottom-nav__label {
     font-size: 11px;
     font-weight: var(--fw-medium);
@@ -576,6 +585,19 @@
 
   .app[data-mobile] .bottom-nav__item[aria-current='page'] {
     color: var(--c-accent);
+  }
+
+  /* 选中的那一格：图标上方一道 lumi 的渐变流光 */
+  .app[data-mobile] .bottom-nav__item[aria-current='page']::before {
+    position: absolute;
+    top: 5px;
+    left: 50%;
+    width: 16px;
+    height: 3px;
+    content: '';
+    background: var(--lumi-gradient);
+    border-radius: var(--r-full);
+    translate: -50% 0;
   }
 
   /* ── Phone 16:9 Rounded Hero Carousel Banner ── */

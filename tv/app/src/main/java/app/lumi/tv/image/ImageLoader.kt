@@ -318,7 +318,7 @@ class ImageLoader(context: Context) {
         val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = 2f
-            color = 0x1AEFEAE2
+            color = 0x1AF2EEF9
         }
         canvas.drawCircle(r, r, r - 1f, ringPaint)
         decoded.recycle()

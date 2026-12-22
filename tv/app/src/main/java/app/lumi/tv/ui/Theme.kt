@@ -40,32 +40,35 @@ import app.lumi.tv.model.Rules
 import kotlin.math.roundToInt
 
 object Theme {
-    const val INK_950 = 0xFF0E0D0B.toInt()
-    const val INK_900 = 0xFF151412.toInt()
-    const val INK_850 = 0xFF1D1C19.toInt()
-    const val INK_800 = 0xFF262421.toInt()
-    const val INK_700 = 0xFF35322F.toInt()
+    const val INK_950 = 0xFF0B0A12.toInt()
+    const val INK_900 = 0xFF14121D.toInt()
+    const val INK_850 = 0xFF1C1929.toInt()
+    const val INK_800 = 0xFF262236.toInt()
+    const val INK_700 = 0xFF37314C.toInt()
 
-    const val PAPER_100 = 0xFFEFEAE2.toInt()
-    const val PAPER_50 = 0xFFFCFAF6.toInt()
-    const val PAPER_70 = 0xB3EFEAE2.toInt()
-    const val PAPER_52 = 0x85EFEAE2.toInt()
-    const val PAPER_32 = 0x52EFEAE2.toInt()
+    const val PAPER_100 = 0xFFF2EEF9.toInt()
+    const val PAPER_50 = 0xFFFBF9FF.toInt()
+    const val PAPER_70 = 0xB3F2EEF9.toInt()
+    const val PAPER_52 = 0x85F2EEF9.toInt()
+    const val PAPER_32 = 0x52F2EEF9.toInt()
 
-    const val LINE = 0x14EFEAE2
-    const val LINE_2 = 0x29EFEAE2
-    const val FILL = 0x12EFEAE2
-    const val FILL_2 = 0x22EFEAE2
+    const val LINE = 0x14F2EEF9
+    const val LINE_2 = 0x29F2EEF9
+    const val FILL = 0x12F2EEF9
+    const val FILL_2 = 0x22F2EEF9
 
-    const val BAMBOO_400 = 0xFF79D4A1.toInt()
-    const val BAMBOO_300 = 0xFFA5E6BF.toInt()
-    const val BAMBOO_SOFT = 0x2479D4A1
-    const val BAMBOO_LINE = 0x5979D4A1
-    const val AMBER_400 = 0xFFF4BD62.toInt()
-    const val CINNABAR_400 = 0xFFF3705E.toInt()
-    const val CINNABAR_SOFT = 0x24F3705E
-    const val SCRIM = 0xA80E0D0B.toInt()
-    const val GLASS_STRONG = 0xEB141311.toInt()
+    const val BAMBOO_400 = 0xFFB6A4FF.toInt()
+    const val BAMBOO_300 = 0xFFD0C4FF.toInt()
+    const val BAMBOO_SOFT = 0x24B6A4FF
+    const val BAMBOO_LINE = 0x59B6A4FF
+    const val AMBER_400 = 0xFFFFD79A.toInt()
+    const val CINNABAR_400 = 0xFFFF8F80.toInt()
+    const val CINNABAR_SOFT = 0x24FF8F80
+    const val SCRIM = 0xA80B0A12.toInt()
+    const val GLASS_STRONG = 0xEB0D0C15.toInt()
+
+    // lumi 字标上的五段色：桃 → 珊瑚 → 兰紫 → 蓝紫 → 青。只给进度/选中指示这类小面积强调用。
+    val LUMI_GRADIENT = intArrayOf(0xFFFFD79A.toInt(), 0xFFFF8F80.toInt(), 0xFFD95BE4.toInt(), 0xFF7C74FF.toInt(), 0xFF3ED6E4.toInt())
 
     val decelerate = DecelerateInterpolator(1.8f)
     private var lastFocusChangeMs = 0L
@@ -784,7 +787,7 @@ class MediaCardView(ctx: Context, private val wide: Boolean) : LinearLayout(ctx)
             setTextColor(Theme.AMBER_400)
             visibility = View.INVISIBLE
             setPadding(Theme.dp(ctx, 6), Theme.dp(ctx, 2), Theme.dp(ctx, 6), Theme.dp(ctx, 2))
-            background = Theme.box(0xD90E0D0B.toInt(), Theme.LINE, radiusDp = 6, ctx = ctx)
+            background = Theme.box(0xD90B0A12.toInt(), Theme.LINE, radiusDp = 6, ctx = ctx)
             layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply {
                 setMargins(0, Theme.dp(ctx, 7), Theme.dp(ctx, 7), 0)
             }
@@ -800,7 +803,7 @@ class MediaCardView(ctx: Context, private val wide: Boolean) : LinearLayout(ctx)
             maxWidth = (imgWidth - Theme.dp(ctx, 16)).coerceAtLeast(Theme.dp(ctx, 48))
             visibility = View.INVISIBLE
             setPadding(Theme.dp(ctx, 6), Theme.dp(ctx, 2), Theme.dp(ctx, 6), Theme.dp(ctx, 2))
-            background = Theme.box(0xCC0E0D0B.toInt(), 0, radiusDp = 5, ctx = ctx)
+            background = Theme.box(0xCC0B0A12.toInt(), 0, radiusDp = 5, ctx = ctx)
             layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply {
                 setMargins(Theme.dp(ctx, 7), 0, Theme.dp(ctx, 7), Theme.dp(ctx, 7))
             }
@@ -809,7 +812,7 @@ class MediaCardView(ctx: Context, private val wide: Boolean) : LinearLayout(ctx)
 
         progressBox.apply {
             visibility = View.INVISIBLE
-            background = Theme.box(0x770E0D0B, Theme.LINE, radiusDp = 99, ctx = ctx)
+            background = Theme.box(0x770B0A12, Theme.LINE, radiusDp = 99, ctx = ctx)
             val barH = Theme.dp(ctx, 4)
             val inset = Theme.dp(ctx, 8)
             layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, barH, Gravity.BOTTOM).apply {

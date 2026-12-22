@@ -2,7 +2,9 @@ package app.lumi.tv.ui
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Shader
 import android.os.Build
 import android.widget.SeekBar
 import kotlin.math.roundToInt
@@ -62,7 +64,7 @@ internal class TvSeekBar(ctx: Context) : SeekBar(ctx) {
         val focused = isEnabled && hasFocus()
         drawTrack(canvas, start, end, center, Theme.LINE_2)
         drawTrack(canvas, start, buffered, center, Theme.PAPER_32)
-        drawTrack(canvas, start, played, center, if (focused) Theme.BAMBOO_300 else Theme.BAMBOO_400)
+        drawPlayed(canvas, start, played, end, center)
         if (isEnabled) {
             paint.color = if (focused) Theme.BAMBOO_300 else Theme.PAPER_50
             canvas.drawCircle(played, center, if (focused) thumbRadius * 1.4f else thumbRadius, paint)
@@ -73,5 +75,14 @@ internal class TvSeekBar(ctx: Context) : SeekBar(ctx) {
         if (end <= start) return
         paint.color = color
         canvas.drawRoundRect(start, center - trackRadius, end, center + trackRadius, trackRadius, trackRadius, paint)
+    }
+
+    /** 已播放段走整条 lumi 渐变，配色和手机 / 桌面的进度条一致。 */
+    private fun drawPlayed(canvas: Canvas, start: Float, played: Float, end: Float, center: Float) {
+        if (played <= start) return
+        paint.color = Theme.BAMBOO_400
+        paint.shader = LinearGradient(start, center, end, center, Theme.LUMI_GRADIENT, null, Shader.TileMode.CLAMP)
+        canvas.drawRoundRect(start, center - trackRadius, played, center + trackRadius, trackRadius, trackRadius, paint)
+        paint.shader = null
     }
 }

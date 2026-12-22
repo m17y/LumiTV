@@ -230,7 +230,7 @@ async function createWindow() {
     ...(isMac
       ? { frame: true, titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 16, y: 22 } }
       : { frame: false }),
-    show: false, backgroundColor: '#0e0d0b',
+    show: false, backgroundColor: '#0b0a12',
     autoHideMenuBar: true, title: t.app.name,
     icon: join(app.getAppPath(), 'resources/app-icon.png'),
     webPreferences: {
