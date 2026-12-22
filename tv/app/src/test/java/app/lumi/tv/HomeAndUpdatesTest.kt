@@ -197,6 +197,22 @@ class HomeAndUpdatesTest {
         assertTrue(runCatching { TvUpdates.latest { "{}" } }.isFailure)
     }
 
+    @Test fun updateFallsBackToTheReleaseManifestWhenTheGitHubApiIsRateLimited() {
+        val digest = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        val manifest = mapOf("tag_name" to "v1.2.11", "draft" to false, "prerelease" to false,
+            "html_url" to "https://github.com/m17y/LumiTV/releases/tag/v1.2.11",
+            "assets" to listOf(mapOf("state" to "uploaded", "name" to "LumiTV-TV-1.2.11.apk", "size" to 14_000_000L,
+                "browser_download_url" to "https://github.com/m17y/LumiTV/releases/download/v1.2.11/LumiTV-TV-1.2.11.apk",
+                "digest" to "sha256:$digest")))
+        val latest = requireNotNull(TvUpdates.latest(
+            readPage = { throw IOException("HTTP 403") },
+            readManifest = { Json.stringify(manifest) },
+        ))
+        assertEquals("1.2.11", latest.version)
+        assertEquals("LumiTV-TV-1.2.11.apk", latest.asset?.name)
+        assertEquals(digest, latest.asset?.sha256)
+    }
+
     @Test fun updateFallsBackFromUnavailableMirrorToTheOfficialApk() = runBlocking {
         val name = "LumiTV-TV-1.0.15.apk"
         val origin = "https://github.com/m17y/LumiTV/releases/download/v1.1.5/$name"

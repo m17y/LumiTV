@@ -298,4 +298,43 @@ describe('createMobileUpdater', () => {
     })
     await expect(failing.checkUpdate()).rejects.toThrow(extra.updateFailed)
   })
+
+  it('falls back to the release manifest when the GitHub API is rate limited', async () => {
+    const limited = jsonUpstream({ message: 'API rate limit exceeded' },
+      'https://api.github.com/repos/m17y/LumiTV/releases?per_page=30&page=1', 403)
+    const manifest = {
+      tag_name: 'v1.2.11',
+      draft: false,
+      prerelease: false,
+      html_url: 'https://github.com/m17y/LumiTV/releases/tag/v1.2.11',
+      assets: [{
+        name: 'LumiTV-Android-1.2.11.apk',
+        state: 'uploaded',
+        size: 2_800_000,
+        digest: `sha256:${SHA_A}`,
+        browser_download_url: 'https://github.com/m17y/LumiTV/releases/download/v1.2.11/LumiTV-Android-1.2.11.apk',
+      }],
+    }
+    const fetchUpstream = vi.fn()
+      .mockResolvedValueOnce(limited)
+      .mockResolvedValueOnce(limited)
+      .mockResolvedValueOnce(jsonUpstream(manifest,
+        'https://github.com/m17y/LumiTV/releases/latest/download/latest.json'))
+    const updater = createMobileUpdater({
+      getConfig: () => makeConfig('android', '1.2.10'),
+      fetchUpstream,
+      localFetch: vi.fn() as unknown as typeof fetch,
+      sleep: async () => {},
+    })
+
+    expect(await updater.checkUpdate()).toEqual({
+      status: 'available',
+      version: '1.2.11',
+      canOpenReleases: true,
+      canDownload: true,
+    })
+    expect(String(fetchUpstream.mock.calls[2]?.[0])).toBe(
+      'https://github.com/m17y/LumiTV/releases/latest/download/latest.json',
+    )
+  })
 })

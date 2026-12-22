@@ -30,7 +30,7 @@ object TvUpdates {
         return 0
     }
 
-    fun latest(readPage: (Int) -> String = { page ->
+    private fun readReleasePage(page: Int): String {
         var lastErr: Exception? = null
         var result: String? = null
         for (attempt in 0..1) {
@@ -46,33 +46,68 @@ object TvUpdates {
                 if (attempt == 0) Thread.sleep(300)
             }
         }
-        result ?: throw (lastErr ?: IOException("检查更新失败"))
-    }): TvRelease? {
-        var page = 1
-        var latest: TvRelease? = null
-        do {
-            val releases = Json.parse(readPage(page)) as? List<*> ?: error("更新数据格式无效")
-            for (value in releases) {
-                val release = Json.row(value)
-                if (release["draft"] != false || release["prerelease"] != false) continue
-                val url = (release["html_url"] as? String)?.takeIf { it.startsWith("$REPOSITORY/releases/tag/") } ?: continue
-                for (asset in Json.list(release["assets"]).map(Json::row)) {
-                    if (asset["state"] != "uploaded") continue
-                    val size = (asset["size"] as? Number)?.toLong()?.takeIf { it > 0L } ?: continue
-                    val name = asset["name"] as? String ?: continue
-                    val version = apk.matchEntire(name)?.groupValues?.get(1) ?: continue
-                    if (latest != null && compareVersions(version, latest.version) <= 0) continue
-                    val tag = (release["tag_name"] as? String)?.takeIf(releaseTag::matches)
-                    val sha256 = (asset["digest"] as? String)?.let { assetDigest.matchEntire(it)?.groupValues?.get(1) }
-                    val downloadUrl = tag?.let { "$REPOSITORY/releases/download/$it/$name" }
-                    val download = if (downloadUrl != null && sha256 != null && downloadUrl == asset["browser_download_url"]) {
-                        TvUpdateAsset(name, downloadUrl, size, sha256)
-                    } else null
-                    latest = TvRelease(version, url, download)
-                }
+        return result ?: throw (lastErr ?: IOException("检查更新失败"))
+    }
+
+    // 匿名 REST 接口每个 IP 每小时只有 60 次，超了就是 403。这份 latest.json 挂在
+    // /releases/latest/download/ 上，不占 API 额度，和 releases 接口是同一种数据形状。
+    private fun readReleaseManifest(): String {
+        var lastErr: Exception? = null
+        for (url in listOf("$REPOSITORY/releases/latest/download/latest.json",
+                "https://gh-proxy.com/$REPOSITORY/releases/latest/download/latest.json")) {
+            try {
+                val (text, finalUrl) = PublicNetwork.getText(url,
+                    headers = mapOf("Accept" to "application/json"),
+                    connectTimeoutMs = 8000, readTimeoutMs = 10000, limitBytes = 2 * 1024 * 1024)
+                check(PublicNetwork.originOf(URI(finalUrl)) in setOf("https://github.com", "https://gh-proxy.com"))
+                return text
+            } catch (e: Exception) {
+                lastErr = e
             }
-            page++
-        } while (releases.size == PAGE_SIZE)
+        }
+        throw (lastErr ?: IOException("检查更新失败"))
+    }
+
+    fun latest(readPage: (Int) -> String = { page -> readReleasePage(page) }): TvRelease? =
+        latest(readPage, { readReleaseManifest() })
+
+    internal fun latest(readPage: (Int) -> String, readManifest: () -> String): TvRelease? {
+        return try {
+            var page = 1
+            var latest: TvRelease? = null
+            do {
+                val releases = Json.parse(readPage(page)) as? List<*> ?: error("更新数据格式无效")
+                latest = scan(releases, latest)
+                page++
+            } while (releases.size == PAGE_SIZE)
+            latest
+        } catch (e: IOException) {
+            val manifest = Json.parse(readManifest()) as? Map<*, *> ?: error("更新数据格式无效")
+            scan(listOf(manifest), null)
+        }
+    }
+
+    private fun scan(releases: List<*>, current: TvRelease?): TvRelease? {
+        var latest = current
+        for (value in releases) {
+            val release = Json.row(value)
+            if (release["draft"] != false || release["prerelease"] != false) continue
+            val url = (release["html_url"] as? String)?.takeIf { it.startsWith("$REPOSITORY/releases/tag/") } ?: continue
+            for (asset in Json.list(release["assets"]).map(Json::row)) {
+                if (asset["state"] != "uploaded") continue
+                val size = (asset["size"] as? Number)?.toLong()?.takeIf { it > 0L } ?: continue
+                val name = asset["name"] as? String ?: continue
+                val version = apk.matchEntire(name)?.groupValues?.get(1) ?: continue
+                if (latest != null && compareVersions(version, latest.version) <= 0) continue
+                val tag = (release["tag_name"] as? String)?.takeIf(releaseTag::matches)
+                val sha256 = (asset["digest"] as? String)?.let { assetDigest.matchEntire(it)?.groupValues?.get(1) }
+                val downloadUrl = tag?.let { "$REPOSITORY/releases/download/$it/$name" }
+                val download = if (downloadUrl != null && sha256 != null && downloadUrl == asset["browser_download_url"]) {
+                    TvUpdateAsset(name, downloadUrl, size, sha256)
+                } else null
+                latest = TvRelease(version, url, download)
+            }
+        }
         return latest
     }
 

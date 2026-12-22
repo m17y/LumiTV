@@ -128,6 +128,30 @@ export function checksums(directory, values) {
   return lines;
 }
 
+// 更新检查的备用清单：GitHub 的匿名 REST 接口按 IP 每小时只给 60 次，超了就是 403。
+// 这份 latest.json 作为 release 资产挂在 /releases/latest/download/latest.json 上，不占 API 额度。
+export function releaseManifest(directory, values, tag, repository = 'm17y/LumiTV') {
+  const assets = packageNames(values).map(name => {
+    const data = readFileSync(join(directory, name));
+    return {
+      name,
+      state: 'uploaded',
+      size: data.length,
+      digest: `sha256:${createHash('sha256').update(data).digest('hex')}`,
+      browser_download_url: `https://github.com/${repository}/releases/download/${tag}/${name}`,
+    };
+  });
+  const manifest = {
+    tag_name: tag,
+    draft: false,
+    prerelease: false,
+    html_url: `https://github.com/${repository}/releases/tag/${tag}`,
+    assets,
+  };
+  writeFileSync(join(directory, 'latest.json'), `${JSON.stringify(manifest)}\n`);
+  return manifest;
+}
+
 function main(command) {
   if (command === 'prepare') syncVersions(root);
   const values = metadata(root, process.env.LUMI_RELEASE_TAG || '');
@@ -238,6 +262,10 @@ function main(command) {
     }
     case 'checksums':
       console.log(checksums(output, values));
+      break;
+    case 'manifest':
+      releaseManifest(output, values, process.env.LUMI_RELEASE_TAG || `v${values.desktop_version}`, process.env.GITHUB_REPOSITORY || 'm17y/LumiTV');
+      console.log('Wrote latest.json');
       break;
     default:
       throw new Error(`Unknown CI release command: ${command}`);

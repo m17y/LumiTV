@@ -42,6 +42,29 @@ it('distinguishes a current version, no Windows releases and a failed response',
   await expect(checkUpdate('1.1.4', '', 'win32')).rejects.toThrow(extra.updateFailed)
 })
 
+it('falls back to latest.json when the GitHub releases API is rate limited', async () => {
+  const sha = 'c'.repeat(64)
+  const manifest = {
+    tag_name: 'v1.2.11', draft: false, prerelease: false,
+    html_url: 'https://github.com/m17y/LumiTV/releases/tag/v1.2.11',
+    assets: [{
+      name: 'LumiTV-1.2.11-Setup.exe', state: 'uploaded', size: 4096,
+      digest: `sha256:${sha}`,
+      browser_download_url: 'https://github.com/m17y/LumiTV/releases/download/v1.2.11/LumiTV-1.2.11-Setup.exe',
+    }],
+  }
+  const read = vi.spyOn(network, 'getText')
+    .mockResolvedValueOnce({ text: JSON.stringify({ message: 'API rate limit exceeded' }), url: new URL('https://api.github.com') })
+    .mockRejectedValueOnce(new Error('mirror unavailable'))
+    .mockResolvedValueOnce({ text: JSON.stringify(manifest), url: new URL('https://github.com/m17y/LumiTV/releases/latest/download/latest.json') })
+  await expect(checkUpdate('1.2.10', '', 'win32')).resolves.toEqual({
+    status: 'available', version: '1.2.11', canOpenReleases: true, canDownload: true,
+    asset: { name: 'LumiTV-1.2.11-Setup.exe', url: manifest.assets[0].browser_download_url, size: 4096, sha256: sha },
+  })
+  expect(String(read.mock.calls[1]?.[0])).toBe('https://gh-proxy.com/https://github.com/m17y/LumiTV/releases/latest/download/latest.json')
+  expect(String(read.mock.calls[2]?.[0])).toBe('https://github.com/m17y/LumiTV/releases/latest/download/latest.json')
+})
+
 it('keeps custom HTTPS version manifests independent from GitHub releases', async () => {
   const read = vi.spyOn(network, 'getText').mockResolvedValue(reply({ version: '2.0.0' }))
   await expect(checkUpdate('1.1.4', 'https://updates.example.org/version')).resolves.toEqual({ status: 'available', version: '2.0.0' })

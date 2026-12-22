@@ -7,6 +7,9 @@ export const RELEASES_PAGE = RELEASE_PAGE_LATEST
 const REPOSITORY = REPO_URL
 const RELEASES_API = RELEASES_API_URL
 const RELEASES_API_ORIGIN = 'https://api.github.com'
+/** 匿名 REST 接口每个 IP 每小时只有 60 次；超了就用 release 里挂的这份清单，不走 API。 */
+const RELEASE_MANIFEST_URL = `${REPOSITORY}/releases/latest/download/latest.json`
+const RELEASE_MANIFEST_MIRRORS = [RELEASE_MANIFEST_URL, `https://gh-proxy.com/${RELEASE_MANIFEST_URL}`]
 const PAGE_SIZE = 30
 const MAX_PAGES = 5
 const RELEASE_TAG = /^[a-z0-9][a-z0-9._-]{0,127}$/i
@@ -161,6 +164,26 @@ export function createMobileUpdater(deps: MobileUpdaterDeps = {}): MobileUpdater
     throw lastError instanceof Error ? lastError : new Error(extra.updateFailed)
   }
 
+  // 清单和 releases API 是同一个 JSON 形状（一条 release），直接喂给 selectHighestAsset。
+  const fetchReleaseManifest = async (version: string): Promise<GitHubRelease> => {
+    let lastError: unknown
+    for (const url of RELEASE_MANIFEST_MIRRORS) {
+      try {
+        const res = await fetchUpstream(url, {
+          headers: { Accept: 'application/json', 'User-Agent': `${APP_NAME}Mobile/${version}` },
+          timeoutMs: 8500,
+        })
+        if (res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res.status}`)
+        const parsed = JSON.parse(res.text) as unknown
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Invalid release manifest')
+        return parsed as GitHubRelease
+      } catch (err) {
+        lastError = err
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error(extra.updateFailed)
+  }
+
   const checkUpdate = async (): Promise<UpdateResult> => {
     const cfg = getConfig()
     let latest: MobileUpdateAsset | undefined
@@ -171,7 +194,12 @@ export function createMobileUpdater(deps: MobileUpdaterDeps = {}): MobileUpdater
         if (releases.length < PAGE_SIZE) break
       }
     } catch {
-      throw new Error(extra.updateFailed)
+      // GitHub 返回 403（多半是匿名额度用完）时，改走 release 资产里的 latest.json。
+      try {
+        latest = selectHighestAsset([await fetchReleaseManifest(cfg.version)], cfg.platform)
+      } catch {
+        throw new Error(extra.updateFailed)
+      }
     }
 
     if (!latest) {

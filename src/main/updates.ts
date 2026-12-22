@@ -107,12 +107,7 @@ export async function checkUpdate(
       return updateResult(current, row(JSON.parse(text)).version)
     }
     let latest: { version: string; priority: number; asset?: UpdateAsset } | undefined
-    for (let page = 1; ; page++) {
-      const { text, url } = await getText(`${RELEASES_API}?per_page=${PAGE_SIZE}&page=${page}`,
-        { signal, headers: { Accept: 'application/vnd.github+json' } }, 2 * 1024 * 1024)
-      if (url.origin !== 'https://api.github.com') throw new Error()
-      const releases: unknown = JSON.parse(text)
-      if (!Array.isArray(releases)) throw new Error()
+    const consider = (releases: readonly unknown[]) => {
       for (const value of releases) {
         const release = row(value)
         if (release.draft !== false || release.prerelease !== false) continue
@@ -137,7 +132,37 @@ export async function checkUpdate(
           }
         }
       }
-      if (releases.length < PAGE_SIZE) break
+    }
+    try {
+      for (let page = 1; ; page++) {
+        const { text, url } = await getText(`${RELEASES_API}?per_page=${PAGE_SIZE}&page=${page}`,
+          { signal, headers: { Accept: 'application/vnd.github+json' } }, 2 * 1024 * 1024)
+        if (url.origin !== 'https://api.github.com') throw new Error()
+        const releases: unknown = JSON.parse(text)
+        if (!Array.isArray(releases)) throw new Error()
+        consider(releases)
+        if (releases.length < PAGE_SIZE) break
+      }
+    } catch {
+      // 匿名 REST 接口每个 IP 每小时 60 次，用完了就是 403；改读 release 资产里的 latest.json（不占额度）。
+      let manifest: unknown
+      let lastError: unknown
+      for (const prefix of DOWNLOAD_PREFIXES) {
+        try {
+          const { text, url } = await getText(`${prefix}${RELEASE_PAGE}/latest/download/latest.json`,
+            { signal, headers: { Accept: 'application/json' } }, 2 * 1024 * 1024)
+          // release 资产会 302 到 objects.githubusercontent.com；用 host 白名单而不是单看 origin。
+          const host = url.hostname
+          if (host !== 'github.com' && host !== 'gh-proxy.com' && !host.endsWith('.githubusercontent.com')) throw new Error()
+          manifest = JSON.parse(text)
+          break
+        } catch (error) {
+          lastError = error
+        }
+      }
+      if (manifest === undefined) throw lastError instanceof Error ? lastError : new Error(extra.updateFailed)
+      if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) throw new Error()
+      consider([manifest])
     }
     if (!latest) return { status: 'unpublished' }
     const result = updateResult(current, latest.version)

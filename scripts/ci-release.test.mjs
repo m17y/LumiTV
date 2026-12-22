@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createPackage } from '@electron/asar';
-import { metadata, propertyValue, prepareSigning, cleanSigning, packageNames, checksums } from './ci-release.mjs';
+import { metadata, propertyValue, prepareSigning, cleanSigning, packageNames, checksums, releaseManifest } from './ci-release.mjs';
 import { changedTargets } from './changed-targets.mjs';
 
 test('CI and release classification rebuild consumers of shared files', () => {
@@ -165,4 +165,22 @@ test('release requires all eight nonempty packages and hashes the exact bytes', 
   assert.ok(output.includes(`2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824  ${ios}\n`));
   assert.equal(readFileSync(join(directory, 'SHA256SUMS.txt'), 'utf8'), output);
   assert.equal(checksums(directory, values), output);
+});
+
+test('latest.json mirrors the release asset shape the update check reads', t => {
+  const directory = temporary(t);
+  const values = { desktop_version: '1.2.3', tv_version: '4.5.6', android_version: '2.3.4', ios_version: '7.8.9' };
+  for (const name of packageNames(values)) writeFileSync(join(directory, name), name);
+  const manifest = releaseManifest(directory, values, 'v1.2.3');
+  const written = JSON.parse(readFileSync(join(directory, 'latest.json'), 'utf8'));
+  assert.deepEqual(written, manifest);
+  assert.equal(written.tag_name, 'v1.2.3');
+  assert.equal(written.draft, false);
+  assert.equal(written.prerelease, false);
+  assert.equal(written.assets.length, 8);
+  const android = written.assets.find(asset => asset.name === 'LumiTV-Android-2.3.4.apk');
+  assert.equal(android.state, 'uploaded');
+  assert.equal(android.size, 'LumiTV-Android-2.3.4.apk'.length);
+  assert.match(android.digest, /^sha256:[0-9a-f]{64}$/);
+  assert.equal(android.browser_download_url, 'https://github.com/m17y/LumiTV/releases/download/v1.2.3/LumiTV-Android-2.3.4.apk');
 });
