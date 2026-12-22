@@ -46,4 +46,27 @@ test('desktop setting 红果实验 unlocks full-episode playback through the loc
   expect(playing.src).toMatch(/^http:\/\/127\.0\.0\.1:/)
   expect(playing.duration).toBeGreaterThan(30)
   await page.screenshot({ path: join(dir, 'player.png') })
+
+  // 全屏：窗口级全屏 + 视频固定铺满整窗；Esc 退出。
+  await page.getByRole('button', { name: /^全屏/ }).click()
+  await page.waitForFunction(() => document.querySelector('video')?.classList.contains('hongguo__video--expanded'), undefined, { timeout: 20000 })
+  expect(await page.evaluate(async () => (await (window as any).lumi.window.getState()).fullscreen)).toBe(true)
+  const box = await page.evaluate(() => {
+    const video = document.querySelector('video')!
+    const rect = video.getBoundingClientRect()
+    return { w: Math.round(rect.width), h: Math.round(rect.height), iw: innerWidth, ih: innerHeight, cls: video.className }
+  })
+  console.log('FULLSCREEN ' + JSON.stringify(box))
+  expect(box.cls).toContain('hongguo__video--expanded')
+  expect(Math.abs(box.w - box.iw)).toBeLessThanOrEqual(2)
+  expect(Math.abs(box.h - box.ih)).toBeLessThanOrEqual(2)
+  await page.screenshot({ path: join(dir, 'fullscreen.png') })
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !document.querySelector('video')?.classList.contains('hongguo__video--expanded'), undefined, { timeout: 20000 })
+  expect(await page.evaluate(async () => (await (window as any).lumi.window.getState()).fullscreen)).toBe(false)
+
+  await page.keyboard.press('f')
+  await page.waitForFunction(async () => (await (window as any).lumi.window.getState()).fullscreen, undefined, { timeout: 20000 })
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(async () => !(await (window as any).lumi.window.getState()).fullscreen, undefined, { timeout: 20000 })
 })

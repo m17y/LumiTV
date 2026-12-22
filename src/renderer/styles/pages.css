@@ -530,6 +530,44 @@
     background: #000;
   }
 
+  /* 实验播放器全屏：窗口级全屏（和主播放器同一套），再把视频钉满整个窗口。
+     不用 <video> 原生全屏——主进程把权限请求一律拒了，原生按钮点了没反应。 */
+  .hongguo__video--expanded {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    width: 100vw;
+    height: 100vh;
+    max-width: none;
+    margin: 0;
+    border-radius: 0;
+    object-fit: contain;
+    background: #000;
+  }
+
+  .hongguo__stage-exit {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    z-index: 1001;
+    color: #fff;
+    background: rgb(0 0 0 / 0.55);
+    backdrop-filter: blur(10px);
+  }
+
+  .hongguo__stage-exit:hover {
+    background: rgb(0 0 0 / 0.75);
+  }
+
+  /* 全屏时收起顶栏，并把整页抬到顶栏那一层之上（.page 自己是一个层叠上下文）。 */
+  .app[data-hongguo-fullscreen] .topbar {
+    display: none;
+  }
+
+  .app[data-hongguo-fullscreen] .scroll--page {
+    z-index: var(--z-dialog);
+  }
+
   .app[data-mobile] .hongguo__head {
     grid-template-columns: 116px 1fr;
     gap: var(--sp-4);

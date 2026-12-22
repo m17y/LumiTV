@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { HongguoDetail, HongguoEpisode, HongguoList, HongguoPlayback, HongguoSeries } from '../shared/api'
 import { HONGGUO_KINDS } from '../shared/hongguo'
+import { t } from '../contract/copy'
 import { extra } from '../copy.extra'
-import { dataAttr, EmptyState, EpisodeRangeBar, ErrorState, Icon, MediaImage, pagedEpisodeRanges, SkeletonGrid, Spinner, Tabs } from './components'
+import { dataAttr, EmptyState, EpisodeRangeBar, ErrorState, Icon, IconButton, MediaImage, pagedEpisodeRanges, SkeletonGrid, Spinner, Tabs } from './components'
 import { go, registerBackHandler } from './router'
-import { useRemote, useUser } from './state'
+import { errorText, useNotify, useRemote, useUser } from './state'
 
 const KIND_LABELS: Record<string, string> = {
   'real-drama': extra.hongguoKindReal,
@@ -110,7 +111,49 @@ function ExperimentalPlayer({ detail, autoNext }: { detail: HongguoDetail; autoN
   const [playback, setPlayback] = useState<HongguoPlayback>()
   const [preparing, setPreparing] = useState(false)
   const [playError, setPlayError] = useState<unknown>(null)
+  const [expanded, setExpanded] = useState(false)
+  const expandedRef = useRef(false)
+  const notify = useNotify()
   const ticket = useRef(0)
+  expandedRef.current = expanded
+
+  // 全屏走窗口级全屏（和主播放器同一套），不走 <video> 的原生全屏：
+  // 主进程把权限请求一律拒了，原生那个按钮点了没反应。
+  useEffect(() => {
+    const remove = window.lumi.window.subscribe(value => setExpanded(value.fullscreen))
+    void window.lumi.window.getState().then(value => setExpanded(value.fullscreen)).catch(() => {})
+    return remove
+  }, [])
+
+  useEffect(() => () => {
+    if (expandedRef.current) void window.lumi.window.fullscreen(false).catch(() => {})
+  }, [])
+
+  const setFullscreen = useCallback((value: boolean) => {
+    void window.lumi.window.fullscreen(value).catch(problem => notify(errorText(problem)))
+  }, [notify])
+
+  // .page 自己是独立的层叠上下文（isolation: isolate），只靠视频的 z-index 盖不过顶栏。
+  // 全屏时给 .app 打一个标记：顶栏收起，整页抬到顶栏这一层之上。
+  useEffect(() => {
+    const root = document.querySelector('.app')
+    if (!root) return
+    root.toggleAttribute('data-hongguo-fullscreen', expanded)
+    return () => { root.removeAttribute('data-hongguo-fullscreen') }
+  }, [expanded])
+
+  useEffect(() => {
+    const keyboard = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return
+      const target = event.target as HTMLElement
+      if (target.matches?.('input,textarea,[contenteditable=true]')) return
+      const key = event.key.length === 1 ? event.key.toLowerCase() : event.key
+      if (key === 'f') { event.preventDefault(); setFullscreen(!expandedRef.current) }
+      else if (key === 'Escape' && expandedRef.current) { event.preventDefault(); setFullscreen(false) }
+    }
+    document.addEventListener('keydown', keyboard)
+    return () => document.removeEventListener('keydown', keyboard)
+  }, [setFullscreen])
 
   useEffect(() => {
     let live = true
@@ -150,8 +193,12 @@ function ExperimentalPlayer({ detail, autoNext }: { detail: HongguoDetail; autoN
       <p className="hongguo__note">{extra.hongguoExperimentalIntro}</p>
       {preparing && <div className="hongguo__preparing" role="status"><span className="spinner spinner--sm" aria-hidden="true" /><span>{extra.hongguoExperimentalPreparing}</span></div>}
       {playError ? <ErrorState error={playError} retry={() => play(current)} /> : null}
+      {expanded && <IconButton name="fullscreen-exit" className="icon-btn--lg hongguo__stage-exit" label={t.player.exitFullscreen} shortcut="F" onClick={() => setFullscreen(false)} />}
       {playback
-        ? <video key={playback.url} className="hongguo__video" src={playback.url} controls autoPlay playsInline onEnded={() => { if (autoNext && next) play(next.number) }} />
+        ? <>
+          <video key={playback.url} className={expanded ? 'hongguo__video hongguo__video--expanded' : 'hongguo__video'} src={playback.url} controls controlsList="nofullscreen" autoPlay playsInline onEnded={() => { if (autoNext && next) play(next.number) }} />
+          {!expanded && <div className="hongguo__actions"><button className="btn btn--sm" onClick={() => setFullscreen(true)}><Icon name="fullscreen" />{t.player.fullscreen}<kbd className="kbd">F</kbd></button></div>}
+        </>
         : !preparing && !playError
           ? <div className="hongguo__actions"><button className="btn btn--primary" onClick={() => play(current)}><Icon name="play" />{extra.hongguoExperimentalStart.replace('{n}', String(current))}</button></div>
           : null}
