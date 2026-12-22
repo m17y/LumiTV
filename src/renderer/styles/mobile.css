@@ -268,8 +268,8 @@
   }
 
   .app[data-mobile][data-form-factor='tablet'] .tablet-rail__brand img {
-    width: 32px;
-    height: 32px;
+    width: auto;
+    height: 20px;
   }
 
   .app[data-mobile][data-form-factor='tablet'] .tablet-rail__item {
@@ -407,8 +407,8 @@
   }
 
   .app[data-mobile][data-form-factor='phone'] .topbar__logo img {
-    width: 24px;
-    height: 24px;
+    width: auto;
+    height: 17px;
   }
 
   .app[data-mobile][data-form-factor='phone'] .topbar__back {
@@ -1260,8 +1260,8 @@
   }
 
   .app[data-mobile][data-form-factor='phone'] .about__mark {
-    width: 34px;
-    height: 34px;
+    width: auto;
+    height: 22px;
   }
 
   .app[data-mobile][data-form-factor='phone'] .about__name {

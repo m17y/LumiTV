@@ -287,16 +287,12 @@ class MainActivity : Activity(), Navigator {
         }
 
         val logo = LumiLogoView(this).apply {
-            val sz = Theme.dp(this@MainActivity, 27)
-            layoutParams = LinearLayout.LayoutParams(sz, sz).apply { rightMargin = Theme.dp(this@MainActivity, 9) }
-        }
-        val brand = Theme.label(this, Copy.App.NAME, sp = 18.5f, color = Theme.PAPER_100, bold = true).apply {
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            val logoHeight = Theme.dp(this@MainActivity, 27)
+            layoutParams = LinearLayout.LayoutParams((logoHeight * LumiLogoView.ASPECT).toInt(), logoHeight).apply {
                 rightMargin = Theme.dp(this@MainActivity, 20)
             }
         }
         bar.addView(logo)
-        bar.addView(brand)
 
         // Native TV OS floating capsule dock for primary navigation tabs
         navDock = LinearLayout(this).apply {

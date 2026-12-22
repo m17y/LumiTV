@@ -36,16 +36,16 @@
     display: grid;
     flex: none;
     place-items: center;
-    width: 40px;
     height: 40px;
     margin-left: calc(var(--sp-2) * -1 + 2px);
     border-radius: var(--r-full);
     transition: scale var(--dur-2) var(--ease-out);
   }
 
+  /* lumi 字标直接放，不加底板边框；20px 高时约 40px 宽，占位和原来的方形图标一样。 */
   .topbar__logo img {
-    width: 28px;
-    height: 28px;
+    width: auto;
+    height: 20px;
   }
 
   .topbar__logo:active {

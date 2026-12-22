@@ -1,43 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="LumiTV">
+<!-- lumi 字标：Arial Rounded MT Bold 转曲，i 的点是播放键。来自 apk-idot-dark.svg，去掉深色底板/边框，透明底。 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="53.09 119.75 335.78 168.33" role="img" aria-label="LumiTV">
   <defs>
-    <linearGradient id="tile" x1="0" y1="0" x2="0.35" y2="1">
-      <stop offset="0" stop-color="#1C1712"/>
-      <stop offset="0.55" stop-color="#141009"/>
-      <stop offset="1" stop-color="#0C0A07"/>
+    <linearGradient id="lumi" x1=".04" y1=".05" x2=".96" y2=".95">
+      <stop stop-color="#FFD79A"/>
+      <stop offset=".22" stop-color="#FF8F80"/>
+      <stop offset=".48" stop-color="#D95BE4"/>
+      <stop offset=".74" stop-color="#7C74FF"/>
+      <stop offset="1" stop-color="#3ED6E4"/>
     </linearGradient>
-    <linearGradient id="traceUp" x1="0.1" y1="0.2" x2="0.95" y2="0.55">
-      <stop offset="0" stop-color="#7E4C22" stop-opacity="0.5"/>
-      <stop offset="0.5" stop-color="#D98F45"/>
-      <stop offset="1" stop-color="#FFF3D9"/>
-    </linearGradient>
-    <linearGradient id="traceDown" x1="0.1" y1="0.8" x2="0.95" y2="0.45">
-      <stop offset="0" stop-color="#7E4C22" stop-opacity="0.5"/>
-      <stop offset="0.5" stop-color="#D98F45"/>
-      <stop offset="1" stop-color="#FFF3D9"/>
-    </linearGradient>
-    <radialGradient id="vtx" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#FFCF8A" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="#FFB25A" stop-opacity="0"/>
-    </radialGradient>
-    <filter id="halo" x="-60%" y="-60%" width="220%" height="220%">
-      <feGaussianBlur stdDeviation="1.5"/>
-    </filter>
   </defs>
-
-  <!-- 暗底徽章：让标记在深色界面上仍是"一枚图标"而不是箭头 -->
-  <rect x="3" y="3" width="58" height="58" rx="14" fill="url(#tile)"/>
-  <rect x="3.5" y="3.5" width="57" height="57" rx="13.5" fill="none"
-        stroke="#FFC078" stroke-opacity="0.20" stroke-width="1"/>
-
-  <circle cx="45" cy="32" r="13" fill="url(#vtx)"/>
-
-  <g filter="url(#halo)" opacity="0.8">
-    <path d="M 17,17.5 C 27,23 36,28 45,31.7" fill="none" stroke="#FF9E4A" stroke-width="4.0" stroke-linecap="round"/>
-    <path d="M 45,32.3 C 36,36 27,41 17,46.5" fill="none" stroke="#FF9E4A" stroke-width="4.0" stroke-linecap="round"/>
-  </g>
-
-  <path d="M 17,17.5 C 27,23 36,28 45,31.7" fill="none" stroke="url(#traceUp)" stroke-width="2.45" stroke-linecap="round"/>
-  <path d="M 45,32.3 C 36,36 27,41 17,46.5" fill="none" stroke="url(#traceDown)" stroke-width="2.45" stroke-linecap="round"/>
-
-  <circle cx="45.2" cy="32" r="1.25" fill="#FFFAF0"/>
+  <path d="M59.09 268.3V170.01Q59.09 163.21 62.12 159.72Q65.15 156.24 70.3 156.24Q75.44 156.24 78.6 159.68Q81.75 163.12 81.75 170.01V268.3Q81.75 275.19 78.55 278.63Q75.36 282.08 70.3 282.08Q65.31 282.08 62.2 278.51Q59.09 274.94 59.09 268.3ZM162.01 269.29V266.39Q157.94 271.53 153.46 275.02Q148.98 278.51 143.67 280.21Q138.35 281.91 131.55 281.91Q123.33 281.91 116.81 278.51Q110.3 275.1 106.73 269.13Q102.49 261.9 102.49 248.37V203.47Q102.49 196.66 105.57 193.3Q108.64 189.94 113.7 189.94Q118.85 189.94 122 193.34Q125.16 196.74 125.16 203.47V239.74Q125.16 247.63 126.48 252.98Q127.81 258.33 131.26 261.36Q134.7 264.39 140.6 264.39Q146.32 264.39 151.39 260.99Q156.45 257.59 158.77 252.11Q160.68 247.29 160.68 231.03V203.47Q160.68 196.74 163.84 193.34Q166.99 189.94 172.06 189.94Q177.12 189.94 180.19 193.3Q183.26 196.66 183.26 203.47V269.13Q183.26 275.6 180.31 278.84Q177.37 282.08 172.72 282.08Q168.07 282.08 165.04 278.71Q162.01 275.35 162.01 269.29ZM279.21 237.67V267.8Q279.21 274.94 275.97 278.51Q272.74 282.08 267.42 282.08Q262.28 282.08 259.08 278.51Q255.89 274.94 255.89 267.8V231.69Q255.89 223.14 255.3 218.41Q254.72 213.68 252.15 210.65Q249.58 207.62 244.02 207.62Q232.89 207.62 229.36 215.25Q225.84 222.89 225.84 237.17V267.8Q225.84 274.85 222.64 278.46Q219.44 282.08 214.22 282.08Q209.07 282.08 205.79 278.46Q202.51 274.85 202.51 267.8V202.97Q202.51 196.58 205.46 193.26Q208.4 189.94 213.22 189.94Q217.87 189.94 220.98 193.05Q224.09 196.16 224.09 201.64V203.8Q229.99 196.74 236.71 193.42Q243.43 190.1 251.65 190.1Q260.2 190.1 266.34 193.51Q272.49 196.91 276.47 203.8Q282.2 196.83 288.76 193.46Q295.31 190.1 303.28 190.1Q312.58 190.1 319.3 193.75Q326.03 197.41 329.35 204.21Q332.25 210.36 332.25 223.55V267.8Q332.25 274.94 329.02 278.51Q325.78 282.08 320.47 282.08Q315.32 282.08 312.04 278.46Q308.76 274.85 308.76 267.8V229.7Q308.76 222.39 308.14 217.99Q307.52 213.59 304.78 210.61Q302.04 207.62 296.48 207.62Q291.99 207.62 287.97 210.27Q283.94 212.93 281.7 217.41Q279.21 223.14 279.21 237.67ZM374.91 202.8V268.3Q374.91 275.1 371.67 278.59Q368.44 282.08 363.46 282.08Q358.48 282.08 355.36 278.51Q352.25 274.94 352.25 268.3V203.47Q352.25 196.74 355.36 193.34Q358.48 189.94 363.46 189.94Q368.44 189.94 371.67 193.34Q374.91 196.74 374.91 202.8Z" fill="url(#lumi)"/>
+  <path d="M117.6 77.64 Q92 62 92 92L92 164 Q92 194 117.6 178.36L174.4 143.64 Q200 128 174.4 112.36 Z" transform="translate(363 143) rotate(-10) scale(.34) translate(-128 -128)" fill="url(#lumi)"/>
 </svg>
