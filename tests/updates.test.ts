@@ -37,6 +37,7 @@ it('looks across pages for the highest uploaded stable Windows installer', async
 it('distinguishes a current version, no Windows releases and a failed response', async () => {
   vi.spyOn(network, 'getText').mockResolvedValueOnce(reply([release(asset('LumiTV-1.1.4-Setup.exe'))]))
     .mockResolvedValueOnce(reply([])).mockResolvedValueOnce(reply({ message: 'unavailable' }))
+    .mockRejectedValue(new Error('manifest unavailable'))
   await expect(checkUpdate('1.1.4', '', 'win32')).resolves.toMatchObject({ status: 'current', version: '1.1.4' })
   await expect(checkUpdate('1.1.4', '', 'win32')).resolves.toEqual({ status: 'unpublished' })
   await expect(checkUpdate('1.1.4', '', 'win32')).rejects.toThrow(extra.updateFailed)
@@ -79,6 +80,7 @@ it('only offers accelerated download for an asset whose URL and digest come from
     .mockResolvedValueOnce(reply([{ ...record, assets: [clean] }]))
     .mockResolvedValueOnce(reply([{ ...record, assets: [{ ...clean, browser_download_url: 'https://example.org/file.exe' }] }]))
     .mockResolvedValueOnce({ ...reply([{ ...record, assets: [clean] }]), url: new URL('https://mirror.example.org') })
+    .mockRejectedValue(new Error('manifest unavailable'))
   await expect(checkUpdate('1.1.5', '', 'win32')).resolves.toMatchObject({ status: 'available', canDownload: true, asset: verified })
   await expect(checkUpdate('1.1.5', '', 'win32')).resolves.toEqual({ status: 'available', version: '1.2.0', canOpenReleases: true })
   await expect(checkUpdate('1.1.5', '', 'win32')).rejects.toThrow(extra.updateFailed)
