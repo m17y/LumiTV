@@ -1,17 +1,17 @@
 {
   "desktop": {
-    "version": "1.2.11"
+    "version": "1.2.12"
   },
   "android": {
-    "version": "1.2.11",
-    "versionCode": 36
+    "version": "1.2.12",
+    "versionCode": 37
   },
   "tv": {
-    "version": "1.2.11",
-    "versionCode": 36
+    "version": "1.2.12",
+    "versionCode": 37
   },
   "ios": {
-    "version": "1.2.11",
-    "buildNumber": 36
+    "version": "1.2.12",
+    "buildNumber": 37
   }
 }
