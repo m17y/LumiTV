@@ -504,6 +504,21 @@
     margin-top: var(--sp-3);
   }
 
+  /* 实验播放器：取流 + 本地解密要等几秒，给一行正在处理的字。 */
+  .hongguo__preparing {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    min-height: 48px;
+    margin: 0 0 var(--sp-4);
+    font-size: var(--fs-13);
+    color: var(--c-text-2);
+  }
+
+  .hongguo__preparing .spinner {
+    flex: none;
+  }
+
   /* 试看只有 360p 的竖屏片段：铺满整屏只会更糊，也把选集挤到看不见。 */
   .hongguo__video {
     display: block;

@@ -29,6 +29,7 @@ export interface Services {
   danmu?: DanmuService
   live?: import('../shared/api').LiveApi
   hongguo?: import('../shared/api').HongguoApi
+  hongguoExperimental?: import('./data/hongguo-experimental').HongguoExperimental
   health?: SourceHealthStore
   offsets?: OffsetCache
   alignment?: ResolvedAlignmentConfig
@@ -325,6 +326,12 @@ export async function invokeData(method: string, args: unknown[], services: Serv
     }
     case 'hongguo.detail': return hongguo(services).detail(string(args[0], 32))
     case 'hongguo.open': return hongguo(services).open(args[0] === undefined || args[0] === null ? undefined : string(args[0], 32))
+    case 'hongguo.episodes': return services.hongguoExperimental?.episodes(string(args[0], 32)) ?? invalid()
+    case 'hongguo.play': {
+      const episode = Number(args[1])
+      if (!Number.isInteger(episode) || episode < 1 || episode > 100000) return invalid()
+      return services.hongguoExperimental?.play(string(args[0], 32), episode) ?? invalid()
+    }
     case 'live.sources': return live(services).sources()
     case 'live.refresh': return live(services).refresh()
     case 'live.add': return live(services).add(string(args[0], 60), string(args[1], 2048))

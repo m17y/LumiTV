@@ -1,5 +1,7 @@
 # Third-party notices
 
+The desktop client's optional Hongguo experimental playback bundles the Node binding of openhongguo (https://github.com/beilunyang/openhongguo), Apache License 2.0, and the Go wasm runtime license. Their notices are in src/main/hongguo/LICENSE-openhongguo.txt and GO_LICENSE.txt. This optional feature is disabled by default.
+
 The desktop and mobile clients include JavaScript dependency notices under resources/licenses. The dependency-licenses.json file records their versions and licenses. Inter and Noto Sans SC fonts use the SIL Open Font License. The desktop and mobile Lucide artwork license is in resources/LICENSE-lucide.txt.
 
 The Android mobile and Android TV clients bundle native dependency notices in android-native.txt and tv-native.txt, respectively.

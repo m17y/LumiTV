@@ -11,6 +11,8 @@ export default defineConfig({
     const target = resolve(__dirname, 'out/main')
     mkdirSync(target, { recursive: true })
     copyFileSync(resolve(__dirname, 'node_modules/@jitl/quickjs-wasmfile-release-asyncify/dist/emscripten-module.wasm'), resolve(target, 'tvbox.wasm'))
+    // 红果实验：openhongguo 的 Go wasm（gzip 过的，加载时现场解开）。
+    copyFileSync(resolve(__dirname, 'src/main/hongguo/hongguo.wasm.gz'), resolve(target, 'hongguo.wasm.gz'))
   } }] },
   preload: { build: { externalizeDeps: false } },
   renderer: {

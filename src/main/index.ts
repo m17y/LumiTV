@@ -11,6 +11,7 @@ import { ShortDramaCatalog } from './data/router'
 import { ShortDramaSource } from './data/short'
 import { SourceItemCatalog } from './data/source-items'
 import { HongguoService } from './data/hongguo'
+import { HongguoExperimental } from './data/hongguo-experimental'
 import { getText } from './playback/network'
 import { createTransport } from './data/transport'
 import { DanmuService } from './danmu/service'
@@ -202,12 +203,20 @@ async function createWindow() {
     join(app.getAppPath(), 'resources/live-sources.json'),
   )
   const hongguo = new HongguoService(url => proxy!.registerLive(url), url => proxy!.registerArtwork(url), async url => { await shell.openExternal(url) })
+  // 桌面端实验开关：红果 App 的签名接口取全集、本地解密。手机 / TV 没有这个服务。
+  const hongguoExperimental = new HongguoExperimental({
+    dir: join(app.getPath('userData'), 'hongguo'),
+    enabled: () => getUser().get().settings.hongguoExperimental === true,
+    quality: () => getUser().get().settings.quality,
+    registerFile: path => proxy!.registerFile(path),
+  })
   danmu = new DanmuService()
   const services: Services = {
     data,
     routes,
     live: liveTv,
     hongguo,
+    hongguoExperimental,
     playback: new PlaybackService({ proxy, loadDefaultRules: () => sourceRules.load(), health, routes,
       artwork: url => proxy!.registerArtwork(url),
       onSourceFailure: (source, reason, ms) => console.info('[source]', source, reason, ms + 'ms'),

@@ -251,6 +251,24 @@ export const extra = {
   hongguoLoadMore: '再看一页',
   hongguoLoading: '正在读取红果的目录…',
   hongguoNoPreview: '这部剧没有放出试看片段。',
+
+  // 红果短剧 · 桌面端实验开关：走 App 的签名接口取流、本地解密播全集。手机 / TV 不接。
+  hongguoExperimentalSection: '实验功能',
+  hongguoExperimentalSetting: '红果实验：播全集',
+  hongguoExperimentalHint: '桌面端实验功能。走红果 App 的签名接口取流，在这台电脑上解密后播放；接口可能随时失效。',
+  hongguoExperimentalIntro: '实验模式：可以在这里直接播红果的全集（在这台电脑上解密）。',
+  hongguoExperimentalNode: '只在这台电脑上生效，手机 / TV 没有这个开关。',
+  hongguoExperimentalEpisodes: '全部剧集（实验）',
+  hongguoExperimentalLoading: '正在读取红果的分集…',
+  hongguoExperimentalPreparing: '正在取流并解密这一集…',
+  hongguoExperimentalStart: '播放第 {n} 集',
+  hongguoExperimentalEmpty: '红果的分集没有读出来，稍后再试。',
+  hongguoExperimentalOff: '红果实验播放没有开启（设置 → 红果实验）。',
+  hongguoEpisodeMissing: '没有这一集。',
+  hongguoEpisodeBlocked: '这一集被红果禁播了。',
+  hongguoPlaybackUnavailable: '红果这一集取不到流，稍后再试。',
+  hongguoPlaybackFailed: '这一集没解开：红果的加密格式变了，或者网络断了。',
+  hongguoReplay: '重新取流',
 } as const
 
 export const dataCopy = {

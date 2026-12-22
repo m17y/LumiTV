@@ -45,6 +45,7 @@ export const DEFAULT_SETTINGS: Settings = {
   muted: false,
   directSourceSearch: false,
   netmeter: false,
+  hongguoExperimental: false,
 }
 
 // ───────────────────────── 列表 ─────────────────────────

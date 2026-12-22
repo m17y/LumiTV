@@ -236,6 +236,8 @@ export interface Settings {
   directSourceSearch?: boolean
   /** 播放器右下角显示网速与延迟，默认关闭 */
   netmeter?: boolean
+  /** 桌面端实验：红果短剧走 App 接口取流、本地解密播全集，默认关闭 */
+  hongguoExperimental?: boolean
 }
 
 export interface UserState {

@@ -1,4 +1,6 @@
 import { createServer, type Server, type ServerResponse } from 'node:http'
+import { createReadStream } from 'node:fs'
+import { stat } from 'node:fs/promises'
 import { randomBytes } from 'node:crypto'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -18,8 +20,9 @@ const mediaKey = (url: string, scope?: string) => scope ? `${scope}\n${url}` : u
  */
 const LIVE_SOURCE: PlaySource = { key: 'live', name: '电视直播', api: '', enabled: true, priority: 0, adPaths: [], fingerprints: [] }
 
-interface Capability { url: string; kind: 'image' | 'media'; source?: PlaySource; rules?: SourceRules; preserveTimeline: boolean; usedAt: number;
-  /** 片源海报、直播台标这类任意图源的图片，不受豆瓣域名白名单限制 */ artwork?: boolean }
+interface Capability { url: string; kind: 'image' | 'media' | 'file'; source?: PlaySource; rules?: SourceRules; preserveTimeline: boolean; usedAt: number;
+  /** 片源海报、直播台标这类任意图源的图片，不受豆瓣域名白名单限制 */ artwork?: boolean
+  /** kind === 'file'：已经解密到本机的文件路径。 */ file?: string }
 export interface ProxyOptions {
   rules?: SourceRules
   onDiagnostic?: (source: string, result: Omit<FilterResult, 'text'>) => void
@@ -280,6 +283,11 @@ export class MediaProxy {
     return this.register({ url: url.href, source: LIVE_SOURCE, rules: EMPTY_SOURCE_RULES, kind: 'media', preserveTimeline: true, usedAt: Date.now() })
   }
 
+  /** 已经解密到本机的文件（红果实验）。和别的媒体一样从这里走，大小与 Range 按文件来。 */
+  registerFile(path: string): string {
+    return this.register({ url: 'lumi-file://' + path, kind: 'file', preserveTimeline: true, usedAt: Date.now(), file: path })
+  }
+
   registerMedia(raw: string, source: PlaySource, { preserveTimeline = false, fresh = false, rules = this.rules }:
     { preserveTimeline?: boolean; fresh?: boolean; rules?: SourceRules } = {}): string {
     const url = validateMediaUrl(raw)
@@ -310,6 +318,7 @@ export class MediaProxy {
   private async serve(cap: Capability, head: boolean, range: string | undefined, client: ServerResponse, signal: AbortSignal): Promise<void> {
     if (signal.aborted) return
     if (cap.kind === 'image') return this.serveImage(cap, head, client, signal)
+    if (cap.kind === 'file') return this.serveFile(cap, head, range, client, signal)
     const playlistBody = (text: string, url: URL) => {
       if (!text.trimStart().startsWith('#EXTM3U')) throw new Error('播放清单格式无效')
       const preserve = cap.preserveTimeline || hasSynchronizedTracks(text)
@@ -363,6 +372,31 @@ export class MediaProxy {
     const capBytes = /\.mp4$/i.test(url.pathname) || /^video\/mp4\b/i.test(type) ? Infinity : SEGMENT_BYTES
     const budget = new Transform({ transform(chunk: Buffer, _encoding, callback) { bytes += chunk.length; callback(bytes > capBytes ? new Error('资源超过大小限制') : null, chunk) } })
     await pipeline(body, budget, client, { signal })
+  }
+
+  /** 红果实验：已经解密到本机的 MP4，直接按文件流出去（支持 Range，播放器可以拖进度）。 */
+  private async serveFile(cap: Capability, head: boolean, range: string | undefined, client: ServerResponse, signal: AbortSignal): Promise<void> {
+    const path = cap.file!
+    const { size } = await stat(path)
+    let start = 0
+    let end = size - 1
+    let status = 200
+    if (range) {
+      const value = normalizeRange(range)!
+      if (value.startsWith('bytes=-')) {
+        start = Math.max(0, size - Number(value.slice(7)))
+      } else {
+        const [from, to] = value.slice(6).split('-')
+        start = Number(from)
+        end = to ? Math.min(Number(to), size - 1) : size - 1
+      }
+      if (start > end || start >= size) { client.writeHead(416, { 'Content-Range': `bytes */${size}` }); client.end(); return }
+      status = 206
+      client.setHeader('Content-Range', `bytes ${start}-${end}/${size}`)
+    }
+    client.writeHead(status, { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1 })
+    if (head) { client.end(); return }
+    await pipeline(createReadStream(path, { start, end }), client, { signal })
   }
 
   /**

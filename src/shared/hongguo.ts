@@ -50,6 +50,23 @@ export type HongguoDetail = HongguoSeries & {
   previews: { episode: number; url: string }[]
 }
 
+/** 桌面端实验：红果 App 接口给的一集。 */
+export type HongguoEpisode = {
+  number: number
+  id: string
+  title?: string
+  /** 服务端禁止播这一集时为 false。 */
+  playable: boolean
+}
+
+/** 桌面端实验：已经取流并解密完的一集，url 是 127.0.0.1 的本地地址。 */
+export type HongguoPlayback = {
+  url: string
+  duration: number
+  /** 选中的清晰度标签（如 720p）。 */
+  definition: string
+}
+
 type Json = Record<string, unknown>
 
 const objectOf = (value: unknown): Json => (value && typeof value === 'object' ? value as Json : {})

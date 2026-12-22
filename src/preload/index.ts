@@ -59,6 +59,8 @@ const bridge: LumiBridge = {
     list: (kind, page) => call('hongguo.list', kind, page),
     detail: seriesId => call('hongguo.detail', seriesId),
     open: seriesId => call('hongguo.open', seriesId),
+    episodes: seriesId => call('hongguo.episodes', seriesId),
+    play: (seriesId, episode) => call('hongguo.play', seriesId, episode),
   },
   live: {
     sources: () => call('live.sources'),

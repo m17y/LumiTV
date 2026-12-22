@@ -5,11 +5,11 @@ import type { DanmuCandidateSummary, DanmuFetchResult, DanmuPlatform, DanmuTuple
 import type { CustomRoutesApi } from './custom-routes'
 import type { SourceSearchResult } from './source-search'
 import type { NetProbeOptions, NetSample } from './netmeter'
-import type { HongguoDetail, HongguoList } from './hongguo'
+import type { HongguoDetail, HongguoEpisode, HongguoList, HongguoPlayback } from './hongguo'
 
 export type { DanmuCandidateSummary, DanmuFetchResult, DanmuPlatform, DanmuTuple }
 export type { NetProbeOptions, NetSample } from './netmeter'
-export type { HongguoDetail, HongguoKind, HongguoList, HongguoSeries } from './hongguo'
+export type { HongguoDetail, HongguoEpisode, HongguoKind, HongguoList, HongguoPlayback, HongguoSeries } from './hongguo'
 export type { SourceSearchGroup, SourceSearchResult } from './source-search'
 export type DesktopPlatform = 'win32' | 'darwin' | 'linux'
 export type MobilePlatform = 'ios' | 'ipados' | 'android'
@@ -121,6 +121,13 @@ export interface HongguoApi {
   detail(seriesId: string): Promise<HongguoDetail>
   /** 打开红果官网那一部剧的页面——网页版给不了的整集，只能去官方那边看。 */
   open(seriesId?: string): Promise<void>
+  /**
+   * 桌面端实验开关：走红果 App 的签名接口，拿全集分集表。
+   * 只有桌面端有这个方法和设置开关，手机端 / TV 没有。
+   */
+  episodes?(seriesId: string): Promise<HongguoEpisode[]>
+  /** 桌面端实验开关：取流并在本地解密一集，返回本机可播的地址（只在这台电脑上）。 */
+  play?(seriesId: string, episode: number): Promise<HongguoPlayback>
 }
 
 export interface LumiBridge {

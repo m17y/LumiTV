@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
-import type { HongguoDetail, HongguoList, HongguoSeries } from '../shared/api'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { HongguoDetail, HongguoEpisode, HongguoList, HongguoPlayback, HongguoSeries } from '../shared/api'
 import { HONGGUO_KINDS } from '../shared/hongguo'
 import { extra } from '../copy.extra'
-import { dataAttr, EmptyState, ErrorState, Icon, MediaImage, SkeletonGrid, Spinner, Tabs } from './components'
+import { dataAttr, EmptyState, EpisodeRangeBar, ErrorState, Icon, MediaImage, pagedEpisodeRanges, SkeletonGrid, Spinner, Tabs } from './components'
 import { go, registerBackHandler } from './router'
-import { useRemote } from './state'
+import { useRemote, useUser } from './state'
 
 const KIND_LABELS: Record<string, string> = {
   'real-drama': extra.hongguoKindReal,
@@ -33,6 +33,8 @@ function SeriesCard({ series }: { series: HongguoSeries }) {
  * 整集要签名，未签名的请求上游一律回空，所以这里不假装能播全集。
  */
 export function HongguoPage({ params }: { params: URLSearchParams }) {
+  const { state } = useUser()
+  const experimental = state.settings.hongguoExperimental === true && typeof window.lumi.hongguo?.episodes === 'function'
   const requested = params.get('kind') ?? HONGGUO_KINDS[0].key
   const kind = HONGGUO_KINDS.some(entry => entry.key === requested) ? requested : HONGGUO_KINDS[0].key
   const [pages, setPages] = useState<HongguoList[]>([])
@@ -72,7 +74,7 @@ export function HongguoPage({ params }: { params: URLSearchParams }) {
         <Tabs variant="plain" value={kind} items={HONGGUO_KINDS.map(entry => ({ value: entry.key, label: KIND_LABELS[entry.key] ?? entry.name }))} onChange={value => go('/hongguo?kind=' + value, { replace: true })} />
       </div>
     </header>
-    <p className="hongguo__note">{extra.hongguoIntro}</p>
+    <p className="hongguo__note">{experimental ? extra.hongguoExperimentalIntro : extra.hongguoIntro}</p>
     {loading ? <SkeletonGrid /> : error ? <ErrorState error={error} retry={() => setRevision(value => value + 1)} /> : series.length === 0 ? <EmptyState text={extra.hongguoEmpty} /> : <div className="fade-in">
       <div className="grid grid--poster">{series.map(item => <SeriesCard key={item.id} series={item} />)}</div>
       {last && last.page < last.totalPages
@@ -97,7 +99,73 @@ function PreviewPlayer({ detail, episode, onSelect }: { detail: HongguoDetail; e
   </section>
 }
 
+/** 桌面端实验：签名取流 + 本地解密的全集播放器。只有设置里打开开关、又有桌面桥时才出现。 */
+function ExperimentalPlayer({ detail, autoNext }: { detail: HongguoDetail; autoNext: boolean }) {
+  const api = window.lumi.hongguo
+  const [episodes, setEpisodes] = useState<HongguoEpisode[]>()
+  const [error, setError] = useState<unknown>(null)
+  const [revision, setRevision] = useState(0)
+  const [current, setCurrent] = useState(1)
+  const [rangeFrom, setRangeFrom] = useState(1)
+  const [playback, setPlayback] = useState<HongguoPlayback>()
+  const [preparing, setPreparing] = useState(false)
+  const [playError, setPlayError] = useState<unknown>(null)
+  const ticket = useRef(0)
+
+  useEffect(() => {
+    let live = true
+    setEpisodes(undefined); setError(null)
+    if (!api?.episodes) { setError(new Error(extra.hongguoExperimentalOff)); return }
+    void api.episodes(detail.id).then(list => {
+      if (!live) return
+      setEpisodes(list)
+      const first = list.find(entry => entry.playable) ?? list[0]
+      if (first) setCurrent(first.number)
+    }, problem => { if (live) setError(problem) })
+    return () => { live = false }
+  }, [detail.id, revision])
+
+  const play = useCallback((number: number) => {
+    if (!api?.play) return
+    const mine = ++ticket.current
+    setCurrent(number); setRangeFrom(Math.floor((number - 1) / 50) * 50 + 1)
+    setPlayback(undefined); setPlayError(null); setPreparing(true)
+    void api.play(detail.id, number).then(result => {
+      if (mine !== ticket.current) return
+      setPlayback(result); setPreparing(false)
+    }, problem => {
+      if (mine !== ticket.current) return
+      setPlayError(problem); setPreparing(false)
+    })
+  }, [detail.id])
+
+  if (error) return <section className="section"><header className="section__head"><div className="section__title-row"><h2 className="section__title">{extra.hongguoExperimentalEpisodes}</h2></div></header><ErrorState error={error} retry={() => setRevision(value => value + 1)} /></section>
+  if (!episodes) return <section className="section"><header className="section__head"><div className="section__title-row"><h2 className="section__title">{extra.hongguoExperimentalEpisodes}</h2></div></header><Spinner /></section>
+  const ranges = pagedEpisodeRanges(episodes.length, 50)
+  const visible = episodes.slice(rangeFrom - 1, rangeFrom - 1 + 50)
+  const next = episodes.find(entry => entry.number === current + 1 && entry.playable)
+  return <section className="section">
+    <header className="section__head"><div className="section__title-row"><h2 className="section__title">{extra.hongguoExperimentalEpisodes}</h2></div></header>
+    <div className="section__body">
+      <p className="hongguo__note">{extra.hongguoExperimentalIntro}</p>
+      {preparing && <div className="hongguo__preparing" role="status"><span className="spinner spinner--sm" aria-hidden="true" /><span>{extra.hongguoExperimentalPreparing}</span></div>}
+      {playError ? <ErrorState error={playError} retry={() => play(current)} /> : null}
+      {playback
+        ? <video key={playback.url} className="hongguo__video" src={playback.url} controls autoPlay playsInline onEnded={() => { if (autoNext && next) play(next.number) }} />
+        : !preparing && !playError
+          ? <div className="hongguo__actions"><button className="btn btn--primary" onClick={() => play(current)}><Icon name="play" />{extra.hongguoExperimentalStart.replace('{n}', String(current))}</button></div>
+          : null}
+      {ranges.length > 1 && <EpisodeRangeBar ranges={ranges} activeFrom={rangeFrom} onSelect={from => setRangeFrom(from)} />}
+      <div className="eps fade-in" key={'hg-eps-' + detail.id}>
+        {visible.map(entry => <button key={entry.number} className="ep" disabled={!entry.playable} aria-current={entry.number === current ? 'true' : undefined} data-current={dataAttr(entry.number === current)} onClick={() => play(entry.number)}>{entry.number}</button>)}
+      </div>
+      <p className="hongguo__note">{extra.hongguoExperimentalNode}</p>
+    </div>
+  </section>
+}
+
 export function HongguoDetailPage({ id }: { id: string }) {
+  const { state } = useUser()
   const result = useRemote(() => {
     const api = window.lumi.hongguo
     if (!api) return Promise.reject(new Error(extra.hongguoEmpty))
@@ -108,6 +176,7 @@ export function HongguoDetailPage({ id }: { id: string }) {
   if (result.error) return <main className="page"><ErrorState error={result.error} retry={result.reload} /></main>
   if (!result.data) return <main className="page"><SkeletonGrid count={4} /></main>
   const detail = result.data
+  const experimental = state.settings.hongguoExperimental === true && typeof window.lumi.hongguo?.episodes === 'function'
   return <main className="page fade-in">
     <div className="hongguo__head">
       <div className="poster hongguo__poster"><MediaImage src={detail.cover} eager fallback={<span className="card__fallback">{detail.title}</span>} /></div>
@@ -124,6 +193,8 @@ export function HongguoDetailPage({ id }: { id: string }) {
         </div>
       </div>
     </div>
-    <PreviewPlayer detail={detail} episode={episode} onSelect={setEpisode} />
+    {experimental
+      ? <ExperimentalPlayer detail={detail} autoNext={state.settings.autoNext} />
+      : <PreviewPlayer detail={detail} episode={episode} onSelect={setEpisode} />}
   </main>
 }
