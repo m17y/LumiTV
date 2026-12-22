@@ -62,13 +62,13 @@ function encryptedMp4(key: Buffer, ivs: Buffer[], plainSamples: Buffer[], origin
 }
 
 describe('红果 CENC 解密', () => {
-  it('按 senc 的 IV 解密每个采样，并把加密盒子改回普通 MP4', () => {
+  it('按 senc 的 IV 解密每个采样，并把加密盒子改回普通 MP4', async () => {
     const key = Buffer.from('00112233445566778899aabbccddeeff', 'hex')
     const ivs = [Buffer.from('0001020304050607', 'hex'), Buffer.from('08090a0b0c0d0e0f', 'hex')]
     const plain = [Buffer.alloc(64, 0x11), Buffer.alloc(40, 0x22)]
     const { file, cipher } = encryptedMp4(key, ivs, plain)
     expect(isCencMp4(file)).toBe(true)
-    const out = decryptCencMp4(file, key.toString('hex'))
+    const out = Buffer.from(await decryptCencMp4(file, key.toString('hex')))
     expect(out.includes(Buffer.from('encv'))).toBe(false)
     expect(out.includes(Buffer.from('senc'))).toBe(false)
     expect(out.includes(Buffer.from('sinf'))).toBe(false)
@@ -78,11 +78,11 @@ describe('红果 CENC 解密', () => {
     expect(out.toString('latin1').includes('hvc1')).toBe(true)
   })
 
-  it('不认识的密钥或没有加密轨道的文件会抛错', () => {
+  it('不认识的密钥或没有加密轨道的文件会抛错', async () => {
     const key = Buffer.from('00112233445566778899aabbccddeeff', 'hex')
     const { file } = encryptedMp4(key, [Buffer.alloc(8)], [Buffer.alloc(16)])
-    expect(() => decryptCencMp4(file, 'not-a-key')).toThrow()
-    expect(() => decryptCencMp4(Buffer.from('不是 MP4'), key.toString('hex'))).toThrow()
+    await expect(decryptCencMp4(file, 'not-a-key')).rejects.toThrow()
+    await expect(decryptCencMp4(Buffer.from('不是 MP4'), key.toString('hex'))).rejects.toThrow()
   })
 })
 

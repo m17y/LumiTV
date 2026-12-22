@@ -7,6 +7,8 @@
  * 所以这里拿的是「目录 + 简介 + 试看」，看全集仍需去官方客户端。
  */
 
+import type { Quality } from '../contract/types'
+
 export const HONGGUO_ORIGIN = 'https://hongguoduanju.com'
 
 /** 没有试看片段时，把观众送去的地方；带上剧集就是官网那一部剧的页面。 */
@@ -173,4 +175,18 @@ export function hongguoListUrl(kind: string, page = 1): string {
 
 export function hongguoDetailUrl(seriesId: string): string {
   return HONGGUO_ORIGIN + '/detail?series_id=' + encodeURIComponent(seriesId)
+}
+
+/** 设置里的清晰度（1080P）对应的流高度（1080）。4K 只有 1080p 及以下可用，就取最高的。 */
+const HONGGUO_TARGET_HEIGHT: Record<Quality, number> = { '4K': 2160, '1080P': 1080, '720P': 720, '480P': 480 }
+
+/** 从一组流里挑一档：先找不超过目标高度里最高的一档，没有就取最低的。只要普通 MP4。 */
+export function pickHongguoStream<T extends { url?: string; hls?: boolean; dash?: boolean; height?: number; definition?: string }>(streams: T[], quality: Quality): T | undefined {
+  const heightOf = (stream: T) => stream.height ?? Number((stream.definition ?? '').replace(/p$/i, '')) ?? 0
+  const candidates = streams.filter(stream => Boolean(stream.url) && !stream.hls && !stream.dash)
+  if (!candidates.length) return undefined
+  const sorted = [...candidates].sort((a, b) => heightOf(a) - heightOf(b))
+  const target = HONGGUO_TARGET_HEIGHT[quality] ?? 1080
+  const under = sorted.filter(stream => heightOf(stream) <= target)
+  return under[under.length - 1] ?? sorted[0]
 }

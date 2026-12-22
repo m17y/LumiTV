@@ -1,5 +1,8 @@
+import type { Quality } from '../contract/types'
 import type { HongguoApi, HongguoDetail, HongguoList } from '../shared/api'
+import type { HongguoEpisode, HongguoPlayback } from '../shared/hongguo'
 import { hongguoDetailUrl, hongguoSiteUrl, hongguoListUrl, parseHongguoDetail, parseHongguoList } from '../shared/hongguo'
+import { MobileHongguoExperimental } from './hongguo-experimental'
 import { nativeAction, proxyFetch, proxyImageUrl, proxyMediaUrl } from './native-bridge'
 
 /**
@@ -9,9 +12,35 @@ import { nativeAction, proxyFetch, proxyImageUrl, proxyMediaUrl } from './native
 const TTL = 10 * 60 * 1000
 const REFERER = 'https://hongguoduanju.com/'
 
+export interface MobileHongguoOptions {
+  /** 设置里的清晰度；实验取流按它选档。 */
+  quality?: () => Promise<Quality>
+  /** 实验开关是否打开（设置 → 红果实验）。 */
+  enabled?: () => Promise<boolean>
+  experimental?: MobileHongguoExperimental
+}
+
 export class MobileHongguoService implements HongguoApi {
   private readonly pages = new Map<string, { at: number; value: HongguoList }>()
   private readonly details = new Map<string, { at: number; value: HongguoDetail }>()
+  private readonly experimental: MobileHongguoExperimental
+
+  constructor(options: MobileHongguoOptions = {}) {
+    this.experimental = options.experimental ?? new MobileHongguoExperimental({
+      quality: options.quality ?? (async () => '1080P'),
+      enabled: options.enabled,
+    })
+  }
+
+  /** 红果实验（手机）：走 App 的签名接口，拿全部分集。 */
+  episodes(seriesId: string): Promise<HongguoEpisode[]> {
+    return this.experimental.episodes(seriesId)
+  }
+
+  /** 红果实验（手机）：取一集的流、在 WebView 里解密，交给壳的本地地址。 */
+  play(seriesId: string, episode: number): Promise<HongguoPlayback> {
+    return this.experimental.play(seriesId, episode)
+  }
 
   /** 手机壳收到 open-url 一律交给系统浏览器，不在应用里开新窗口。 */
   async open(seriesId?: string): Promise<void> {

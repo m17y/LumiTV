@@ -577,5 +577,12 @@
   .app[data-mobile] .hongguo__video {
     height: min(42vh, 420px);
   }
+
+  /* 上面的手机高度规则权重更高；全屏时要把它压回去，不然视频只占 42vh。 */
+  .app[data-mobile] .hongguo__video--expanded {
+    width: 100vw;
+    height: 100vh;
+    max-width: none;
+  }
 }
 

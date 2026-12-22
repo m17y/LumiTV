@@ -122,11 +122,10 @@ export interface HongguoApi {
   /** 打开红果官网那一部剧的页面——网页版给不了的整集，只能去官方那边看。 */
   open(seriesId?: string): Promise<void>
   /**
-   * 桌面端实验开关：走红果 App 的签名接口，拿全集分集表。
-   * 只有桌面端有这个方法和设置开关，手机端 / TV 没有。
+   * 实验开关：走红果 App 的签名接口，拿全集分集表（桌面 / 手机 / 平板）。
    */
   episodes?(seriesId: string): Promise<HongguoEpisode[]>
-  /** 桌面端实验开关：取流并在本地解密一集，返回本机可播的地址（只在这台电脑上）。 */
+  /** 实验开关：取流并在本地解密一集，返回本机可播的地址（只在这台设备上）。 */
   play?(seriesId: string, episode: number): Promise<HongguoPlayback>
 }
 

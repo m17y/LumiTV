@@ -104,6 +104,8 @@ export interface ProxyFetchOptions {
   method?: 'GET' | 'POST'
   headers?: Record<string, string>
   body?: string
+  /** 二进制请求体（base64）。走壳的时候 body 会被当成 UTF-8 文本，二进制只能走这里。 */
+  bodyBase64?: string
   timeoutMs?: number
   followRedirects?: boolean
   binary?: boolean
@@ -128,7 +130,9 @@ export async function proxyFetch(url: string, options: ProxyFetchOptions = {}): 
     // Standalone browser fallback (only used during browser-only dev/preview).
     const res = await fetch(url, {
       method: options.method ?? 'GET',
-      body: options.body,
+      body: options.bodyBase64
+        ? Uint8Array.from(atob(options.bodyBase64), char => char.charCodeAt(0))
+        : options.body,
       signal: options.signal,
       ...(options.publicOnly ? { redirect: 'error' as const } : {}),
     })
@@ -155,6 +159,7 @@ export async function proxyFetch(url: string, options: ProxyFetchOptions = {}): 
       method: options.method ?? 'GET',
       headers: options.headers ?? {},
       body: options.body,
+      ...(options.bodyBase64 ? { bodyBase64: options.bodyBase64 } : {}),
       timeoutMs: options.timeoutMs ?? 8500,
       followRedirects: options.followRedirects !== false,
       decompress: options.decompress ?? 'auto',

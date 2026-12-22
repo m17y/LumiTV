@@ -1,5 +1,6 @@
-import { copyFileSync, cpSync, mkdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
+import { gunzipSync } from 'node:zlib'
 import cascadeLayers from '@csstools/postcss-cascade-layers'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -42,6 +43,12 @@ function copyMobileResources(): Plugin {
         mkdirSync(dirname(to), { recursive: true })
         copyFileSync(resolve(rootDir, 'resources', file), to)
       }
+      // 红果实验：手机上跑的是桌面同一份 Go wasm。包里直接放没压缩的 wasm，
+      // 老一点的 iOS（15）没有 DecompressionStream，不能在 WebView 里解 gz。
+      writeFileSync(
+        resolve(outDir, 'hongguo.wasm'),
+        gunzipSync(readFileSync(resolve(rootDir, 'src/main/hongguo/hongguo.wasm.gz'))),
+      )
     },
   }
 }

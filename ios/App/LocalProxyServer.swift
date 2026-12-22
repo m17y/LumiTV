@@ -367,6 +367,10 @@ final class LocalProxyServer {
       handleSegmentProxy(req, on: connection)
       return
     }
+    if req.path.hasPrefix("/__lumi/hongguo/") {
+      handleHongguoFile(req, on: connection)
+      return
+    }
     if req.path.hasPrefix("/__lumi/storage/") {
       guard isAuthorizedHeader(req) else {
         sendResponse(connection, status: 401, headers: ["Content-Type": "text/plain"], body: Data("Unauthorized".utf8))
@@ -465,6 +469,7 @@ final class LocalProxyServer {
     let method = (json["method"] as? String ?? "GET").uppercased()
     let customHeaders = json["headers"] as? [String: String] ?? [:]
     let bodyString = json["body"] as? String
+    let bodyBase64 = json["bodyBase64"] as? String
     let timeoutMs = (json["timeoutMs"] as? Double) ?? Double(json["timeoutMs"] as? Int ?? 8500)
     let followRedirects = (json["followRedirects"] as? Bool) ?? true
     let decompress = (json["decompress"] as? String) ?? "auto"
@@ -476,7 +481,10 @@ final class LocalProxyServer {
       if publicOnly && !Self.isPlaybackHeader(k, v) { continue }
       upstreamReq.setValue(v, forHTTPHeaderField: k)
     }
-    if let bodyString, !bodyString.isEmpty {
+    if let bodyBase64, let decoded = Data(base64Encoded: bodyBase64) {
+      // 红果签名接口的请求体是二进制；JSON 的 body 字段只能是字符串，所以另走 base64。
+      upstreamReq.httpBody = decoded
+    } else if let bodyString, !bodyString.isEmpty {
       upstreamReq.httpBody = Data(bodyString.utf8)
     }
     if publicOnly {
@@ -1012,6 +1020,175 @@ final class LocalProxyServer {
         }
       })
     }
+  }
+
+  // MARK: - 红果实验文件
+
+  private func hongguoDirectory() -> URL {
+    storageRoot.appendingPathComponent("hongguo", isDirectory: true)
+  }
+
+  private func isHongguoKey(_ key: String) -> Bool {
+    guard key.count >= 16, key.count <= 64 else { return false }
+    return key.unicodeScalars.allSatisfy { scalar in
+      (scalar >= "0" && scalar <= "9") || (scalar >= "a" && scalar <= "f")
+    }
+  }
+
+  /// 红果实验：解密后的 MP4 由 JS 分块 POST 上来（单个本地请求最多 8MB，一集可能更大），
+  /// 存在应用私有目录，再用带 Range 的本地地址交给 <video>。
+  private func handleHongguoFile(_ req: ParsedHTTPRequest, on connection: NWConnection) {
+    let rest = String(req.path.dropFirst("/__lumi/hongguo/".count))
+    let dir = hongguoDirectory()
+    if rest.hasPrefix("upload/") {
+      guard isAuthorizedHeader(req) else {
+        sendResponse(connection, status: 401, headers: ["Content-Type": "text/plain"], body: Data("Unauthorized".utf8))
+        return
+      }
+      guard req.method == "POST" || req.method == "PUT" else {
+        sendResponse(connection, status: 405, headers: [:], body: Data())
+        return
+      }
+      let key = String(rest.dropFirst("upload/".count))
+      guard isHongguoKey(key) else {
+        sendResponse(connection, status: 400, headers: ["Content-Type": "text/plain"], body: Data("Invalid key".utf8))
+        return
+      }
+      let offset = Int64(req.queryItems["offset"] ?? "") ?? -1
+      let total = Int64(req.queryItems["total"] ?? "") ?? -1
+      guard offset >= 0, total > 0, offset + Int64(req.body.count) <= total else {
+        sendResponse(connection, status: 400, headers: ["Content-Type": "text/plain"], body: Data("Bad range".utf8))
+        return
+      }
+      do {
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let part = dir.appendingPathComponent("\(key).part")
+        if offset == 0 || !FileManager.default.fileExists(atPath: part.path) {
+          FileManager.default.createFile(atPath: part.path, contents: nil)
+          let reset = try FileHandle(forWritingTo: part)
+          try reset.truncate(atOffset: 0)
+          try reset.close()
+        }
+        let handle = try FileHandle(forWritingTo: part)
+        defer { try? handle.close() }
+        try handle.seek(toOffset: UInt64(offset))
+        try handle.write(contentsOf: req.body)
+        try handle.synchronize()
+        let done = offset + Int64(req.body.count) == total
+        if done {
+          let target = dir.appendingPathComponent("\(key).mp4")
+          try? FileManager.default.removeItem(at: target)
+          try FileManager.default.moveItem(at: part, to: target)
+          pruneHongguoCache(dir: dir, keep: key)
+        }
+        let body = Data((done ? "{\"done\":true}" : "{\"done\":false}").utf8)
+        sendResponse(connection, status: 200, headers: ["Content-Type": "application/json"], body: body)
+      } catch {
+        sendResponse(connection, status: 500, headers: ["Content-Type": "text/plain"], body: Data(error.localizedDescription.utf8))
+      }
+      return
+    }
+    guard let slash = rest.firstIndex(of: "/") else {
+      sendResponse(connection, status: 404, headers: [:], body: Data())
+      return
+    }
+    let token = String(rest[..<slash])
+    guard token == sessionSecret else {
+      sendResponse(connection, status: 401, headers: ["Content-Type": "text/plain"], body: Data("Unauthorized".utf8))
+      return
+    }
+    let file = String(rest[rest.index(after: slash)...])
+    guard file.hasSuffix(".mp4") else {
+      sendResponse(connection, status: 404, headers: [:], body: Data())
+      return
+    }
+    let key = String(file.dropLast(4))
+    guard isHongguoKey(key) else {
+      sendResponse(connection, status: 404, headers: [:], body: Data())
+      return
+    }
+    let target = dir.appendingPathComponent("\(key).mp4")
+    guard let attrs = try? FileManager.default.attributesOfItem(atPath: target.path),
+          let size = (attrs[.size] as? NSNumber)?.int64Value else {
+      sendResponse(connection, status: 404, headers: [:], body: Data())
+      return
+    }
+    let total = size
+    let range = hongguoByteRange(req.headers["range"], total: total)
+    let start = range?.lowerBound ?? 0
+    let length = range.map { $0.upperBound - $0.lowerBound + 1 } ?? total
+    var headers = corsHeaders()
+    headers["Content-Type"] = "video/mp4"
+    headers["Accept-Ranges"] = "bytes"
+    headers["Cache-Control"] = "no-store"
+    if let range { headers["Content-Range"] = "bytes \(range.lowerBound)-\(range.upperBound)/\(total)" }
+    headers["Content-Length"] = String(length)
+    let status = range == nil ? 200 : 206
+    if req.method == "HEAD" {
+      Task {
+        try? await sendChunk(Self.responseHeader(status: status, headers: headers), on: connection)
+        connection.cancel()
+      }
+      return
+    }
+    Task {
+      do {
+        try await sendChunk(Self.responseHeader(status: status, headers: headers), on: connection)
+        let handle = try FileHandle(forReadingFrom: target)
+        defer { try? handle.close() }
+        try handle.seek(toOffset: UInt64(start))
+        var remaining = length
+        while remaining > 0 {
+          let want = Int(min(65536, remaining))
+          guard let chunk = try handle.read(upToCount: want), !chunk.isEmpty else { break }
+          try await sendChunk(chunk, on: connection)
+          remaining -= Int64(chunk.count)
+        }
+        connection.cancel()
+      } catch {
+        connection.cancel()
+      }
+    }
+  }
+
+  /// bytes=start-end / bytes=start- / bytes=-suffix；多段 Range 当整份文件处理。
+  private func hongguoByteRange(_ header: String?, total: Int64) -> ClosedRange<Int64>? {
+    guard let header, header.hasPrefix("bytes="), total > 0 else { return nil }
+    let spec = String(header.dropFirst(6)).trimmingCharacters(in: .whitespaces)
+    guard !spec.contains(",") else { return nil }
+    let parts = spec.split(separator: "-", omittingEmptySubsequences: false)
+    guard parts.count == 2 else { return nil }
+    if parts[0].isEmpty {
+      guard let suffix = Int64(parts[1]), suffix > 0 else { return nil }
+      return max(0, total - suffix)...(total - 1)
+    }
+    guard let start = Int64(parts[0]), start >= 0, start < total else { return nil }
+    if parts[1].isEmpty { return start...(total - 1) }
+    guard let end = Int64(parts[1]), end >= start else { return nil }
+    return start...min(end, total - 1)
+  }
+
+  private func pruneHongguoCache(dir: URL, keep: String) {
+    do {
+      let cutoff = Date().addingTimeInterval(-7 * 24 * 3600)
+      let files = try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey, .fileSizeKey])
+      var kept: [(URL, Int64, Date)] = []
+      for file in files {
+        let name = file.lastPathComponent
+        guard name.hasSuffix(".mp4") || name.hasSuffix(".part"), name != "\(keep).mp4" else { continue }
+        let values = try file.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
+        let date = values.contentModificationDate ?? .distantPast
+        let size = Int64(values.fileSize ?? 0)
+        if date < cutoff { try? FileManager.default.removeItem(at: file) } else { kept.append((file, size, date)) }
+      }
+      kept.sort { $0.2 < $1.2 }
+      var total = kept.reduce(Int64(0)) { $0 + $1.1 }
+      for item in kept {
+        if total <= 1_610_612_736 { break }
+        total -= item.1
+        try? FileManager.default.removeItem(at: item.0)
+      }
+    } catch {}
   }
 
   private func handleStorage(_ req: ParsedHTTPRequest, on connection: NWConnection) {

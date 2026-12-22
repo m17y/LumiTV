@@ -252,12 +252,12 @@ export const extra = {
   hongguoLoading: '正在读取红果的目录…',
   hongguoNoPreview: '这部剧没有放出试看片段。',
 
-  // 红果短剧 · 桌面端实验开关：走 App 的签名接口取流、本地解密播全集。手机 / TV 不接。
+  // 红果短剧 · 实验开关（桌面 / 手机 / 平板）：走 App 的签名接口取流、本地解密播全集。TV 没有短剧频道。
   hongguoExperimentalSection: '实验功能',
   hongguoExperimentalSetting: '红果实验：播全集',
-  hongguoExperimentalHint: '桌面端实验功能。走红果 App 的签名接口取流，在这台电脑上解密后播放；接口可能随时失效。',
-  hongguoExperimentalIntro: '实验模式：可以在这里直接播红果的全集（在这台电脑上解密）。',
-  hongguoExperimentalNode: '只在这台电脑上生效，手机 / TV 没有这个开关。',
+  hongguoExperimentalHint: '实验功能。走红果 App 的签名接口取流，在本机解密后播放；接口可能随时失效。',
+  hongguoExperimentalIntro: '实验模式：可以在这里直接播红果的全集（在本机解密）。',
+  hongguoExperimentalNode: '只在这台设备上生效，缓存也只留在这台设备上。',
   hongguoExperimentalEpisodes: '全部剧集（实验）',
   hongguoExperimentalLoading: '正在读取红果的分集…',
   hongguoExperimentalPreparing: '正在取流并解密这一集…',

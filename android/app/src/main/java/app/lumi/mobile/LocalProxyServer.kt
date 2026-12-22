@@ -16,14 +16,17 @@ import org.brotli.dec.BrotliInputStream
 import android.annotation.SuppressLint
 import android.os.Build
 import android.os.SystemClock
+import android.util.Base64
 import java.io.BufferedInputStream
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.OutputStream
+import java.io.RandomAccessFile
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -258,6 +261,10 @@ class LocalProxyServer(
                     }
                     handleSegmentProxy(req, output)
                 }
+                req.path.startsWith("/__lumi/hongguo/") -> {
+                    handleHongguoFile(req, output)
+                    return
+                }
                 req.path.startsWith("/__lumi/storage/") -> {
                     if (!isAuthorizedHeader(req)) {
                         writeResponse(output, 401, mapOf("Content-Type" to "text/plain"), "Unauthorized".toByteArray())
@@ -408,6 +415,7 @@ class LocalProxyServer(
         val publicOnly = json.get("publicOnly")?.asBoolean == true
         val decompress = json.get("decompress")?.asString ?: "auto"
         val bodyStr = if (json.has("body") && !json.get("body").isJsonNull) json.get("body").asString else null
+        val bodyBase64 = if (json.has("bodyBase64") && !json.get("bodyBase64").isJsonNull) json.get("bodyBase64").asString else null
 
         val reqBuilder = Request.Builder().url(url)
         if (publicOnly && method != "GET" && method != "POST") {
@@ -431,7 +439,12 @@ class LocalProxyServer(
         }
         if (method == "POST") {
             val mediaType = (contentType ?: "application/json; charset=utf-8").toMediaTypeOrNull()
-            reqBuilder.post((bodyStr ?: "").toRequestBody(mediaType))
+            if (bodyBase64 != null) {
+                // 红果签名接口的请求体是二进制，JSON 里的 body 只能是字符串，所以另走 base64。
+                reqBuilder.post(Base64.decode(bodyBase64, Base64.NO_WRAP).toRequestBody(mediaType))
+            } else {
+                reqBuilder.post((bodyStr ?: "").toRequestBody(mediaType))
+            }
         } else {
             reqBuilder.get()
         }
@@ -940,6 +953,110 @@ class LocalProxyServer(
         "Access-Control-Allow-Methods" to "GET, POST, PUT, OPTIONS",
         "Access-Control-Allow-Headers" to "Content-Type, X-Lumi-Token, Range",
     )
+
+    /**
+     * 红果实验：解密后的 MP4 分块传进来（/__lumi/fetch 的 body 只能是字符串，塞不下二进制），
+     * 存到应用私有目录，再用带 Range 的本地地址交给 <video>。
+     */
+    private fun hongguoDir(): File = File(storageRoot, "hongguo")
+
+    private val hongguoKeyPattern = Regex("^[0-9a-f]{16,64}$")
+
+    private fun handleHongguoFile(req: HttpReq, output: OutputStream) {
+        val rest = req.path.removePrefix("/__lumi/hongguo/")
+        if (rest.startsWith("upload/")) {
+            if (!isAuthorizedHeader(req)) { writeResponse(output, 401, corsHeaders(), ByteArray(0)); return }
+            if (req.method != "POST" && req.method != "PUT") { writeResponse(output, 405, corsHeaders(), ByteArray(0)); return }
+            val key = rest.removePrefix("upload/")
+            if (!hongguoKeyPattern.matches(key)) { writeResponse(output, 400, corsHeaders(), ByteArray(0)); return }
+            val offset = req.query["offset"]?.toLongOrNull() ?: 0L
+            val total = req.query["total"]?.toLongOrNull() ?: -1L
+            if (offset < 0 || total <= 0 || offset + req.body.size > total) { writeResponse(output, 400, corsHeaders(), ByteArray(0)); return }
+            try {
+                val dir = hongguoDir().apply { mkdirs() }
+                val part = File(dir, "$key.part")
+                RandomAccessFile(part, "rw").use { file ->
+                    if (offset == 0L) file.setLength(0)
+                    file.seek(offset)
+                    file.write(req.body)
+                }
+                if (offset + req.body.size == total) {
+                    val target = File(dir, "$key.mp4")
+                    if (target.exists()) target.delete()
+                    if (!part.renameTo(target)) throw IOException("rename failed")
+                    pruneHongguoCache(dir, key)
+                    writeResponse(output, 200, corsHeaders() + ("Content-Type" to "application/json"), "{\"done\":true}".toByteArray())
+                } else {
+                    writeResponse(output, 200, corsHeaders() + ("Content-Type" to "application/json"), "{\"done\":false}".toByteArray())
+                }
+            } catch (error: Exception) {
+                writeResponse(output, 500, corsHeaders(), (error.message ?: "write failed").toByteArray())
+            }
+            return
+        }
+        val slash = rest.indexOf('/')
+        val token = if (slash >= 0) rest.substring(0, slash) else ""
+        val file = if (slash >= 0) rest.substring(slash + 1) else ""
+        if (token != sessionKey) { writeResponse(output, 401, corsHeaders(), ByteArray(0)); return }
+        val key = if (file.endsWith(".mp4")) file.dropLast(4) else ""
+        if (!hongguoKeyPattern.matches(key)) { writeResponse(output, 404, corsHeaders(), ByteArray(0)); return }
+        val target = File(hongguoDir(), "$key.mp4")
+        if (!target.isFile) { writeResponse(output, 404, corsHeaders(), ByteArray(0)); return }
+        val total = target.length()
+        val range = parseByteRange(req.headers["range"], total)
+        val start = range?.first ?: 0L
+        val length = range?.let { it.last - it.first + 1 } ?: total
+        val headers = LinkedHashMap<String, String>(corsHeaders()).apply {
+            put("Content-Type", "video/mp4")
+            put("Accept-Ranges", "bytes")
+            put("Cache-Control", "no-store")
+            if (range != null) put("Content-Range", "bytes $start-${range.last}/$total")
+        }
+        if (req.method == "HEAD") { writeResponseHeaders(output, if (range != null) 206 else 200, headers, length); return }
+        FileInputStream(target).use { input ->
+            writeStreamingResponse(output, if (range != null) 206 else 200, headers, length, input, start)
+        }
+    }
+
+    /** bytes=start-end / bytes=start- / bytes=-suffix；多段 Range 当整份文件处理。 */
+    private fun parseByteRange(header: String?, total: Long): LongRange? {
+        val value = header?.trim() ?: return null
+        if (!value.startsWith("bytes=") || value.contains(',')) return null
+        val spec = value.removePrefix("bytes=").trim()
+        val dash = spec.indexOf('-')
+        if (dash < 0) return null
+        val before = spec.substring(0, dash).trim()
+        val after = spec.substring(dash + 1).trim()
+        if (before.isEmpty()) {
+            val suffix = after.toLongOrNull() ?: return null
+            if (suffix <= 0 || total <= 0) return null
+            return maxOf(0L, total - suffix)..(total - 1)
+        }
+        val start = before.toLongOrNull() ?: return null
+        val end = if (after.isEmpty()) total - 1 else (after.toLongOrNull() ?: return null)
+        if (start < 0 || start >= total || end < start) return null
+        return start..minOf(end, total - 1)
+    }
+
+    private fun pruneHongguoCache(dir: File, keep: String) {
+        try {
+            val files = dir.listFiles()?.filter { it.isFile && (it.name.endsWith(".mp4") || it.name.endsWith(".part")) }?.toMutableList() ?: return
+            val cutoff = System.currentTimeMillis() - 7L * 24 * 3600 * 1000
+            files.removeAll { file ->
+                if (file.name == "$keep.mp4") return@removeAll false
+                if (file.lastModified() < cutoff) { file.delete(); true } else false
+            }
+            files.sortBy { it.lastModified() }
+            var total = files.sumOf { it.length() }
+            for (file in files) {
+                if (total <= 1_610_612_736L) break
+                total -= file.length()
+                file.delete()
+            }
+        } catch (_: Exception) {
+            // 缓存清理失败没关系，下次上传还会再试。
+        }
+    }
 
     private fun writeResponse(output: OutputStream, status: Int, headers: Map<String, String>, body: ByteArray) {
         try {

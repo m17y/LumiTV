@@ -2,29 +2,18 @@ import { createHash } from 'node:crypto'
 import { mkdir, readFile, readdir, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Quality } from '../../contract/types'
+import { pickHongguoStream } from '../../shared/hongguo'
 import type { HongguoEpisode, HongguoPlayback } from '../../shared/hongguo'
 import { extra } from '../../copy.extra'
 import { openPublic, readLimited } from '../playback/network'
 import { decryptCencMp4 } from '../hongguo/cenc'
 import { createClient, type Client, type Episode, type Stream } from '../hongguo/openhongguo'
 
-/** 设置里的清晰度（1080P）对应的流高度（1080）。4K 只有 1080p 及以下可用，就取最高的。 */
-const TARGET_HEIGHT: Record<Quality, number> = { '4K': 2160, '1080P': 1080, '720P': 720, '480P': 480 }
-
 const MAX_DOWNLOAD_BYTES = 400 * 1024 * 1024
 const CACHE_MAX_BYTES = 1.5 * 1024 * 1024 * 1024
 const CACHE_MAX_AGE_MS = 7 * 24 * 3600 * 1000
 
-/** 从一组流里挑一档：先找不超过目标高度里最高的一档，没有就取最低的。只要普通 MP4。 */
-export function pickStream(streams: Stream[], quality: Quality): Stream | undefined {
-  const heightOf = (stream: Stream) => stream.height ?? Number((stream.definition ?? '').replace(/p$/i, '')) ?? 0
-  const candidates = streams.filter(stream => Boolean(stream.url) && !stream.hls && !stream.dash)
-  if (!candidates.length) return undefined
-  const sorted = [...candidates].sort((a, b) => heightOf(a) - heightOf(b))
-  const target = TARGET_HEIGHT[quality] ?? 1080
-  const under = sorted.filter(stream => heightOf(stream) <= target)
-  return under[under.length - 1] ?? sorted[0]
-}
+export { pickHongguoStream as pickStream } from '../../shared/hongguo'
 
 export interface HongguoExperimentalOptions {
   /** userData 下的专用目录：匿名设备档案和已经解好的缓存都放这里。 */
@@ -150,14 +139,14 @@ export class HongguoExperimental {
 
     const client = await this.client()
     const result = await client.resolvePlayback(episode.id)
-    const stream = pickStream(result.playback.streams ?? [], quality)
+    const stream = pickHongguoStream(result.playback.streams ?? [], quality)
     if (!stream?.url) throw new Error(extra.hongguoPlaybackUnavailable)
     if (result.playback.protected && !result.contentKey?.key) throw new Error(extra.hongguoPlaybackUnavailable)
 
     const { response } = await openPublic(stream.url, { timeoutMs: 30000 })
     if (response.statusCode !== 200) { response.resume(); throw new Error(extra.hongguoPlaybackUnavailable) }
     const encrypted = await readLimited(response, MAX_DOWNLOAD_BYTES)
-    const plain = result.playback.protected ? decryptCencMp4(encrypted, result.contentKey!.key) : encrypted
+    const plain = result.playback.protected ? await decryptCencMp4(encrypted, result.contentKey!.key) : encrypted
 
     await mkdir(dir, { recursive: true })
     const tmp = file + '.' + process.pid + '.tmp'

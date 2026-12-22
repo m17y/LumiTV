@@ -16,11 +16,15 @@ const isSourceItemId = (id: string) => id.startsWith(SOURCE_ITEM_PREFIX)
 
 export async function installMobileBridge(): Promise<LumiBridge> {
   const cfg = await loadNativeConfig()
+  const user = mobileUserStore()
   const douban = new MobileDoubanService()
   const routes = mobileCustomRoutes()
   const playback = new MobilePlaybackService(douban, routes)
   const mobileLive = new MobileLiveService()
-  const mobileHongguo = new MobileHongguoService()
+  const mobileHongguo = new MobileHongguoService({
+    quality: async () => (await user.get()).settings.quality,
+    enabled: async () => (await user.get()).settings.hongguoExperimental === true,
+  })
   let danmu: Promise<InstanceType<typeof import('../main/danmu/service').DanmuService>> | undefined
   const danmuStarts = new Map<string, symbol>()
   const updater = createMobileUpdater()
@@ -196,7 +200,7 @@ export async function installMobileBridge(): Promise<LumiBridge> {
     netmeter: {
       probe: (url, options) => probeMobile(url, options),
     },
-    user: mobileUserStore(),
+    user,
     window: {
       minimize: async () => {},
       maximize: async () => {},

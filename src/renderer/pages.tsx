@@ -13,7 +13,7 @@ import { back, go, registerBackHandler, useRoute } from './router'
 import { playbackPreferences } from './playback-preferences'
 import { pageMemory, pageMemoryKey } from './page-memory'
 import { usePagedLibrary } from './library'
-import { isMobilePlatform, useDeviceLayout } from './device'
+import { useDeviceLayout } from './device'
 import { RouteSettings } from './RouteSettings'
 import { LiveSettings } from './LiveSettings'
 import { AboutNotices } from './AboutNotices'
@@ -696,7 +696,6 @@ function LibraryResults({ ids, historyTab, history, cacheKey }: { ids: string[];
 
 export function SettingsPage() {
   const { state, dispatch } = useUser()
-  const desktop = !isMobilePlatform(window.lumi?.app.platform)
   const confirm = useConfirm()
   const notify = useNotify()
   const info = useRemote(() => window.lumi.app.info(), [])
@@ -800,10 +799,10 @@ export function SettingsPage() {
       <RouteSettings />
       <LiveSettings />
     </section>
-    {desktop && <section className="setgroup"><h2 className="setgroup__label">{extra.hongguoExperimentalSection}</h2>
+    <section className="setgroup"><h2 className="setgroup__label">{extra.hongguoExperimentalSection}</h2>
       <div className="setrow"><div className="setrow__info"><span className="setrow__label">{extra.hongguoExperimentalSetting}</span><span className="setrow__hint">{extra.hongguoExperimentalHint}</span></div><Switch.Root className="switch" checked={state.settings.hongguoExperimental ?? false} onCheckedChange={value => change({ hongguoExperimental: value })} aria-label={extra.hongguoExperimentalSetting}><Switch.Thumb className="switch__thumb" /></Switch.Root></div>
       <p className="hongguo__note">{extra.hongguoExperimentalNode}</p>
-    </section>}
+    </section>
     <section className="setgroup"><h2 className="setgroup__label">{t.settings.data}</h2><div className="setrow"><span className="setrow__label">{t.settings.clearHistory}</span><button className="btn btn--sm" onClick={() => void clear('history')}>{t.action.clear}</button></div><div className="setrow"><span className="setrow__label">{t.settings.clearSearches}</span><button className="btn btn--sm" onClick={() => void clear('search')}>{t.action.clear}</button></div></section>
     <section className="setgroup"><h2 className="setgroup__label">{t.settings.about}</h2><div className="about"><img className="about__mark" src={logo} alt="" /><div><div className="about__name">{t.app.name}</div>{info.data && <div className="about__version">{fmt(t.app.version, { v: info.data.version })}</div>}</div><button className="btn btn--sm" disabled={checking || downloading || installing} onClick={() => void check()}>{checking ? extra.updateChecking : t.settings.checkUpdate}</button></div>
       {isAndroid && Boolean(window.lumi?.app.copyDiagnostics) && <div className="setrow"><div className="setrow__info"><span className="setrow__label">{extra.copyDiagnostics}</span><span className="setrow__hint">{extra.copyDiagnosticsHint}</span></div><div className="setrow__side"><button className="btn btn--sm" onClick={() => void copyLogs()}>{extra.copyDiagnosticsAction}</button></div></div>}
