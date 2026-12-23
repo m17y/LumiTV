@@ -5,13 +5,14 @@ final class WebShellViewController: UIViewController, WKNavigationDelegate, WKUI
   private var webView: WKWebView!
   private var proxyServer: LocalProxyServer?
   private var isFullscreen = false
+  private var fullscreenOrientations: UIInterfaceOrientationMask = .landscape
 
   static var browsingOrientations: UIInterfaceOrientationMask {
     UIDevice.current.userInterfaceIdiom == .pad ? .all : .portrait
   }
 
   override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
-    isFullscreen ? .landscape : Self.browsingOrientations
+    isFullscreen ? fullscreenOrientations : Self.browsingOrientations
   }
 
   override var preferredStatusBarStyle: UIStatusBarStyle {
@@ -111,7 +112,10 @@ final class WebShellViewController: UIViewController, WKNavigationDelegate, WKUI
   private func handleNativeAction(_ event: NativeActionEvent) {
     switch event.name {
     case "fullscreen":
-      setFullscreen((event.payload["enabled"] as? Bool) ?? false)
+      setFullscreen(
+        (event.payload["enabled"] as? Bool) ?? false,
+        orientation: event.payload["orientation"] as? String
+      )
 
     case "open-url":
       if let raw = event.payload["url"] as? String,
@@ -127,9 +131,16 @@ final class WebShellViewController: UIViewController, WKNavigationDelegate, WKUI
     }
   }
 
-  func setFullscreen(_ enabled: Bool) {
-    guard isFullscreen != enabled else { return }
+  func setFullscreen(_ enabled: Bool, orientation: String? = nil) {
+    let requested: UIInterfaceOrientationMask = orientation == "portrait" ? .portrait : .landscape
+    if enabled {
+      if isFullscreen && fullscreenOrientations == requested { return }
+    } else if !isFullscreen {
+      return
+    }
+
     isFullscreen = enabled
+    fullscreenOrientations = enabled ? requested : .landscape
     guard let scene = viewIfLoaded?.window?.windowScene else { return }
 
     UIView.animate(withDuration: 0.2) {
@@ -138,9 +149,14 @@ final class WebShellViewController: UIViewController, WKNavigationDelegate, WKUI
     setNeedsUpdateOfHomeIndicatorAutoHidden()
 
     let target: UIInterfaceOrientation?
-    if enabled && !scene.interfaceOrientation.isLandscape {
-      target = .landscapeRight
-    } else if !enabled && Self.browsingOrientations == .portrait && scene.interfaceOrientation != .portrait {
+    if enabled {
+      // 红果竖屏短剧全屏也保持竖屏；其它场景仍按原样横屏。
+      if fullscreenOrientations == .portrait {
+        target = scene.interfaceOrientation == .portrait ? nil : .portrait
+      } else {
+        target = scene.interfaceOrientation.isLandscape ? nil : .landscapeRight
+      }
+    } else if Self.browsingOrientations == .portrait && scene.interfaceOrientation != .portrait {
       target = .portrait
     } else {
       target = nil

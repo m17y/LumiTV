@@ -250,6 +250,7 @@ async function mobileFixture(page: Page, platform: 'android' | 'ios' | 'ipados',
 
 // A generated, silent 30-second clip for exercising real media loads and seeks.
 const castVideo = readFileSync(join('e2e', 'fixtures', 'cast.mp4'))
+const portraitVideo = readFileSync(join('e2e', 'fixtures', 'cast-portrait.mp4'))
 
 async function videoHost() {
   const server = createServer((request, response) => {
@@ -257,13 +258,14 @@ async function videoHost() {
       response.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Range' }).end()
       return
     }
+    const data = (request.url ?? '').includes('portrait') ? portraitVideo : castVideo
     const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? '')
     const start = range ? Number(range[1]) : 0
-    const end = range?.[2] ? Math.min(Number(range[2]), castVideo.length - 1) : castVideo.length - 1
+    const end = range?.[2] ? Math.min(Number(range[2]), data.length - 1) : data.length - 1
     response.writeHead(range ? 206 : 200, {
       'Content-Type': 'video/mp4', 'Content-Length': end - start + 1, 'Accept-Ranges': 'bytes', 'Access-Control-Allow-Origin': '*',
-      ...(range ? { 'Content-Range': `bytes ${start}-${end}/${castVideo.length}` } : {}),
-    }).end(castVideo.subarray(start, end + 1))
+      ...(range ? { 'Content-Range': `bytes ${start}-${end}/${data.length}` } : {}),
+    }).end(data.subarray(start, end + 1))
   })
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
   const address = server.address()
@@ -1703,13 +1705,21 @@ test('the phone short channel lists cards instead of refusing the channel', asyn
 })
 
 test('phone settings enables the Hongguo full-episode experiment and the detail page plays an episode', async ({ page, browserName }) => {
+  test.setTimeout(90_000)
   const host = await videoHost()
   page.once('close', host.close)
-  await mobileFixture(page, browserName === 'webkit' ? 'ios' : 'android')
-  await page.route(host.origin + '/**', route => route.continue())
+  // Chromium 的 loopback 地址空间保护会拒绝 29693 → 其他端口的视频请求；页面和视频同源，和真实手机里的原生壳一致。
+  await mobileFixture(page, browserName === 'webkit' ? 'ios' : 'android', host.origin)
+  await page.route(host.origin + '/episode.mp4', route => route.continue())
+  await page.route(host.origin + '/portrait.mp4', route => route.continue())
   // WebKit 的原生播放控件会把内置图标当 blob: 图片来取；catch-all 会把它当本地文件读（ENOENT）。
   await page.route(/^blob:/, route => route.fulfill({ status: 404, body: '' }))
-  await page.goto(origin + '/#/settings')
+  const native: Array<{ enabled: boolean; orientation?: string }> = []
+  await page.route(host.origin + '/__lumi/native/fullscreen', route => {
+    native.push(route.request().postDataJSON())
+    return route.fulfill({ status: 204 })
+  })
+  await page.goto(host.origin + '/#/settings')
   const toggle = page.getByRole('switch', { name: extra.hongguoExperimentalSetting })
   await expect(toggle).toBeVisible()
   await expect(toggle).not.toBeChecked()
@@ -1718,10 +1728,10 @@ test('phone settings enables the Hongguo full-episode experiment and the detail 
 
   await page.evaluate((videoOrigin: string) => {
     const api = window.lumi.hongguo!
-    api.detail = async () => ({ id: '123456', title: '红果实验剧', cover: '', intro: '', tags: [], episodes: 3, freeEpisodes: 0, rating: 0, previews: [] })
+    api.detail = async () => ({ id: '123456', title: '红果实验剧', cover: '', intro: '竖屏短剧', tags: [], episodes: 3, freeEpisodes: 0, rating: 0, previews: [] })
     api.episodes = async () => [
       { number: 1, id: 'ep-1', playable: true },
-      { number: 2, id: 'ep-2', playable: false },
+      { number: 2, id: 'ep-2', playable: true },
       { number: 3, id: 'ep-3', playable: true },
     ]
     api.play = async (_id: string, episode: number) => {
@@ -1731,21 +1741,61 @@ test('phone settings enables the Hongguo full-episode experiment and the detail 
     ;(window as unknown as { __playedNumbers: number[] }).__playedNumbers = []
   }, host.origin)
 
+  // 红果列表页和频道页是同一套手机布局：顶栏带红果 tab，分类是横向 chips，没有桌面页头。
+  await page.evaluate(() => { location.hash = '#/hongguo' })
+  await expect(page.locator('.topbar__tabs').getByRole('link', { name: extra.navHongguo })).toHaveAttribute('aria-current', 'page')
+  await expect(page.locator('.hongguo__kinds .chip')).toHaveCount(3)
+  await expect(page.locator('.hongguo__kinds .chip').first()).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.page__title')).toHaveCount(0)
+
   await page.evaluate(() => { location.hash = '#/hongguo/123456' })
-  await expect(page.getByRole('heading', { name: extra.hongguoExperimentalEpisodes })).toBeVisible()
+  await expect(page.locator('.mobile-watch .watch-head__title')).toHaveText('红果实验剧')
+  await expect(page.getByRole('heading', { name: '选集' })).toBeVisible()
   await page.getByRole('button', { name: /播放第 1 集/ }).click()
   await expect(page.locator('.hongguo__video')).toHaveAttribute('src', /episode\.mp4$/)
   expect(await page.evaluate(() => (window as unknown as { __playedNumbers: number[] }).__playedNumbers)).toEqual([1])
 
-  // 手机上的全屏同样是窗口级全屏：视频要铺满视口，而不只是 42vh 的小框。
+  // 播放中也能选集：浮层上的「选集」打开和主播放器同一套的选集面板。
+  await page.getByRole('button', { name: '选集' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: '2', exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __playedNumbers: number[] }).__playedNumbers)).toEqual([1, 2])
+
+  // 横向视频：全屏仍是横屏（给原生端带 orientation 提示），视频铺满视口。
   await page.getByRole('button', { name: /^全屏/ }).click()
-  await expect(page.locator('.hongguo__video')).toHaveClass(/hongguo__video--expanded/)
+  await expect(page.locator('.mobile-watch')).toHaveAttribute('data-fullscreen', '')
+  await expect.poll(() => native).toEqual([{ enabled: true, orientation: 'landscape' }])
   const box = await page.evaluate(() => {
     const rect = document.querySelector('.hongguo__video')!.getBoundingClientRect()
     return { w: Math.round(rect.width), h: Math.round(rect.height), iw: innerWidth, ih: innerHeight }
   })
   expect(Math.abs(box.w - box.iw)).toBeLessThanOrEqual(2)
   expect(Math.abs(box.h - box.ih)).toBeLessThanOrEqual(2)
-  await page.keyboard.press('Escape')
-  await expect(page.locator('.hongguo__video')).not.toHaveClass(/hongguo__video--expanded/)
+
+  // 全屏里同样能选集；选完面板关掉，播放继续。
+  await page.getByRole('button', { name: '选集' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: '3', exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __playedNumbers: number[] }).__playedNumbers)).toEqual([1, 2, 3])
+
+  await page.getByRole('button', { name: '退出全屏' }).click()
+  await expect(page.locator('.mobile-watch')).not.toHaveAttribute('data-fullscreen', '')
+  await expect.poll(() => native).toEqual([{ enabled: true, orientation: 'landscape' }, { enabled: false }])
+
+  // 竖屏视频：舞台按视频比例变竖，全屏带 portrait 提示。
+  await page.evaluate((videoOrigin: string) => {
+    window.lumi.hongguo!.play = async () => ({ url: videoOrigin + '/portrait.mp4', duration: 30, definition: '720p' })
+  }, host.origin)
+  await page.locator('.mobile-watch__body .eps .ep').first().click()
+  await page.waitForFunction(() => document.querySelector('video')?.videoWidth === 90)
+  await expect.poll(() => page.evaluate(() => {
+    const rect = document.querySelector('.hongguo-watch__player')!.getBoundingClientRect()
+    return rect.height > rect.width
+  })).toBe(true)
+  await page.getByRole('button', { name: /^全屏/ }).click()
+  await expect.poll(() => native).toEqual([{ enabled: true, orientation: 'landscape' }, { enabled: false }, { enabled: true, orientation: 'portrait' }])
+  await page.getByRole('button', { name: '退出全屏' }).click()
+  await expect(page.locator('.mobile-watch')).not.toHaveAttribute('data-fullscreen', '')
 })

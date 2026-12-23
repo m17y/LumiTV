@@ -586,3 +586,94 @@
   }
 }
 
+
+
+@layer components {
+  /* ── 红果：手机/平板沿用「上播放器、下信息」的观看页 ── */
+  .hongguo-watch .mobile-watch__player {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  .app[data-mobile] .hongguo__video--watch {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    margin: 0;
+    border-radius: 0;
+    object-fit: contain;
+  }
+
+  .hongguo-watch__overlay {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 4;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: 8px max(10px, var(--sar)) 0 max(10px, var(--sal));
+    pointer-events: none;
+  }
+
+  .hongguo-watch__overlay-end {
+    display: flex;
+    gap: 6px;
+  }
+
+  .hongguo-watch__button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 32px;
+    padding: 0 11px;
+    border: 0;
+    border-radius: var(--r-full);
+    color: #fff;
+    background: rgb(0 0 0 / 0.55);
+    backdrop-filter: blur(10px);
+    font-size: var(--fs-13);
+    font-weight: var(--fw-medium);
+    line-height: 1;
+    pointer-events: auto;
+  }
+
+  .hongguo-watch__button:hover {
+    color: #fff;
+    background: rgb(0 0 0 / 0.75);
+  }
+
+  .hongguo-watch__button.icon-btn {
+    width: 32px;
+    padding: 0;
+  }
+
+  .hongguo-watch__status {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+    align-items: center;
+    justify-content: center;
+    padding: var(--sp-4);
+    color: var(--c-text-2);
+    font-size: var(--fs-13);
+    text-align: center;
+  }
+
+  .hongguo-watch__note {
+    margin: var(--sp-4) 0 0;
+    padding-inline: var(--gutter);
+  }
+
+  .hongguo__sheet-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 199;
+    background: rgb(0 0 0 / 0.45);
+  }
+}
+

@@ -2170,4 +2170,34 @@
     border-left: 1px solid var(--c-line-2);
     border-radius: var(--r-lg) 0 0 var(--r-lg);
   }
+
+  /* ── 红果观看页：竖屏短剧用竖向舞台，横屏视频维持 16:9；全屏沿用窗口级全屏 ── */
+  .app[data-mobile][data-form-factor='phone'] .hongguo-watch .mobile-watch__player {
+    width: min(100%, calc(60vh * var(--hg-aspect, 1.7778)));
+    width: min(100%, calc(60svh * var(--hg-aspect, 1.7778)));
+    height: auto;
+    margin-inline: auto;
+    aspect-ratio: var(--hg-aspect, 1.7778);
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .hongguo-watch[data-fullscreen] .mobile-watch__player {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+  }
+
+  .app[data-mobile][data-form-factor='phone'] .hongguo-watch[data-fullscreen] .hongguo-watch__overlay {
+    padding-top: calc(var(--sat) + 8px);
+  }
+
+  @media (max-width: 900px), (orientation: portrait) {
+    .app[data-mobile][data-form-factor='tablet'] .hongguo-watch .mobile-watch__player {
+      width: min(100%, calc(70vh * var(--hg-aspect, 1.7778)));
+      width: min(100%, calc(70svh * var(--hg-aspect, 1.7778)));
+      height: auto;
+      margin-inline: auto;
+      aspect-ratio: var(--hg-aspect, 1.7778);
+    }
+  }
+
 }

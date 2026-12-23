@@ -50,6 +50,7 @@ class MainActivity : Activity() {
     private var customView: View? = null
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
     private var webFullscreen = false
+    private var webFullscreenOrientation: String? = null
     private var orientationBeforeFullscreen: Int? = null
     private var lastInsetsCss: String = ""
     private var backInvokedCallback: Any? = null
@@ -378,6 +379,7 @@ class MainActivity : Activity() {
         when (action.name) {
             "fullscreen" -> {
                 webFullscreen = action.payload.get("enabled")?.asBoolean ?: false
+                webFullscreenOrientation = if (webFullscreen) action.payload.get("orientation")?.asString else null
                 updateFullscreenMode()
             }
             "open-url" -> {
@@ -477,21 +479,31 @@ class MainActivity : Activity() {
     private fun updateFullscreenMode() {
         val enabled = webFullscreen || customView != null
         val previousOrientation = orientationBeforeFullscreen
-        if (enabled == (previousOrientation != null)) return
-
         val controller = WindowInsetsControllerCompat(window, window.decorView)
-        if (enabled) {
+
+        if (enabled && previousOrientation == null) {
             orientationBeforeFullscreen = requestedOrientation
-            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE
             controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             controller.hide(WindowInsetsCompat.Type.systemBars())
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        } else if (previousOrientation != null) {
+        } else if (!enabled && previousOrientation != null) {
             orientationBeforeFullscreen = null
             requestedOrientation = previousOrientation
             controller.show(WindowInsetsCompat.Type.systemBars())
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            webFullscreenOrientation = null
+            return
         }
+        if (!enabled) return
+
+        // 全屏默认横屏（和主播放器一样）。红果竖屏短剧会带 orientation=portrait，
+        // 这时锁到竖屏，退出时再还原进入全屏前拿到的方向。
+        val target = when (if (webFullscreen) webFullscreenOrientation else null) {
+            "portrait" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            "landscape" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            else -> ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE
+        }
+        if (requestedOrientation != target) requestedOrientation = target
     }
 
     private fun openExternalUrl(url: String) {

@@ -224,8 +224,8 @@ function SearchBox({ currentQuery, routeKey, onOpenChange, phoneRootTab }: { cur
 
 function Topbar({ path, query, routeKey, scrolled, hidden, formFactor, onSearchOpenChange }: { path: string; query: string; routeKey: string; scrolled: boolean; hidden: boolean; formFactor: FormFactor; onSearchOpenChange(open: boolean): void }) {
   const isPhone = formFactor === 'phone'
-  const showPhoneTabs = isPhone && (path === '/' || path.startsWith('/channel/'))
-  const isRootTab = path === '/' || path.startsWith('/channel/') || (formFactor !== 'desktop' && (path === '/me' || path === '/me/favorites' || path === '/me/history' || path === '/settings'))
+  const showPhoneTabs = isPhone && (path === '/' || path.startsWith('/channel/') || path.startsWith('/hongguo'))
+  const isRootTab = path === '/' || path.startsWith('/channel/') || (formFactor !== 'desktop' && (path.startsWith('/hongguo') || path === '/me' || path === '/me/favorites' || path === '/me/history' || path === '/settings'))
   const nav = useRef<HTMLElement>(null)
   const indicator = useRef<HTMLSpanElement>(null)
   useLayoutEffect(() => {
@@ -250,8 +250,8 @@ function Topbar({ path, query, routeKey, scrolled, hidden, formFactor, onSearchO
     </header>
   }
   if (formFactor === 'tablet') {
-    const hasCategories = path === '/' || path.startsWith('/channel/')
-    const heading = path === '/' ? extra.navRecommend : path.startsWith('/channel/') ? extra.navChannels : path.startsWith('/live') ? extra.liveTitle : path.startsWith('/me') ? t.nav.me : path === '/settings' ? t.nav.settings : t.search.label
+    const hasCategories = path === '/' || path.startsWith('/channel/') || path.startsWith('/hongguo')
+    const heading = path === '/' ? extra.navRecommend : path.startsWith('/channel/') ? extra.navChannels : path.startsWith('/hongguo') ? extra.navHongguo : path.startsWith('/live') ? extra.liveTitle : path.startsWith('/me') ? t.nav.me : path === '/settings' ? t.nav.settings : t.search.label
     return <header className="topbar tablet-topbar" inert={hidden} data-scrolled={dataAttr(scrolled)} data-topbar-hidden={dataAttr(hidden)}>
       <div className="tablet-topbar__row">
         {!isRootTab && <IconButton name="arrow-left" label={t.action.back} onClick={() => back()} />}
@@ -399,7 +399,7 @@ function AppContent() {
   const playing = route.path.match(/^\/play\/([^/]+)(?:\/(\d+))?$/)
   const detailing = route.path.match(/^\/detail\/([^/]+)$/)
   const hongguoing = route.path.match(/^\/hongguo\/(\d{6,})$/)
-  const mobileWatch = mobile && Boolean(playing || detailing)
+  const mobileWatch = mobile && Boolean(playing || detailing || hongguoing)
   const [phoneSearchOpen, setPhoneSearchOpen] = useState(false)
   const phoneSearchActive = isPhone && (phoneSearchOpen || route.path === '/search')
   const showBottomNav = !playing && !mobileWatch && isPhone && !phoneSearchActive
@@ -457,10 +457,13 @@ function AppContent() {
   if (user.error) page = <RecoveryPage error={user.error} />
   else if (!user.ready) page = <main className="page"><Spinner /></main>
   else if (mobileWatch) {
-    const watchId = playing ? playing[1] : detailing![1]
-    const watchEpisode = playing ? (Number(playing[2]) || 0) : 0
-    const watchKey = playing ? (route.query.get('issue') ?? undefined) : undefined
-    page = <MobileWatchPage key={watchId} id={watchId} initialEpisode={watchEpisode} initialKey={watchKey} startFullscreen={Boolean(playing)} />
+    if (hongguoing) page = <HongguoDetailPage id={hongguoing[1]} key={route.path} />
+    else {
+      const watchId = playing ? playing[1] : detailing![1]
+      const watchEpisode = playing ? (Number(playing[2]) || 0) : 0
+      const watchKey = playing ? (route.query.get('issue') ?? undefined) : undefined
+      page = <MobileWatchPage key={watchId} id={watchId} initialEpisode={watchEpisode} initialKey={watchKey} startFullscreen={Boolean(playing)} />
+    }
   }
   else if (playing) page = <Suspense fallback={<main className="player" aria-busy="true" data-waiting="">
     <header className="player__top"><IconButton name="arrow-left" className="icon-btn--lg" label={t.action.back} onClick={() => back('/detail/' + playing[1])} /></header>

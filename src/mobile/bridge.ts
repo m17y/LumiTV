@@ -80,6 +80,8 @@ export async function installMobileBridge(): Promise<LumiBridge> {
   let windowState: WindowState = { maximized: false, fullscreen: false }
   let fullscreenRequest = Promise.resolve()
   let appliedFullscreen = false
+  let appliedOrientation: 'portrait' | 'landscape' | null = null
+  let fullscreenOrientation: 'portrait' | 'landscape' | null = null
   let fullscreenGeneration = 0
 
   const emitWindowState = () => {
@@ -205,16 +207,20 @@ export async function installMobileBridge(): Promise<LumiBridge> {
       minimize: async () => {},
       maximize: async () => {},
       close: async () => {},
-      fullscreen: value => {
-        if (windowState.fullscreen === value) return fullscreenRequest
+      fullscreen: (value, orientation) => {
+        const requestedOrientation = value ? orientation ?? null : null
+        if (windowState.fullscreen === value && fullscreenOrientation === requestedOrientation) return fullscreenRequest
         const generation = ++fullscreenGeneration
         windowState = { ...windowState, fullscreen: value }
+        fullscreenOrientation = requestedOrientation
         fullscreenRequest = fullscreenRequest.catch(() => {}).then(async () => {
-          await nativeAction('fullscreen', { enabled: value })
+          await nativeAction('fullscreen', requestedOrientation ? { enabled: value, orientation: requestedOrientation } : { enabled: value })
           appliedFullscreen = value
+          appliedOrientation = requestedOrientation
         }).catch(error => {
           if (generation === fullscreenGeneration) {
             windowState = { ...windowState, fullscreen: appliedFullscreen }
+            fullscreenOrientation = appliedOrientation
             emitWindowState()
           }
           throw error

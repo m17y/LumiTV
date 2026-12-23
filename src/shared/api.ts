@@ -190,7 +190,8 @@ export interface LumiBridge {
     minimize(): Promise<void>
     maximize(): Promise<void>
     close(): Promise<void>
-    fullscreen(value: boolean): Promise<void>
+    /** 手机/平板：第二个参数决定全屏后锁竖屏还是横屏；不传按各端原有默认。 */
+    fullscreen(value: boolean, orientation?: 'portrait' | 'landscape'): Promise<void>
     getState(): Promise<WindowState>
     subscribe(listener: (state: WindowState) => void): () => void
   }
