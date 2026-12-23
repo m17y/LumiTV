@@ -1784,7 +1784,7 @@ test('phone settings enables the Hongguo full-episode experiment and the detail 
   await expect(page.locator('.mobile-watch')).not.toHaveAttribute('data-fullscreen', '')
   await expect.poll(() => native).toEqual([{ enabled: true, orientation: 'landscape' }, { enabled: false }])
 
-  // 竖屏视频：舞台按视频比例变竖，全屏带 portrait 提示。
+  // 竖屏视频：舞台仍是普通播放页的 16:9（画面在黑边里居中），全屏带 portrait 提示。
   await page.evaluate((videoOrigin: string) => {
     window.lumi.hongguo!.play = async () => ({ url: videoOrigin + '/portrait.mp4', duration: 30, definition: '720p' })
   }, host.origin)
@@ -1792,7 +1792,7 @@ test('phone settings enables the Hongguo full-episode experiment and the detail 
   await page.waitForFunction(() => document.querySelector('video')?.videoWidth === 90)
   await expect.poll(() => page.evaluate(() => {
     const rect = document.querySelector('.hongguo-watch__player')!.getBoundingClientRect()
-    return rect.height > rect.width
+    return Math.abs(rect.width / rect.height - 16 / 9) < 0.05 && Math.abs(rect.width - innerWidth) <= 2
   })).toBe(true)
   await page.getByRole('button', { name: /^全屏/ }).click()
   await expect.poll(() => native).toEqual([{ enabled: true, orientation: 'landscape' }, { enabled: false }, { enabled: true, orientation: 'portrait' }])

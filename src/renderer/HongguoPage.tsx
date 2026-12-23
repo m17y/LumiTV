@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Dialog } from '@base-ui/react/dialog'
 import type { HongguoDetail, HongguoEpisode, HongguoList, HongguoPlayback, HongguoSeries } from '../shared/api'
 import { HONGGUO_KINDS } from '../shared/hongguo'
@@ -242,14 +242,15 @@ function HongguoMobilePlayer({ detail, autoNext }: { detail: HongguoDetail; auto
   const { episodes, error, retry, current, rangeFrom, setRangeFrom, playback, preparing, playError, play } = useHongguoExperiment(detail)
   const { expanded, setFullscreen } = useWindowFullscreen()
   const [sheetOpen, setSheetOpen] = useState(false)
-  const [aspect, setAspect] = useState(16 / 9)
   const videoRef = useRef<HTMLVideoElement>(null)
 
+  // 普通播放页的舞台始终是 16:9（竖屏片源在黑边里居中）。红果沿用同一套格式，
+  // 只有全屏时按视频方向锁竖/横屏。
   const requestFullscreen = useCallback((value: boolean) => {
     const video = videoRef.current
-    const ratio = video && video.videoWidth > 0 && video.videoHeight > 0 ? video.videoWidth / video.videoHeight : aspect
+    const ratio = video && video.videoWidth > 0 && video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 16 / 9
     setFullscreen(value, value ? (ratio >= 1 ? 'landscape' : 'portrait') : undefined)
-  }, [aspect, setFullscreen])
+  }, [setFullscreen])
 
   useEffect(() => {
     if (!expanded) return
@@ -282,13 +283,9 @@ function HongguoMobilePlayer({ detail, autoNext }: { detail: HongguoDetail; auto
   return <Dialog.Root open={sheetOpen} onOpenChange={setSheetOpen}>
     <main className="mobile-watch hongguo-watch" data-fullscreen={dataAttr(expanded)}>
       <div className="mobile-watch__stage">
-        <div className="mobile-watch__player hongguo-watch__player" style={{ '--hg-aspect': aspect } as CSSProperties}>
+        <div className="mobile-watch__player hongguo-watch__player">
           {playback
             ? <video ref={videoRef} key={playback.url} className="hongguo__video hongguo__video--watch" src={playback.url} controls controlsList="nofullscreen" autoPlay playsInline
-              onLoadedMetadata={event => {
-                const video = event.currentTarget
-                if (video.videoWidth > 0 && video.videoHeight > 0) setAspect(video.videoWidth / video.videoHeight)
-              }}
               onEnded={() => { if (autoNext && next) play(next.number) }} />
             : preparing
               ? <div className="hongguo-watch__status" role="status"><span className="spinner" aria-hidden="true" /><span>{extra.hongguoExperimentalPreparing}</span></div>
