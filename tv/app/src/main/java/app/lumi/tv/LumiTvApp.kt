@@ -14,6 +14,7 @@ import android.util.Log
 import android.webkit.WebView
 import app.lumi.tv.data.DoubanDataSource
 import app.lumi.tv.data.TitleSearchIndex
+import app.lumi.tv.hongguo.HongguoService
 import app.lumi.tv.image.ImageLoader
 import app.lumi.tv.net.AddressFamily
 import app.lumi.tv.net.PublicNetwork
@@ -56,6 +57,8 @@ class LumiTvApp : Application() {
     lateinit var images: ImageLoader
         private set
     lateinit var tvBox: TvBoxManager
+        private set
+    lateinit var hongguo: HongguoService
         private set
 
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -127,6 +130,7 @@ class LumiTvApp : Application() {
             }
         }
         images = ImageLoader(this)
+        hongguo = HongguoService(this) { userStore.get().settings.hongguoExperimental }
         watchPhoneManagementNetwork()
     }
 

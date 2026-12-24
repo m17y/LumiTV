@@ -256,6 +256,29 @@ object Copy {
         const val RANK_ANIME = "动漫榜"
     }
 
+    object Hongguo {
+        const val NAV = "红果"
+        const val TITLE = "红果短剧"
+        const val LOADING = "正在读取红果的目录…"
+        const val EMPTY = "红果这一页没有内容，稍后再试。"
+        const val LOAD_MORE = "再看一页"
+        const val PREVIEW = "试看"
+        const val NO_PREVIEW = "这部剧没有放出试看片段。"
+        const val EXPERIMENTAL_SECTION = "实验功能"
+        const val EXPERIMENTAL_SETTING = "红果实验：播全集"
+        const val EXPERIMENTAL_HINT = "实验功能。走红果 App 的签名接口取流，在本机解密后播放；接口可能随时失效。"
+        const val EXPERIMENTAL_EPISODES = "全部剧集（实验）"
+        const val EXPERIMENTAL_LOADING = "正在读取红果的分集…"
+        const val EXPERIMENTAL_PREPARING = "正在取流并解密这一集…"
+        const val EXPERIMENTAL_OFF = "红果实验播放没有开启（设置 → 红果实验）。"
+        const val EPISODE_MISSING = "没有这一集。"
+        const val EPISODE_BLOCKED = "这一集被红果禁播了。"
+        const val PLAYBACK_UNAVAILABLE = "红果这一集取不到流，稍后再试。"
+        const val PLAYBACK_FAILED = "这一集没解开：红果的加密格式变了，或者网络断了。"
+        const val EPISODES = "共 {n} 集"
+        const val FREE_EPISODES = "可试看 {n} 集"
+    }
+
     fun errorText(error: Throwable?): String {
         if (error is DataError) {
             return when (error.code) {

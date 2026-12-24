@@ -101,6 +101,11 @@ describe('红果实验清晰度选择', () => {
     expect(pickStream([streams[5]!] as never, '720P')).toBeUndefined()
     expect(pickStream([stream(1080, { url: undefined })] as never, '720P')).toBeUndefined()
   })
+
+  it('竖屏流的 height 是像素高，优先按 definition 的档位选', () => {
+    const portrait = [stream(640, { definition: '360p' }), stream(1280, { definition: '720p' })]
+    expect(pickStream(portrait as never, '720P')?.definition).toBe('720p')
+  })
 })
 
 describe('红果实验设置与本地文件播放', () => {

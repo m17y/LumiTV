@@ -182,7 +182,12 @@ const HONGGUO_TARGET_HEIGHT: Record<Quality, number> = { '4K': 2160, '1080P': 10
 
 /** 从一组流里挑一档：先找不超过目标高度里最高的一档，没有就取最低的。只要普通 MP4。 */
 export function pickHongguoStream<T extends { url?: string; hls?: boolean; dash?: boolean; height?: number; definition?: string }>(streams: T[], quality: Quality): T | undefined {
-  const heightOf = (stream: T) => stream.height ?? Number((stream.definition ?? '').replace(/p$/i, '')) ?? 0
+  // 红果的 definition 是「360p」这种档位；竖屏流的 height 是像素高（360p 常是 640），
+  // 跟设置里的清晰度不是一个量纲，所以先看 definition，再退到 height。
+  const heightOf = (stream: T) => {
+    const label = Number((stream.definition ?? '').replace(/p$/i, ''))
+    return Number.isFinite(label) && label > 0 ? label : stream.height ?? 0
+  }
   const candidates = streams.filter(stream => Boolean(stream.url) && !stream.hls && !stream.dash)
   if (!candidates.length) return undefined
   const sorted = [...candidates].sort((a, b) => heightOf(a) - heightOf(b))

@@ -138,6 +138,7 @@ class UserStore(private val file: File) {
                         speed = speed,
                         volume = vol,
                         muted = action.muted ?: cur.muted,
+                        hongguoExperimental = action.hongguoExperimental ?: cur.hongguoExperimental,
                     )
                 )
             }
@@ -180,7 +181,8 @@ class UserStore(private val file: File) {
             val speed = (m["speed"] as? Number)?.toDouble()?.takeIf { it in Constants.SPEEDS } ?: d.speed
             val volume = (m["volume"] as? Number)?.toDouble()?.takeIf { it.isFinite() && it in 0.0..1.0 } ?: d.volume
             val muted = (m["muted"] as? Boolean) ?: d.muted
-            return Settings(autoNext, skipIntro, quality, speed, volume, muted)
+            val hongguoExperimental = (m["hongguoExperimental"] as? Boolean) ?: d.hongguoExperimental
+            return Settings(autoNext, skipIntro, quality, speed, volume, muted, hongguoExperimental)
         }
 
         fun serialize(state: UserState): String {
@@ -203,6 +205,7 @@ class UserStore(private val file: File) {
                     "speed" to state.settings.speed,
                     "volume" to state.settings.volume,
                     "muted" to state.settings.muted,
+                    "hongguoExperimental" to state.settings.hongguoExperimental,
                 ),
             )
             return Json.stringify(root)

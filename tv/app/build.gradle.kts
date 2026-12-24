@@ -35,6 +35,14 @@ abstract class CopyBundledAssets : DefaultTask() {
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val scriptRuntime: DirectoryProperty
 
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val hongguoWasm: RegularFileProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val hongguoWasmExec: RegularFileProperty
+
     @get:OutputDirectory
     abstract val outputDirectory: DirectoryProperty
 
@@ -45,6 +53,8 @@ abstract class CopyBundledAssets : DefaultTask() {
             from(sourceRules)
             from(liveSources)
             from(scriptRuntime) { into("tvbox-js") }
+            from(hongguoWasm) { into("hongguo"); rename { "hongguo.wasm.gz" } }
+            from(hongguoWasmExec) { into("hongguo") }
             into(outputDirectory)
         }
     }
@@ -54,6 +64,8 @@ val bundledAssets = tasks.register<CopyBundledAssets>("copyBundledAssets") {
     sourceRules.set(rootProject.file("../resources/play-sources.json"))
     liveSources.set(rootProject.file("../resources/live-sources.json"))
     scriptRuntime.set(rootProject.file("../dist-tvbox"))
+    hongguoWasm.set(rootProject.file("../src/main/hongguo/hongguo.wasm.gz"))
+    hongguoWasmExec.set(rootProject.file("../src/main/hongguo/wasm-exec.js"))
     documents.from(rootProject.files(
         "../LICENSE",
         "../THIRD_PARTY_NOTICES.md",

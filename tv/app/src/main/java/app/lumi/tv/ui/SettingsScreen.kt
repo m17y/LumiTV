@@ -58,6 +58,7 @@ class SettingsScreen(ctx: Context, nav: Navigator) : Screen(ctx, nav) {
 
     private lateinit var autoNextSwitch: SwitchView
     private lateinit var skipIntroSwitch: SwitchView
+    private lateinit var hongguoSwitch: SwitchView
     private lateinit var qualityValueTv: TextView
     private lateinit var speedValueTv: TextView
     private lateinit var tvBoxValueTv: TextView
@@ -116,6 +117,7 @@ class SettingsScreen(ctx: Context, nav: Navigator) : Screen(ctx, nav) {
             nav.saveUser({ StateAction.UpdateSettings(skipIntro = !it.settings.skipIntro) }) { syncValues() }
         })
 
+
         qualityValueTv = Theme.label(ctx, s.quality.label, sp = 14f, color = Theme.PAPER_70, bold = true)
         col.addView(rowShell(Copy.SettingsCopy.QUALITY, trailing = qualityValueTv) {
             nav.saveUser({
@@ -132,6 +134,17 @@ class SettingsScreen(ctx: Context, nav: Navigator) : Screen(ctx, nav) {
             }) { syncValues() }
         })
 
+        col.addView(sectionLabel(Copy.Hongguo.EXPERIMENTAL_SECTION))
+        hongguoSwitch = SwitchView(ctx, s.hongguoExperimental)
+        col.addView(rowShell(Copy.Hongguo.EXPERIMENTAL_SETTING, trailing = hongguoSwitch) {
+            nav.saveUser({ StateAction.UpdateSettings(hongguoExperimental = !it.settings.hongguoExperimental) }) { syncValues() }
+        })
+        col.addView(Theme.label(ctx, Copy.Hongguo.EXPERIMENTAL_HINT, sp = 12.5f, color = Theme.PAPER_52, maxLines = 0).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = Theme.dp(ctx, 10)
+            }
+            setPadding(Theme.dp(ctx, 20), 0, Theme.dp(ctx, 20), 0)
+        })
         col.addView(sectionLabel("线路与账号"))
         tvBoxValueTv = Theme.label(ctx, "未配置", sp = 14f, color = Theme.BAMBOO_400, bold = true, maxLines = 1)
         col.addView(rowShell("线路与直播", trailing = tvBoxValueTv) {
@@ -241,6 +254,7 @@ class SettingsScreen(ctx: Context, nav: Navigator) : Screen(ctx, nav) {
         val s = nav.app.userStore.get().settings
         autoNextSwitch.setChecked(s.autoNext)
         skipIntroSwitch.setChecked(s.skipIntro)
+        hongguoSwitch.setChecked(s.hongguoExperimental)
         qualityValueTv.text = s.quality.label
         speedValueTv.text = Rules.speedLabel(s.speed)
         tvBoxValueTv.text = "管理"

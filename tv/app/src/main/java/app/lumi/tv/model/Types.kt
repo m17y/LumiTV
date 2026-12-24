@@ -167,6 +167,7 @@ data class Settings(
     val speed: Double = 1.0,
     val volume: Double = 0.8,
     val muted: Boolean = false,
+    val hongguoExperimental: Boolean = false,
 )
 
 data class UserState(
@@ -212,6 +213,7 @@ sealed class StateAction {
         val speed: Double? = null,
         val volume: Double? = null,
         val muted: Boolean? = null,
+        val hongguoExperimental: Boolean? = null,
     ) : StateAction()
 }
 

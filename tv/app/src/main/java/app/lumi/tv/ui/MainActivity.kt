@@ -157,12 +157,14 @@ class MainActivity : Activity(), Navigator {
                 i == 0 && type != null -> replaceRoot(key) { ChannelScreen(this, this, type, saved = route) }
                 i == 0 && key == "home" -> replaceRoot(key) { HomeScreen(this, this, route) }
                 i == 0 && key == "me" -> replaceRoot(key) { MeScreen(this, this, route.getString("tab")) }
+                i == 0 && key == "hongguo" -> replaceRoot(key) { HongguoScreen(this, this, route) }
                 i == 0 && key == "live" -> {
                     if (app.tvBox.liveStore.get().sources.none { it.enabled && it.channelCount > 0 }) return false
                     replaceRoot("live") { LiveScreen(this, this, route) }
                 }
                 i == 0 -> return false
                 key == "detail" -> pushScreen(DetailScreen(this, this, route.getString("id") ?: break, route))
+                key == "hongguodetail" -> pushScreen(HongguoDetailScreen(this, this, route.getString("seriesId") ?: break, route))
                 key == "person" -> openPerson(route.getString("id") ?: break, route.getString("name"), route.getString("photo"))
                 key == "search" -> pushScreen(SearchScreen(this, this, route))
                 key == "settings" -> openSettings()
@@ -176,6 +178,10 @@ class MainActivity : Activity(), Navigator {
                 key == "liveplayer" -> {
                     if (app.tvBox.liveStore.get().sources.none { it.enabled && it.channelCount > 0 }) break
                     pushScreen(LivePlayerScreen(this, this, route.getString("channelId"), route))
+                    break
+                }
+                key == "hongguoplayer" -> {
+                    pushScreen(HongguoPlayerScreen(this, this, route.getString("seriesId") ?: break, route.getInt("episode", 1), route.getString("previewUrl"), route))
                     break
                 }
                 else -> break
@@ -334,6 +340,7 @@ class MainActivity : Activity(), Navigator {
         addTab("variety", Copy.Nav.VARIETY) { openChannel(MediaType.VARIETY) }
         addTab("anime", Copy.Nav.ANIME) { openChannel(MediaType.ANIME) }
         addTab("doc", Copy.Nav.DOC) { openChannel(MediaType.DOC) }
+        addTab("hongguo", Copy.Hongguo.NAV) { openHongguo() }
         addTab("live", Copy.Nav.LIVE) { openLive() }
         addTab("me", Copy.Nav.ME, last = true) { openMe() }
         bar.addView(navDock)
@@ -485,6 +492,22 @@ class MainActivity : Activity(), Navigator {
     override fun openDetail(id: String) {
         if (app.userStore.recovery().needed) { openRecovery(); return }
         pushScreen(DetailScreen(this, this, id))
+    }
+
+    override fun openHongguo() {
+        if (app.userStore.recovery().needed) { openRecovery(); return }
+        replaceRoot("hongguo") { HongguoScreen(this, this) }
+    }
+
+    override fun openHongguoDetail(seriesId: String) {
+        if (app.userStore.recovery().needed) { openRecovery(); return }
+        if (stack.lastOrNull() is HongguoDetailScreen) return
+        pushScreen(HongguoDetailScreen(this, this, seriesId))
+    }
+
+    override fun openHongguoPlayer(seriesId: String, episode: Int, previewUrl: String?) {
+        if (app.userStore.recovery().needed) { openRecovery(); return }
+        pushScreen(HongguoPlayerScreen(this, this, seriesId, episode, previewUrl))
     }
 
     override fun openPerson(id: String, nameHint: String?, photoHint: String?) {
