@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type TouchEvent } from 'react'
 import { Dialog } from '@base-ui/react/dialog'
 import type { HongguoDetail, HongguoEpisode, HongguoList, HongguoPlayback, HongguoSeries } from '../shared/api'
 import { HONGGUO_KINDS } from '../shared/hongguo'
@@ -239,6 +239,32 @@ function ExperimentalPlayer({ detail, autoNext }: { detail: HongguoDetail; autoN
   </section>
 }
 
+/** 手机 / 平板上的红果观看页：在画面上滑一下换集（上滑下一集，下滑上一集）。 */
+function useEpisodeSwipe(onPrevious?: () => void, onNext?: () => void) {
+  const swipe = useRef<{ x: number; y: number; at: number } | null>(null)
+  const onTouchStart = (event: TouchEvent<HTMLDivElement>) => {
+    if (event.touches.length !== 1) { swipe.current = null; return }
+    const target = event.target as Element | null
+    if (target?.closest('button, a, input, .seek, .player__bottom, .hongguo-watch__overlay')) { swipe.current = null; return }
+    const touch = event.touches[0]!
+    swipe.current = { x: touch.clientX, y: touch.clientY, at: Date.now() }
+  }
+  const onTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
+    const start = swipe.current
+    swipe.current = null
+    if (!start) return
+    const touch = event.changedTouches[0]
+    if (!touch) return
+    const dx = touch.clientX - start.x
+    const dy = touch.clientY - start.y
+    if (Math.abs(dy) < 48 || Math.abs(dy) < Math.abs(dx) * 1.25) return
+    if (Date.now() - start.at > 900) return
+    if (dy < 0) onNext?.()
+    else onPrevious?.()
+  }
+  return { onTouchStart, onTouchEnd, onTouchCancel: () => { swipe.current = null } }
+}
+
 /** 手机/平板：和普通条目一样，上面是播放器，下面滚动标题、简介与选集。 */
 function HongguoMobilePlayer({ detail, autoNext }: { detail: HongguoDetail; autoNext: boolean }) {
   const { episodes, error, retry, current, rangeFrom, setRangeFrom, playback, preparing, playError, play } = useHongguoExperiment(detail)
@@ -297,6 +323,12 @@ function HongguoMobilePlayer({ detail, autoNext }: { detail: HongguoDetail; auto
     return registerBackHandler(() => { setSheetOpen(false); return true })
   }, [sheetOpen])
 
+  const episodeList = episodes ?? []
+  const currentIndex = episodeList.findIndex(entry => entry.number === current)
+  const next = currentIndex >= 0 ? episodeList.slice(currentIndex + 1).find(entry => entry.playable) : undefined
+  const previous = currentIndex > 0 ? episodeList.slice(0, currentIndex).reverse().find(entry => entry.playable) : undefined
+  const swipeHandlers = useEpisodeSwipe(previous ? () => play(previous.number) : undefined, next ? () => play(next.number) : undefined)
+
   if (error) return <main className="mobile-watch hongguo-watch">
     <div className="mobile-watch__stage"><div className="mobile-watch__player hongguo-watch__player">
       <div className="hongguo-watch__overlay"><IconButton name="arrow-left" className="hongguo-watch__button" label={t.action.back} onClick={() => go('/hongguo')} /></div>
@@ -312,13 +344,12 @@ function HongguoMobilePlayer({ detail, autoNext }: { detail: HongguoDetail; auto
 
   const ranges = pagedEpisodeRanges(episodes.length, 50)
   const visible = episodes.slice(rangeFrom - 1, rangeFrom - 1 + 50)
-  const next = episodes.find(entry => entry.number === current + 1 && entry.playable)
   const episodeButtons = (pick: (number: number) => void) => visible.map(entry => <button key={entry.number} className="ep" disabled={!entry.playable} aria-current={entry.number === current ? 'true' : undefined} data-current={dataAttr(entry.number === current)} onClick={() => pick(entry.number)}>{entry.number}</button>)
 
   return <Dialog.Root open={sheetOpen} onOpenChange={setSheetOpen}>
     <main className="mobile-watch hongguo-watch" data-fullscreen={dataAttr(expanded)}>
       <div className="mobile-watch__stage">
-        <div className="mobile-watch__player hongguo-watch__player player" data-embedded={dataAttr(true)} data-mini={dataAttr(!expanded)} data-paused={dataAttr(paused)}>
+        <div className="mobile-watch__player hongguo-watch__player player" data-embedded={dataAttr(true)} data-mini={dataAttr(!expanded)} data-paused={dataAttr(paused)} {...swipeHandlers}>
           {playback
             ? <video ref={videoRef} key={playback.url} className="hongguo__video hongguo__video--watch" src={playback.url} autoPlay playsInline
               onEnded={() => { if (autoNext && next) play(next.number) }}
@@ -402,6 +433,7 @@ function HongguoMobilePlayer({ detail, autoNext }: { detail: HongguoDetail; auto
         </section>
         <p className="hongguo__note hongguo-watch__note">{extra.hongguoExperimentalIntro}</p>
         <p className="hongguo__note hongguo-watch__note">{extra.hongguoExperimentalNode}</p>
+        <p className="hongguo__note hongguo-watch__note">{extra.hongguoSwipeHint}</p>
       </div>
     </main>
     <Dialog.Portal>
@@ -426,9 +458,13 @@ function HongguoMobilePlayer({ detail, autoNext }: { detail: HongguoDetail; auto
 function HongguoMobilePreview({ detail }: { detail: HongguoDetail }) {
   const [episode, setEpisode] = useState(detail.previews[0]?.episode ?? 1)
   const current = detail.previews.find(entry => entry.episode === episode) ?? detail.previews[0]
+  const previewIndex = detail.previews.findIndex(entry => entry.episode === episode)
+  const nextPreview = previewIndex >= 0 ? detail.previews[previewIndex + 1] : undefined
+  const previousPreview = previewIndex > 0 ? detail.previews[previewIndex - 1] : undefined
+  const swipeHandlers = useEpisodeSwipe(previousPreview ? () => setEpisode(previousPreview.episode) : undefined, nextPreview ? () => setEpisode(nextPreview.episode) : undefined)
   return <main className="mobile-watch hongguo-watch">
     <div className="mobile-watch__stage">
-      <div className="mobile-watch__player hongguo-watch__player">
+      <div className="mobile-watch__player hongguo-watch__player" {...swipeHandlers}>
         {current
           ? <video key={current.url} className="hongguo__video hongguo__video--watch" src={current.url} controls playsInline preload="metadata" />
           : <div className="hongguo-watch__status"><span>{extra.hongguoNoPreview}</span></div>}
@@ -462,6 +498,7 @@ function HongguoMobilePreview({ detail }: { detail: HongguoDetail }) {
         </div>
       </section>}
       <p className="hongguo__note hongguo-watch__note">{extra.hongguoIntro}</p>
+      {detail.previews.length > 0 && <p className="hongguo__note hongguo-watch__note">{extra.hongguoSwipeHint}</p>}
     </div>
   </main>
 }

@@ -1807,7 +1807,10 @@ test('phone settings enables the Hongguo full-episode experiment and the detail 
 
   // 竖屏视频：舞台仍是普通播放页的 16:9（画面在黑边里居中），全屏带 portrait 提示。
   await page.evaluate((videoOrigin: string) => {
-    window.lumi.hongguo!.play = async () => ({ url: videoOrigin + '/portrait.mp4', duration: 30, definition: '720p' })
+    window.lumi.hongguo!.play = async (_id: string, episode: number) => {
+      ;(window as unknown as { __playedNumbers: number[] }).__playedNumbers.push(episode)
+      return { url: videoOrigin + '/portrait.mp4', duration: 30, definition: '720p' }
+    }
   }, host.origin)
   await page.locator('.mobile-watch__body .eps .ep').first().click()
   await page.waitForFunction(() => document.querySelector('video')?.videoWidth === 90)
@@ -1819,4 +1822,15 @@ test('phone settings enables the Hongguo full-episode experiment and the detail 
   await expect.poll(() => native).toEqual([{ enabled: true, orientation: 'landscape' }, { enabled: false }, { enabled: true, orientation: 'portrait' }])
   await page.getByRole('button', { name: '退出全屏' }).click()
   await expect(page.locator('.mobile-watch')).not.toHaveAttribute('data-fullscreen', '')
+
+  // 竖屏片源：在画面上滑一下换到下一集，下滑回到上一集。
+  if (browserName === 'chromium') {
+    const stage = (await page.locator('.hongguo-watch__player').boundingBox())!
+    const x = Math.round(stage.x + stage.width * 0.25)
+    const from = { x, y: Math.round(stage.y + stage.height * 0.45) }
+    await touchSwipe(page, from, { x, y: Math.round(stage.y + stage.height * 0.05) })
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __playedNumbers: number[] }).__playedNumbers)).toEqual([1, 2, 3, 1, 2])
+    await touchSwipe(page, from, { x, y: Math.round(stage.y + stage.height * 0.85) })
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __playedNumbers: number[] }).__playedNumbers)).toEqual([1, 2, 3, 1, 2, 1])
+  }
 })

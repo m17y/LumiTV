@@ -246,6 +246,7 @@ export const extra = {
   hongguoFreeEpisodes: '可试看 {n} 集',
   hongguoPreviewOnly: '试看',
   hongguoPreviewHint: '这是官方放出的试看片段，整集请在红果短剧 App 观看。',
+  hongguoSwipeHint: '上滑下一集 · 下滑上一集',
   hongguoOpenApp: '去红果看全集',
   hongguoEmpty: '红果这一页没有内容，稍后再试。',
   hongguoLoadMore: '再看一页',
