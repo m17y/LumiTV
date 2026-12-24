@@ -1754,6 +1754,27 @@ test('phone settings enables the Hongguo full-episode experiment and the detail 
   await page.getByRole('button', { name: /播放第 1 集/ }).click()
   await expect(page.locator('.hongguo__video')).toHaveAttribute('src', /episode\.mp4$/)
   expect(await page.evaluate(() => (window as unknown as { __playedNumbers: number[] }).__playedNumbers)).toEqual([1])
+  // 控件条沿用普通播放页：不再有浏览器原生控件，放大按钮在播放器底部控制行的最右边。
+  await expect(page.locator('.hongguo__video')).not.toHaveAttribute('controls', '')
+  await expect(page.getByRole('button', { name: /^全屏/ })).toHaveCount(1)
+  await expect(page.locator('.player__bottom .player__bar .icon-btn[aria-label="全屏"]')).toBeVisible()
+  const chromeBox = await page.evaluate(() => {
+    const stage = document.querySelector('.hongguo-watch__player')!.getBoundingClientRect()
+    const button = document.querySelector('.player__bottom .player__bar .icon-btn[aria-label="全屏"]')!.getBoundingClientRect()
+    return { right: Math.round(stage.right - button.right), bottom: Math.round(stage.bottom - button.bottom) }
+  })
+  expect(chromeBox.right).toBeLessThanOrEqual(10)
+  expect(chromeBox.bottom).toBeLessThanOrEqual(44)
+
+  // 播放 / 暂停 / 拖进度都用这套控件。
+  await expect.poll(() => page.evaluate(() => (document.querySelector('.hongguo__video') as HTMLVideoElement).paused)).toBe(false)
+  await page.locator('.player__bottom .player__play').click()
+  await expect.poll(() => page.evaluate(() => (document.querySelector('.hongguo__video') as HTMLVideoElement).paused)).toBe(true)
+  await expect(page.locator('.player__bottom .player__play')).toHaveAttribute('aria-label', '播放')
+  await page.locator('.player__bottom .player__play').click()
+  await expect.poll(() => page.evaluate(() => (document.querySelector('.hongguo__video') as HTMLVideoElement).paused)).toBe(false)
+  await page.locator('.player__bottom .seek').click({ position: { x: 195, y: 12 } })
+  await expect.poll(() => page.evaluate(() => (document.querySelector('.hongguo__video') as HTMLVideoElement).currentTime)).toBeGreaterThan(10)
 
   // 播放中也能选集：浮层上的「选集」打开和主播放器同一套的选集面板。
   await page.getByRole('button', { name: '选集' }).click()

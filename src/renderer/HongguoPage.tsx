@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Dialog } from '@base-ui/react/dialog'
 import type { HongguoDetail, HongguoEpisode, HongguoList, HongguoPlayback, HongguoSeries } from '../shared/api'
 import { HONGGUO_KINDS } from '../shared/hongguo'
 import { t } from '../contract/copy'
+import { clock } from '../contract/rules'
+import { SEEK_STEP_SECONDS } from '../contract/constants'
 import { extra } from '../copy.extra'
 import { dataAttr, EmptyState, EpisodeRangeBar, ErrorState, Icon, IconButton, MediaImage, pagedEpisodeRanges, SkeletonGrid, Spinner, Tabs } from './components'
 import { isMobilePlatform, useDeviceLayout } from './device'
@@ -243,6 +245,10 @@ function HongguoMobilePlayer({ detail, autoNext }: { detail: HongguoDetail; auto
   const { expanded, setFullscreen } = useWindowFullscreen()
   const [sheetOpen, setSheetOpen] = useState(false)
   const videoRef = useRef<HTMLVideoElement>(null)
+  const [paused, setPaused] = useState(true)
+  const [position, setPosition] = useState(0)
+  const [duration, setDuration] = useState(0)
+  const [dragPosition, setDragPosition] = useState<number | null>(null)
 
   // 普通播放页的舞台始终是 16:9（竖屏片源在黑边里居中）。红果沿用同一套格式，
   // 只有全屏时按视频方向锁竖/横屏。
@@ -251,6 +257,35 @@ function HongguoMobilePlayer({ detail, autoNext }: { detail: HongguoDetail; auto
     const ratio = video && video.videoWidth > 0 && video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 16 / 9
     setFullscreen(value, value ? (ratio >= 1 ? 'landscape' : 'portrait') : undefined)
   }, [setFullscreen])
+
+  // 手机上不用原生控件条：进度条、播放键和右下角的放大按钮都沿用普通播放页那一套。
+  const togglePlay = () => {
+    const video = videoRef.current
+    if (!video) return
+    if (video.paused) void video.play().catch(() => {})
+    else video.pause()
+  }
+
+  const seekTo = (value: number) => {
+    const video = videoRef.current
+    if (!video) return
+    const limit = Number.isFinite(video.duration) ? video.duration : 0
+    const nextTime = Math.min(Math.max(value, 0), limit)
+    video.currentTime = nextTime
+    setPosition(nextTime)
+  }
+
+  const seekRatio = (event: { clientX: number; currentTarget: HTMLDivElement }) => {
+    const bounds = event.currentTarget.getBoundingClientRect()
+    return bounds.width > 0 ? Math.min(1, Math.max(0, (event.clientX - bounds.left) / bounds.width)) : 0
+  }
+
+  useEffect(() => {
+    setPosition(0)
+    setDuration(0)
+    setDragPosition(null)
+    setPaused(true)
+  }, [playback?.url])
 
   useEffect(() => {
     if (!expanded) return
@@ -283,10 +318,14 @@ function HongguoMobilePlayer({ detail, autoNext }: { detail: HongguoDetail; auto
   return <Dialog.Root open={sheetOpen} onOpenChange={setSheetOpen}>
     <main className="mobile-watch hongguo-watch" data-fullscreen={dataAttr(expanded)}>
       <div className="mobile-watch__stage">
-        <div className="mobile-watch__player hongguo-watch__player">
+        <div className="mobile-watch__player hongguo-watch__player player" data-embedded={dataAttr(true)} data-mini={dataAttr(!expanded)} data-paused={dataAttr(paused)}>
           {playback
-            ? <video ref={videoRef} key={playback.url} className="hongguo__video hongguo__video--watch" src={playback.url} controls controlsList="nofullscreen" autoPlay playsInline
-              onEnded={() => { if (autoNext && next) play(next.number) }} />
+            ? <video ref={videoRef} key={playback.url} className="hongguo__video hongguo__video--watch" src={playback.url} autoPlay playsInline
+              onEnded={() => { if (autoNext && next) play(next.number) }}
+              onTimeUpdate={event => setPosition(event.currentTarget.currentTime)}
+              onDurationChange={event => { const value = event.currentTarget.duration; if (Number.isFinite(value)) setDuration(value) }}
+              onPlay={() => setPaused(false)}
+              onPause={() => setPaused(true)} />
             : preparing
               ? <div className="hongguo-watch__status" role="status"><span className="spinner" aria-hidden="true" /><span>{extra.hongguoExperimentalPreparing}</span></div>
               : playError
@@ -299,6 +338,39 @@ function HongguoMobilePlayer({ detail, autoNext }: { detail: HongguoDetail; auto
               <button type="button" className="hongguo-watch__button hongguo-watch__episodes" onClick={() => setSheetOpen(true)}><Icon name="episodes" /><span>{t.player.episodes}</span></button>
             </div>
           </div>
+          {playback && <>
+            <div className="player__shade" aria-hidden="true" />
+            <div className="player__center">
+              <button type="button" className="player__bigplay" aria-label={paused ? t.player.play : t.player.pause} tabIndex={-1} onClick={togglePlay}><Icon name="play" /></button>
+            </div>
+            <div className="player__bottom">
+              <div className="seek" role="slider" tabIndex={0} aria-label={t.player.seek} aria-valuemin={0} aria-valuemax={Math.round(duration)} aria-valuenow={Math.round(dragPosition ?? position)} aria-valuetext={clock(dragPosition ?? position)} data-dragging={dataAttr(dragPosition !== null)}
+                style={{ '--p': (duration > 0 ? Math.min(100, Math.max(0, 100 * (dragPosition ?? position) / duration)) : 0) + '%' } as CSSProperties}
+                onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); setDragPosition(seekRatio(event) * duration) }}
+                onPointerMove={event => { if (dragPosition !== null) setDragPosition(seekRatio(event) * duration) }}
+                onPointerUp={event => { if (dragPosition !== null) { seekTo(seekRatio(event) * duration); setDragPosition(null) } }}
+                onPointerCancel={() => setDragPosition(null)}
+                onKeyDown={event => {
+                  if (event.ctrlKey || event.metaKey || event.altKey) return
+                  const step = event.key === 'ArrowRight' || event.key === 'ArrowUp' ? SEEK_STEP_SECONDS : event.key === 'ArrowLeft' || event.key === 'ArrowDown' ? -SEEK_STEP_SECONDS : 0
+                  if (!step && event.key !== 'Home' && event.key !== 'End') return
+                  event.preventDefault()
+                  seekTo(event.key === 'Home' ? 0 : event.key === 'End' ? duration : position + step)
+                }}>
+                <div className="seek__track"><i className="seek__played" /></div>
+                <i className="seek__thumb" />
+              </div>
+              <div className="player__bar">
+                <div className="player__group">
+                  <IconButton name={paused ? 'play' : 'pause'} className="player__play" label={paused ? t.player.play : t.player.pause} shortcut="Space" onClick={togglePlay} side="top" />
+                  <div className="player__time"><time>{clock(dragPosition ?? position)}</time><span>{duration > 0 ? ' / ' + clock(duration) : ''}</span></div>
+                </div>
+                <div className="player__group">
+                  {!expanded && <IconButton name="fullscreen" label={t.player.fullscreen} shortcut="F" onClick={() => requestFullscreen(true)} side="top" />}
+                </div>
+              </div>
+            </div>
+          </>}
         </div>
       </div>
       <div className="mobile-watch__body" inert={expanded}>
@@ -313,7 +385,6 @@ function HongguoMobilePlayer({ detail, autoNext }: { detail: HongguoDetail; auto
           </p>
           {detail.intro && <p className="detail__synopsis">{detail.intro}</p>}
           <div className="hongguo__actions">
-            {playback && <button className="btn" onClick={() => requestFullscreen(true)}><Icon name="fullscreen" />{t.player.fullscreen}</button>}
             <button className="btn" onClick={() => { void window.lumi.hongguo?.open(detail.id) }}><Icon name="external" />{extra.hongguoOpenApp}</button>
           </div>
         </section>
